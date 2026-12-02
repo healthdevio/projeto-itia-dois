@@ -5,9 +5,6 @@ import { sanitizeForLog } from './sanitize-for-log.js';
  * `console.log` é sempre esta constante: valores externos nunca ocupam o lugar
  * do formato, onde `%s` e `%d` seriam interpretados pelo Node.
  */
-export const FORMATO_MENSAGEM_RECEBIDA =
-  '[Core] Mensagem recebida de %s (usuário %s): %s · config %s · %s · %s';
-
 export interface DadosLogMensagemRecebida {
   origin: unknown;
   userId: unknown;
@@ -42,13 +39,9 @@ export function registrarMensagemRecebida(
   const [origin, userId, messageId, language, tone, responseLength] =
     valoresLogMensagemRecebida(dados);
 
-  console.log(
-    FORMATO_MENSAGEM_RECEBIDA,
-    origin,
-    userId,
-    messageId,
-    language,
-    tone,
-    responseLength,
-  );
+  const mensagem =
+    `[Core] Mensagem recebida de ${origin} (usuário ${userId}): ${messageId}` +
+    ` · config ${language} · ${tone} · ${responseLength}`;
+
+  console.log(mensagem);
 }
