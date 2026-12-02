@@ -4,7 +4,7 @@ import type {
   ChatResponse,
   Conversation,
   ConversationView,
-  Suggestion, 
+  Suggestion,
 } from '../types/chat-contracts';
 import type { ChatDataSource } from './ChatDataSource';
 
@@ -64,7 +64,7 @@ let proximaConversaMock = 1;
 
 function cloneConversation(conversation: Conversation): Conversation {
   return {
-    ...conversation, 
+    ...conversation,
     messages: conversation.messages.map((message) => ({ ...message })),
   };
 }
@@ -74,15 +74,15 @@ export const mockChatDataSource: ChatDataSource = {
     return suggestions.map((suggestion) => ({ ...suggestion }));
   },
   async getHistory() {
-    return history.map(cloneConversation)
+    return history.map(cloneConversation);
   },
 
   async getCurrentConversation(): Promise<ConversationView> {
-    const agora = new Date().toISOString(); 
+    const agora = new Date().toISOString();
     const activeConversation: Conversation = {
-      id: 'conversa-ativa-mock', 
-      state: 'idle', 
-      messages: [], 
+      id: 'conversa-ativa-mock',
+      state: 'idle',
+      messages: [],
       created_at: agora,
       updated_at: agora,
     };
@@ -111,15 +111,15 @@ export const mockChatDataSource: ChatDataSource = {
       updated_at: agora,
     };
   },
-    async sendMessage(request: ChatRequest): Promise<ChatResponse> {
+  async sendMessage(request: ChatRequest): Promise<ChatResponse> {
     return {
-      request_id: request.request_id, 
-      conversation_id: request.conversation_id ?? 'conversa-ativa-mock', 
-      message_id: request.message_id, 
-      ai_response: 'Mensagem recebida.', 
-      state: 'success', 
-      suggestions: suggestions.map((suggestion) => ({ ...suggestion })), 
-      config: { ...defaultConfig, ...request.config }, 
+      request_id: request.request_id,
+      conversation_id: request.conversation_id ?? 'conversa-ativa-mock',
+      message_id: request.message_id,
+      ai_response: 'Mensagem recebida.',
+      state: 'success',
+      suggestions: suggestions.map((suggestion) => ({ ...suggestion })),
+      config: { ...defaultConfig, ...request.config },
     };
   },
 };

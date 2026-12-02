@@ -58,16 +58,16 @@ export function useChatData(source: ChatDataSource) {
     source
       .getCurrentConversation()
       .then((view) => {
-        if (!ativo) return; 
-        setActiveConversation(view.active_conversation); 
-        setHistory({ status: 'ready', items: view.history }); 
+        if (!ativo) return;
+        setActiveConversation(view.active_conversation);
+        setHistory({ status: 'ready', items: view.history });
       })
       .catch(() => {
         if (ativo) {
           setHistory({
             status: 'error',
-            items: [], 
-            error: 'Não foi possível carregar o histórico.', 
+            items: [],
+            error: 'Não foi possível carregar o histórico.',
           });
         }
       });
@@ -89,15 +89,15 @@ export function useChatData(source: ChatDataSource) {
 
   const updateSuggestions = useCallback((items: Suggestion[]) => {
     if (montado.current) {
-      setSuggestions({ status: 'ready', items }); 
+      setSuggestions({ status: 'ready', items });
     }
   }, []);
 
   return {
-    suggestions, 
-    history, 
+    suggestions,
+    history,
     activeConversation,
-    reloadHistory, 
+    reloadHistory,
     updateSuggestions,
   };
 }

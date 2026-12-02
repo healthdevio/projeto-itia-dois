@@ -46,7 +46,10 @@ function toChatMessage(message: ConversationMessage): ChatMessage {
 }
 
 function createClientId(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -150,7 +153,7 @@ function App() {
     }
   };
 
-const onSendMessage = (message: MessageProps) => {
+  const onSendMessage = (message: MessageProps) => {
     void handleSendMessage(message);
   };
 
@@ -194,7 +197,7 @@ const onSendMessage = (message: MessageProps) => {
             key={currentConversation?.id ?? 'conversa-inicial'}
             isExpanded={isExpanded}
             onToggleExpanded={onToggleExpanded}
-onClose={closeChat}
+            onClose={closeChat}
             messages={currentMessages}
             onSendMessage={onSendMessage}
             state={currentState}
@@ -210,7 +213,7 @@ onClose={closeChat}
             key={currentConversation?.id ?? 'conversa-inicial'}
             isExpanded={isExpanded}
             onToggleExpanded={onToggleExpanded}
-onClose={closeChat}
+            onClose={closeChat}
             messages={currentMessages}
             onSendMessage={onSendMessage}
             state={currentState}
