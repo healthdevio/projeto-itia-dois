@@ -4,7 +4,7 @@ import type {
   Conversation,
   ConversationView,
   Suggestion,
- } from '../types/chat-contracts';
+} from '../types/chat-contracts';
 
 export interface ChatDataSource {
   getSuggestions(): Promise<Suggestion[]>;

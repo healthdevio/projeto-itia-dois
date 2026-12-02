@@ -17,7 +17,7 @@ export const CHAT_CONFIG_RESPONSE_LENGTHS = [
 export type ChatConfigResponseLength =
   (typeof CHAT_CONFIG_RESPONSE_LENGTHS)[number];
 
-export interface ChatConfig{
+export interface ChatConfig {
   language: ChatConfigLanguage;
   tone: ChatConfigTone;
   response_length: ChatConfigResponseLength;
