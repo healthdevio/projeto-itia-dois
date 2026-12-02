@@ -1,0 +1,8 @@
+Cadastro de clientes
+
+Para cadastrar um novo cliente, acesse o menu Clientes e clique em Novo cliente.
+Preencha nome, e-mail e documento. O sistema valida o e-mail e o CPF ou CNPJ antes de salvar.
+Depois de salvar, o cliente fica disponível para vincular a pedidos e propostas.
+
+Os campos obrigatórios são nome, e-mail e documento.
+Um cliente pode ser editado ou desativado a qualquer momento pelo time comercial.

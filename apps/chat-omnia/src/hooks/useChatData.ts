@@ -26,6 +26,8 @@ export function useChatData(source: ChatDataSource) {
     useState<LoadedData<Suggestion>>(INITIAL_SUGGESTIONS);
   const [history, setHistory] =
     useState<LoadedData<Conversation>>(INITIAL_HISTORY);
+  const [activeConversation, setActiveConversation] =
+    useState<Conversation | null>(null);
   const montado = useRef(true);
 
   useEffect(() => {
@@ -54,9 +56,11 @@ export function useChatData(source: ChatDataSource) {
       });
 
     source
-      .getHistory()
-      .then((items) => {
-        if (ativo) setHistory({ status: 'ready', items });
+      .getCurrentConversation()
+      .then((view) => {
+        if (!ativo) return;
+        setActiveConversation(view.active_conversation);
+        setHistory({ status: 'ready', items: view.history });
       })
       .catch(() => {
         if (ativo) {
@@ -83,5 +87,17 @@ export function useChatData(source: ChatDataSource) {
     }
   }, [source]);
 
-  return { suggestions, history, reloadHistory };
+  const updateSuggestions = useCallback((items: Suggestion[]) => {
+    if (montado.current) {
+      setSuggestions({ status: 'ready', items });
+    }
+  }, []);
+
+  return {
+    suggestions,
+    history,
+    activeConversation,
+    reloadHistory,
+    updateSuggestions,
+  };
 }

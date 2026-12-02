@@ -16,7 +16,7 @@ function MessageFeedback({ state, onSelect }: MessageFeedbackProps) {
   const isLocked = isSubmitting || state.status === 'submitted';
 
   const classeBotao = (selecionado: boolean) =>
-    'inline-flex size-9 items-center justify-center rounded outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ' +
+    'inline-flex size-11 items-center justify-center rounded outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ' +
     (selecionado
       ? 'bg-accent text-accent-foreground'
       : 'text-muted-foreground hover:bg-accent hover:text-foreground');

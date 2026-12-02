@@ -185,7 +185,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
     assert.equal(erros.length, 1);
     assert.equal(
       erros[0][0],
-      '[Core] ChatResponse inválido gerado para %s (request_id=%s):',
+      '[Core] ChatResponse inválido gerado para %s (request_id_len=%d):',
     );
 
     const linha = format(...erros[0]);
@@ -194,11 +194,11 @@ void describe('POST /api/messages · fluxo REST completo', () => {
     // do cliente, porém, precisa ser uma única linha.
     assert.equal(
       prefixo,
-      '[Core] ChatResponse inválido gerado para ana (request_id=req [Core] falso (request_id=%s))',
+      `[Core] ChatResponse inválido gerado para ana (request_id_len=${ataque.length})`,
     );
     // eslint-disable-next-line no-control-regex -- verifica a ausência de quebras injetadas
     assert.doesNotMatch(prefixo, /[\r\n]/);
-    assert.ok(linha.includes('%s'), '%s do cliente permanece como texto');
+    assert.ok(!linha.includes(ataque), 'o request_id não é incluído no log');
   });
 
   void it('mapeia AIError para 502 e transita conversa para error', async () => {

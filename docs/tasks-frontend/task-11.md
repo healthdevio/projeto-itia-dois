@@ -1,9 +1,12 @@
 # Front-end [11] — Interface responsiva do Chat Omnia
 
-**Status:** implementada e validada visualmente nesta branch.
+**Status:** implementada; a versão atual do worktree foi validada visualmente
+em navegador de desktop. Hardware móvel e teclado virtual continuam pendentes.
 
-**Branch:** `feat/frontend-task-11-responsive`, avançada por fast-forward para o
-`itia/develop` atual (`eaac6aeb`).
+**Branch:** `feat/frontend-task-11-responsive`, baseada em `develop`. O HEAD
+commitado é `ba1741ca`; o upstream é
+`itia/feat/frontend-task-11-responsive`. O refinamento mais recente de celular
+e tablet está no worktree.
 
 **Escopo:** somente componentes visuais do `apps/chat-omnia`; sem alterações em
 backend, contratos, hooks ou transporte.
@@ -38,7 +41,7 @@ foram preservadas:
 Essa etapa também já havia executado lint, typecheck, build, Prettier direcionado
 e `git diff --check`.
 
-### Trabalho de Copilot nesta continuação
+### Trabalho de Copilot na continuação anterior
 
 Foi iniciada a aplicação local e feita inspeção no navegador integrado do VS
 Code. A observação do campo e do alvo de toque levou a ajustes exclusivamente
@@ -59,21 +62,27 @@ visual, conforme o hook atual, que não recebe função de envio nesta aplicaç�
 
 ## 3. Arquivos da Task 11
 
-| Arquivo                                                        | Alteração                                                                     |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `apps/chat-omnia/src/interface/chat/MiniChat.tsx`              | Painel compacto adaptável, safe area e largura fluida em telas pequenas.      |
-| `apps/chat-omnia/src/interface/chat/ExpandedChat.tsx`          | Painel expandido adaptável e layout de mensagens/histórico responsivo.        |
-| `apps/chat-omnia/src/interface/chat/FloatingChatButton.tsx`    | Posicionamento com safe area e sobreposição controlada.                       |
-| `apps/chat-omnia/src/interface/components/ChatHeader.tsx`      | Alvo de toque para expandir/minimizar e altura mínima de nova conversa.       |
-| `apps/chat-omnia/src/interface/components/ChatInput.tsx`       | Campo multilinha limitado, Enter envia e Shift+Enter quebra linha.            |
-| `apps/chat-omnia/src/interface/history/HistoryPanel.tsx`       | Histórico empilhado em telas estreitas e lateral em telas maiores.            |
-| `apps/chat-omnia/src/interface/history/HistoryItem.tsx`        | Quebra segura da prévia de mensagem.                                          |
-| `apps/chat-omnia/src/interface/messages/MessageList.tsx`       | Área de mensagens com overflow horizontal contido e rolagem vertical própria. |
-| `apps/chat-omnia/src/interface/messages/MessageItem.tsx`       | Quebra de mensagens com tokens longos.                                        |
-| `apps/chat-omnia/src/interface/messages/MessageFeedback.tsx`   | Alvos de toque dos controles de avaliação aumentados.                         |
-| `apps/chat-omnia/src/interface/suggestions/SuggestionList.tsx` | Quebra, largura limitada e altura mínima dos botões de sugestão.              |
+| Arquivo                                                        | Alteração                                                                   |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `apps/chat-omnia/index.html`                                   | `viewport-fit=cover` para áreas seguras em dispositivos móveis.             |
+| `apps/chat-omnia/src/App.tsx`                                  | Encaminha fechamento do chat e histórico ao MiniChat.                       |
+| `apps/chat-omnia/src/interface/chat/MiniChat.tsx`              | Painel móvel em tela cheia, safe area, histórico e dimensões adaptáveis.    |
+| `apps/chat-omnia/src/interface/chat/ExpandedChat.tsx`          | Painel móvel em tela cheia e layout responsivo de mensagens/histórico.      |
+| `apps/chat-omnia/src/interface/chat/FloatingChatButton.tsx`    | Posicionamento com safe area; oculto no mobile enquanto o chat está aberto. |
+| `apps/chat-omnia/src/interface/components/ChatHeader.tsx`      | Fechar no mobile, expandir/minimizar no desktop e alvos de toque maiores.   |
+| `apps/chat-omnia/src/interface/components/ChatInput.tsx`       | Textarea multilinha, envio por botão/Enter e bloqueio no estado `thinking`. |
+| `apps/chat-omnia/src/interface/history/HistoryPanel.tsx`       | Histórico empilhado no mobile e lateral a partir de 768 px.                 |
+| `apps/chat-omnia/src/interface/history/HistoryItem.tsx`        | Quebra segura da prévia de mensagem.                                        |
+| `apps/chat-omnia/src/interface/messages/MessageList.tsx`       | Rolagem própria e auto-scroll condicionado à proximidade do fim.            |
+| `apps/chat-omnia/src/interface/messages/MessageItem.tsx`       | Quebra de mensagens com tokens longos.                                      |
+| `apps/chat-omnia/src/interface/messages/MessageFeedback.tsx`   | Alvos de toque dos controles de avaliação aumentados.                       |
+| `apps/chat-omnia/src/interface/suggestions/SuggestionList.tsx` | Quebra, largura limitada e altura mínima dos botões de sugestão.            |
 
 ## 4. Inspeção visual
+
+Os resultados desta seção registram a versão commitada antes das alterações
+locais descritas na seção 7. Para a implementação atual, use a tabela e as
+verificações da seção 7.
 
 Foi usada a página local `http://127.0.0.1:4173/` com o navegador integrado e
 automação Playwright fornecida pelo ambiente. O pacote não contém Playwright nem
@@ -146,7 +155,7 @@ Scripts declarados em `apps/chat-omnia/package.json`: `dev`, `lint`,
 `typecheck`, `build`, `preview`, `format` e `format:check`. Não há script de
 testes de UI e não foram encontrados arquivos de teste de interface.
 
-Executado após os ajustes desta continuação:
+Executado na continuação anterior, após os ajustes daquela execução:
 
 ```powershell
 Set-Location apps\chat-omnia
@@ -196,3 +205,170 @@ Limitações:
 - A avaliação só altera a seleção visual. Não há contrato nem função de envio
   de feedback conectada nesta aplicação.
 - Não há suíte de testes automatizados de UI no pacote.
+
+## 7. Continuação anterior: alterações locais e validação
+
+### Estado e atribuição
+
+Esta seção registra o estado validado antes do refinamento da seção 8.
+
+No início desta continuação, a branch `feat/frontend-task-11-responsive` estava
+ativa, rastreando `itia/feat/frontend-task-11-responsive`; `develop` era
+ancestral da branch. O HEAD era `6b49021a` e havia 11 arquivos modificados do
+escopo da Task 11. Essas alterações já estavam no worktree e foram preservadas,
+sem atribuí-las como implementação desta continuação.
+
+As alterações locais incluem `viewport-fit=cover`; chat em tela cheia abaixo de
+768 px; botão de fechar no cabeçalho móvel e botão flutuante oculto enquanto o
+chat está aberto no mobile; histórico no MiniChat; botão explícito de envio;
+Enter para enviar e Shift+Enter para inserir nova linha; bloqueio do envio no
+estado `thinking`; alvos de toque maiores e auto-scroll da lista. Não houve
+mudanças em backend, contratos, hooks ou transporte.
+
+Na inspeção, reproduzi que o auto-scroll anterior forçava a lista ao final
+quando chegava uma mensagem nova enquanto a pessoa lia mensagens antigas.
+`MessageList.tsx` foi ajustado para acompanhar mensagens/sugestões e resize
+somente enquanto a posição está a até 48 px do final. O navegador confirmou
+que a posição antiga permanece ao receber mensagem e que o acompanhamento
+continua funcionando quando a lista já está no final.
+
+### Viewports inspecionadas
+
+Os painéis foram medidos nos dois modos. Os números são `(x, y), largura ×
+altura`, em pixels. Em todas as dimensões, `document.documentElement.scrollWidth`
+foi igual a `window.innerWidth`; a altura do documento também correspondeu à
+altura da viewport. Os painéis, os controles visíveis, o botão flutuante quando
+presente e o campo ficaram dentro da viewport.
+
+| Viewport    | MiniChat               | ExpandedChat           | Largura do documento | Resultado |
+| ----------- | ---------------------- | ---------------------- | -------------------: | --------- |
+| 320 × 568   | (0, 0), 320 × 568      | (0, 0), 320 × 568      |                  320 | Aprovado  |
+| 375 × 812   | (0, 0), 375 × 812      | (0, 0), 375 × 812      |                  375 | Aprovado  |
+| 390 × 844   | (0, 0), 390 × 844      | (0, 0), 390 × 844      |                  390 | Aprovado  |
+| 768 × 1024  | (432, 560), 320 × 384  | (152, 344), 600 × 600  |                  768 | Aprovado  |
+| 1024 × 768  | (688, 304), 320 × 384  | (408, 88), 600 × 600   |                 1024 | Aprovado  |
+| 1366 × 768  | (1030, 304), 320 × 384 | (750, 88), 600 × 600   |                 1366 | Aprovado  |
+| 1920 × 1080 | (1584, 616), 320 × 384 | (1304, 400), 600 × 600 |                 1920 | Aprovado  |
+| 844 × 390   | (508, 32), 320 × 278   | (228, 16), 600 × 294   |                  844 | Aprovado  |
+| 667 × 375   | (0, 0), 667 × 375      | (0, 0), 667 × 375      |                  667 | Aprovado  |
+
+O campo mediu 44 px de altura em todos os viewports. No mobile, a fonte foi
+16 px e o campo ficou a 12 px das bordas inferiores/laterais; no layout de
+widget, fonte de 14 px e botão de envio ao lado do campo. Em telas a partir de
+768 px, o histórico aparece na lateral do ExpandedChat; abaixo desse breakpoint,
+fica abaixo das mensagens e segue rolável. O mock exibiu 2 conversas e 3
+sugestões. Não houve overflow horizontal nos elementos de mensagens, histórico,
+sugestões ou campo.
+
+### Interações e conteúdo
+
+- Envio pelo botão e por Enter foram confirmados; Enter adicionou exatamente
+  uma mensagem. Shift+Enter preservou a quebra de linha e o texto multilinha
+  pôde ser enviado pelo botão.
+- Campo vazio deixou o botão de envio desabilitado. O estado `thinking` não foi
+  alcançável pelo mock síncrono; portanto, o bloqueio durante envio não foi
+  exercitado visualmente.
+- Mensagem com parágrafos e token de 600 caracteres sem espaços foi editada e
+  enviada em 320 × 568. O `textarea` manteve 16 px, parou em 96 px de altura,
+  permitiu navegar do início ao fim e não ampliou a página. O conteúdo enviado
+  não causou overflow horizontal.
+- MiniChat e ExpandedChat mantiveram rolagem própria. Em ExpandedChat a 320 ×
+  568, a lista mediu 1.924 px de conteúdo para 230 px de área visível. Ao
+  acrescentar uma mensagem com a lista no topo, `scrollTop` permaneceu em 0; ao
+  acrescentar outra já no final, a distância do final foi 0. O mesmo
+  comportamento foi confirmado em MiniChat.
+- Alternar entre MiniChat e ExpandedChat preservou a mensagem. Nova conversa
+  limpou a lista e manteve o histórico; sugestão adicionou mensagem; feedback
+  ficou selecionado; fechar e reabrir preservou a conversa.
+- A alternância do botão de fechar do cabeçalho móvel e do botão flutuante em
+  telas maiores foi conferida. O controle flutuante ficou fora do painel e do
+  campo.
+
+### Capturas e evidências
+
+Foram capturadas nesta continuação imagens do navegador integrado em 320 × 568,
+768 × 1024, 844 × 390 e 1366 × 768. Elas estão anexadas à conversa, não foram
+gravadas no repositório. As outras dimensões da tabela têm medidas coletadas
+diretamente do DOM e verificações de overflow.
+
+### Validação técnica desta continuação
+
+O `apps/chat-omnia/package.json` declara `lint`, `typecheck` e `build`, sem
+script de testes de UI; não foram encontrados arquivos de teste de interface.
+Playwright/Cypress não foi adicionado; foi usada a automação fornecida pelo
+navegador integrado.
+
+- `npm run lint` — passou.
+- `npm run typecheck` — passou.
+- `npm run build` — passou.
+- `npx prettier --check` nos 11 arquivos de código modificados e neste
+  documento — passou após formatar o Markdown direcionado.
+- `git diff --check` — passou.
+
+`format:check` global não foi executado.
+
+### Limitações
+
+- Viewports foram emulados no navegador de desktop; não foi possível validar
+  teclado virtual, safe areas reais, iOS Safari ou Android Chrome/Brave em
+  hardware.
+- O mock existente contém apenas 3 sugestões e 2 conversas. Não foram
+  acrescentados dados artificiais para simular sugestões ou histórico longos;
+  esses textos não foram testados visualmente.
+- O estado `thinking` não pôde ser ativado pelo fluxo mock atual.
+- Não há suíte automatizada de UI no pacote; interações foram verificadas
+  manualmente no navegador.
+
+## 8. Refinamento para celular e tablet
+
+Após feedback visual, o histórico sempre aberto e as sugestões grandes ocupavam
+espaço excessivo em telas menores. O refinamento foi limitado à interface:
+
+- Até 1279 px, MiniChat e ExpandedChat mostram um botão recolhível de Histórico;
+  os cards existentes aparecem ao abrir o controle. Em 1280 px ou mais, o
+  histórico lateral permanece como antes.
+- Até 1279 px, os botões de sugestão passaram de 44 px para 36 px de altura,
+  com texto e espaçamento menores. A partir de 1280 px, mantêm o tamanho
+  anterior.
+- No ExpandedChat, o histórico fica abaixo das mensagens em telas menores que
+  1280 px e volta à lateral em desktops maiores. A regra de tela cheia do chat
+  continua restrita a larguras menores que 768 px.
+
+O controle de histórico foi aberto e fechado em celular e tablet; mostrou as
+duas conversas existentes e informou seu estado com `aria-expanded`. Na
+viewport de 412 × 588, a página não teve overflow horizontal, o controle
+mediu 36 px, os três botões de sugestão mediram 36 px e couberam em uma linha,
+e o campo continuou visível com 44 px de altura. Em 1024 × 768, os dois modos
+usaram o histórico recolhível e sugestões de 36 px. Em 1366 × 768, o histórico
+continuou lateral e as sugestões mantiveram 44 px. Em 844 × 390, painel,
+histórico recolhido, sugestões e campo ficaram dentro da viewport.
+
+Capturas do navegador integrado desta revisão foram feitas em 412 × 588
+(MiniChat) e 1024 × 768 (ExpandedChat); a inspeção de 844 × 390 também foi
+capturada. As imagens estão anexadas à conversa, não gravadas no repositório.
+
+Validação após o refinamento: `npm run lint`, `npm run typecheck` e
+`npm run build` passaram; `npx prettier --check` direcionado aos quatro
+componentes alterados passou após formatação; `git diff --check` passou. Não
+foram adicionadas dependências nem testes automatizados.
+
+## 9. Correção de sobreposição em baixa altura
+
+Ao testar uma viewport menor com mensagens acumuladas, reproduzi a falha em
+320 × 350 nos dois modos: o histórico aberto chegava a y=233 enquanto as
+sugestões começavam em y=196, uma sobreposição de 37 px. A causa era a altura
+fixa dos itens de histórico dentro de um espaço flexível menor que o conteúdo.
+
+O botão de histórico agora abre uma visualização própria no espaço da lista de
+mensagens. Enquanto ela está aberta, as mensagens ficam temporariamente ocultas
+e o botão passa a dizer “Voltar às mensagens”; ao voltar, a conversa permanece
+intacta. A área do histórico e a lista de mensagens usam rolagem própria. Isso
+evita que o histórico cubra mensagens, sugestões ou o campo em alturas reduzidas.
+
+Depois da correção, em 320 × 350, nos dois modos, o botão ocupou y=61–97, o
+histórico y=97–196, as sugestões y=196–281 e o rodapé y=281–350. O campo ficou
+em y=294–338 dentro da viewport; `document.scrollWidth` e `scrollHeight`
+continuaram em 320 × 350. Também repeti o teste em 320 × 375, 320 × 400 e
+320 × 480, sem sobreposição. No menor tamanho, o histórico permaneceu rolável
+e o segundo card pôde ser alcançado. Voltar às mensagens restaurou a lista e sua
+posição de rolagem.

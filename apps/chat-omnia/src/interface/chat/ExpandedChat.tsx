@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import ChatHeader, {
   type NewConversationControl,
 } from '../components/ChatHeader';
@@ -17,6 +18,7 @@ import type { Conversation, Suggestion } from '../../types/chat-contracts';
 interface ExpandedChatProps {
   isExpanded: boolean;
   onToggleExpanded: () => void;
+  onClose: () => void;
   messages: ChatMessage[];
   onSendMessage: (message: MessageProps) => void;
   state: 'greeting' | 'idle' | 'thinking' | 'error';
@@ -31,6 +33,7 @@ interface ExpandedChatProps {
 function ExpandedChat({
   isExpanded,
   onToggleExpanded,
+  onClose,
   messages,
   onSendMessage,
   state,
@@ -44,25 +47,40 @@ function ExpandedChat({
   const handleSendMessage = (content: string) => {
     onSendMessage({ content, author: 'user' });
   };
+  const quickRepliesKey = JSON.stringify([
+    suggestions.status,
+    suggestions.items.map(({ suggestion_id, text }) => [suggestion_id, text]),
+  ]);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   return (
-    <section className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-lg border bg-background shadow-lg sm:inset-x-auto sm:right-4 sm:h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] sm:max-h-[600px] sm:w-[min(600px,calc(100vw-2rem))]">
+    <section className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-none md:inset-x-auto md:top-auto md:right-4 md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] md:max-h-[600px] md:w-[min(600px,calc(100vw-2rem))] md:rounded-lg md:border md:pt-0 md:pr-0 md:pb-0 md:pl-0 md:shadow-lg">
       <ChatHeader
         isExpanded={isExpanded}
         onToggleExpanded={onToggleExpanded}
+        onClose={onClose}
         newConversation={newConversation}
       />
       <ChatStateView state={state} mensagensCount={messages.length} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col sm:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
         <MessageList
+          className={isHistoryOpen ? 'hidden xl:block' : undefined}
           messages={messages}
           feedbackStates={feedbackStates}
           onFeedback={onFeedback}
+          quickRepliesKey={quickRepliesKey}
         />
-        <HistoryPanel data={history} />
+        <HistoryPanel
+          data={history}
+          isOpen={isHistoryOpen}
+          onToggle={() => setIsHistoryOpen((open) => !open)}
+        />
       </div>
       <SuggestionList data={suggestions} onSelect={onSelectSuggestion} />
-      <ChatInput onSendMessage={handleSendMessage} />
+      <ChatInput
+        onSendMessage={handleSendMessage}
+        isSending={state === 'thinking'}
+      />
     </section>
   );
 }

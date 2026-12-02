@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { ChevronDown } from 'lucide-react';
 import LoadingIndicator from '../components/LoadingIndicator';
 import type { LoadedData } from '../../hooks/useChatData';
 import type { Conversation } from '../../types/chat-contracts';
@@ -5,48 +7,73 @@ import HistoryItem from './HistoryItem';
 
 interface HistoryPanelProps {
   data: LoadedData<Conversation>;
+  isOpen: boolean;
+  onToggle: () => void;
 }
 
-function HistoryPanel({ data }: HistoryPanelProps) {
-  if (data.status === 'loading') {
-    return (
-      <aside
-        aria-label="Carregando histórico"
-        role="status"
-        className="flex max-h-28 w-full shrink-0 items-center justify-center overflow-y-auto border-t p-2 sm:h-full sm:max-h-none sm:w-2/5 sm:max-w-48 sm:border-l sm:border-t-0 sm:p-3"
-      >
-        <LoadingIndicator />
-      </aside>
-    );
-  }
+function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
+  const panelId = useId();
 
-  if (data.status === 'error') {
-    return (
-      <aside
-        role="alert"
-        className="max-h-28 w-full shrink-0 overflow-y-auto border-t p-2 sm:h-full sm:max-h-none sm:w-2/5 sm:max-w-48 sm:border-l sm:border-t-0 sm:p-3"
-      >
-        <p className="text-xs text-destructive">
-          Não foi possível carregar o histórico.
-        </p>
-      </aside>
-    );
-  }
-
-  if (data.items.length === 0) return null;
+  if (data.status === 'ready' && data.items.length === 0) return null;
 
   return (
-    <aside
-      aria-label="Histórico de conversas"
-      className="max-h-28 w-full shrink-0 overflow-y-auto border-t p-2 sm:h-full sm:max-h-none sm:w-2/5 sm:max-w-48 sm:border-l sm:border-t-0 sm:p-3"
-    >
-      <h3 className="mb-2 text-xs font-semibold">Histórico</h3>
-      <ol className="flex flex-col gap-2">
-        {data.items.map((conversation) => (
-          <HistoryItem key={conversation.id} conversation={conversation} />
-        ))}
-      </ol>
-    </aside>
+    <>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        onClick={onToggle}
+        className="flex min-h-9 w-full shrink-0 items-center justify-between border-t px-3 py-1 text-left text-xs font-medium xl:hidden"
+      >
+        <span>
+          {isOpen
+            ? 'Voltar às mensagens'
+            : `Histórico${data.status === 'ready' ? ` (${data.items.length})` : ''}`}
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+      <aside
+        id={panelId}
+        aria-label={
+          data.status === 'loading'
+            ? 'Carregando histórico'
+            : 'Histórico de conversas'
+        }
+        role={
+          data.status === 'loading'
+            ? 'status'
+            : data.status === 'error'
+              ? 'alert'
+              : undefined
+        }
+        className={`${isOpen ? 'block min-h-0 flex-1' : 'hidden'} w-full overflow-y-auto p-2 xl:block xl:h-full xl:w-2/5 xl:max-w-48 xl:flex-none xl:border-l xl:p-3`}
+      >
+        {data.status === 'loading' ? (
+          <div className="flex items-center justify-center">
+            <LoadingIndicator />
+          </div>
+        ) : data.status === 'error' ? (
+          <p className="text-xs text-destructive">
+            Não foi possível carregar o histórico.
+          </p>
+        ) : (
+          <>
+            <h3 className="mb-1 text-xs font-semibold xl:mb-2">Histórico</h3>
+            <ol className="flex flex-col gap-2">
+              {data.items.map((conversation) => (
+                <HistoryItem
+                  key={conversation.id}
+                  conversation={conversation}
+                />
+              ))}
+            </ol>
+          </>
+        )}
+      </aside>
+    </>
   );
 }
 

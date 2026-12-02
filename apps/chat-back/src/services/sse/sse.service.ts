@@ -381,7 +381,9 @@ export class SseService implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    this.broadcaster.closeAll();
+    // Alguns módulos de teste substituem o provider por um stub parcial. O
+    // hook de lifecycle ainda pode ser chamado pelo Nest nesses casos.
+    this.broadcaster?.closeAll();
   }
 
   private async getActiveConversation(userId: string) {

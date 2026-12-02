@@ -84,12 +84,12 @@ export class MessagesController {
 
       const responseValidation = validateChatResponse(candidateResponse);
       if (!responseValidation.ok) {
-        // Barreira explícita no ponto do log, além do helper compartilhado:
-        // o CodeQL precisa ver a remoção de \r/\n no argumento do console.
+        // Evita logar conteúdo controlado pelo usuário diretamente no texto do log.
+        // Mantém contexto usando metadado derivado e não textual.
         console.error(
-          '[Core] ChatResponse inválido gerado para %s (request_id=%s):',
+          '[Core] ChatResponse inválido gerado para %s (request_id_len=%d):',
           sanitizeForLog(userId).replace(/\r\n|\r|\n/g, ' '),
-          sanitizeForLog(input.request_id).replace(/\r\n|\r|\n/g, ' '),
+          input.request_id.length,
           responseValidation.issues,
         );
         try {

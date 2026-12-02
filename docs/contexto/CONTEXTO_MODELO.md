@@ -21,7 +21,7 @@ Atualizado em 9 de novembro de 2026.
 | ------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `apps/chat-omnia`         | React, Vite, Tailwind e interface do chat                                   | Ainda usa estado/resposta local; o transporte HTTP/SSE não está conectado ao backend.                             |
 | `apps/chat-back`          | API NestJS, TypeScript, Drizzle, PostgreSQL e integração com provider de IA | Backend atual; inclui testes e rotas de health check.                                                             |
-| `apps/packages/knowledge` | Schema e migrations de conhecimento                                         | Ainda não integrado ao fluxo principal.                                                                           |
+| `apps/packages/knowledge` | Schema, migrations, busca por similaridade e fluxo RAG de conhecimento      | Ainda não integrado ao fluxo principal.                                                                           |
 | `apps/docker`             | Dockerfiles, nginx, compose local, stack Swarm e scripts operacionais       | Configuração alinhada nesta revisão; mudanças devem manter os nomes de serviço e imagem sincronizados.            |
 | `.github/workflows`       | CI, CD, segurança e auto-merge do Dependabot                                | CD publica após CI aprovada em `main` e pode acionar webhooks Portainer; a configuração da stack continua manual. |
 

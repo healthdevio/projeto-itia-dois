@@ -1,0 +1,7 @@
+Faturamento e pagamentos
+
+A fatura é gerada após a confirmação do pedido.
+O vencimento padrão é de 30 dias, mas pode ser alterado no cadastro do cliente.
+Pagamentos em atraso geram juros e bloqueiam novos pedidos até a regularização.
+
+Para emitir a segunda via da fatura, abra o pedido e clique em Financeiro.

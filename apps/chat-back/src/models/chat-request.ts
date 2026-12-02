@@ -18,7 +18,15 @@ export interface ChatRequest extends Message {
 }
 
 export const chatRequestSchema = messageSchema.extend({
-  request_id: z.string().trim().min(1, 'request_id é obrigatório'),
+  request_id: z
+    .string()
+    .transform((value) =>
+      value
+        .replace(/\r\n|\r|\n/g, ' ')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+        .trim(),
+    )
+    .min(1, 'request_id é obrigatório'),
   conversation_id: z
     .string()
     .trim()

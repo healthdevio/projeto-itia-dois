@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import FloatingChatButton from './interface/chat/FloatingChatButton';
 import MiniChat from './interface/chat/MiniChat';
@@ -11,16 +11,19 @@ import type {
 import { useChatData } from './hooks/useChatData';
 import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
-import { mockChatDataSource } from './transport/mockChatDataSource';
+import { createChatDataSource } from './transport/createChatDataSource';
 import type {
+  ChatRequest,
   Conversation,
+  ConversationMessage,
   ConversationState,
   Suggestion,
 } from './types/chat-contracts';
 
 type ChatViewState = 'greeting' | 'idle' | 'thinking' | 'error';
 
-/** Tradução local dos estados do domínio para os estados visuais já existentes. */
+const chatDataSource = createChatDataSource();
+
 function stateFromConversation(state: ConversationState): ChatViewState {
   switch (state) {
     case 'idle':
@@ -34,42 +37,132 @@ function stateFromConversation(state: ConversationState): ChatViewState {
   }
 }
 
+function toChatMessage(message: ConversationMessage): ChatMessage {
+  return {
+    message_id: message.message_id,
+    content: message.message,
+    author: message.role === 'user' ? 'user' : 'omnia',
+  };
+}
+
+function createClientId(prefix: string): string {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function App() {
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [state, setState] = useState<ChatViewState>('greeting');
+  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+  const [state, setState] = useState<ChatViewState | null>(null);
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
-  const proximoIdMensagem = useRef(0);
-  const chatData = useChatData(mockChatDataSource);
-  const newConversation = useNewConversation(mockChatDataSource);
+  const activeRequestRef = useRef<AbortController | null>(null);
+
+  const chatData = useChatData(chatDataSource);
+  const newConversation = useNewConversation(chatDataSource);
   const messageFeedback = useMessageFeedback();
 
+  const currentConversation = activeConversation ?? chatData.activeConversation;
+  const currentMessages =
+    messages ??
+    (chatData.activeConversation
+      ? chatData.activeConversation.messages.map(toChatMessage)
+      : []);
+  const currentState =
+    state ??
+    (chatData.activeConversation
+      ? stateFromConversation(chatData.activeConversation.state)
+      : 'greeting');
+
+  useEffect(() => {
+    return () => {
+      activeRequestRef.current?.abort();
+    };
+  }, []);
+
   const toggleChat = () => {
-    setIsOpen(!isOpen);
+    setIsOpen((prev) => !prev);
   };
 
-  /**
-   * Identificador local estável, criado uma única vez no momento da mensagem.
-   * Não é persistido: quando o fluxo real chegar, o `message_id` do Back-end
-   * passa a ocupar este lugar.
-   */
-  const comIdentificador = (message: MessageProps): ChatMessage => ({
-    ...message,
-    message_id: `msg-local-${++proximoIdMensagem.current}`,
-  });
+  const handleSendMessage = async (message: MessageProps) => {
+    const trimmedContent = message.content.trim();
+    if (!trimmedContent) return;
 
-  const addMessage = (message: MessageProps) => {
-    const enviada = comIdentificador(message);
-    const resposta = comIdentificador({
-      content: 'Mensagem recebida.',
-      author: 'omnia',
-    });
-    setMessages((currentMessages) => [...currentMessages, enviada, resposta]);
+    activeRequestRef.current?.abort();
+    const abortController = new AbortController();
+    activeRequestRef.current = abortController;
+
+    const messageId = createClientId('msg');
+    const requestId = createClientId('req');
+
+    const userMessage: ChatMessage = {
+      message_id: messageId,
+      content: trimmedContent,
+      author: 'user',
+    };
+
+    setMessages((prev) => [...(prev ?? currentMessages), userMessage]);
+    setState(stateFromConversation('streaming'));
+
+    const payload: ChatRequest = {
+      request_id: requestId,
+      conversation_id: currentConversation?.id,
+      message_id: messageId,
+      message: trimmedContent,
+      origin: 'frontend',
+    };
+
+    try {
+      const response = await chatDataSource.sendMessage(
+        payload,
+        abortController.signal,
+      );
+
+      if (abortController.signal.aborted) return;
+
+      const aiMessage: ChatMessage = {
+        message_id: `${response.message_id}-ai`,
+        content: response.ai_response,
+        author: 'omnia',
+      };
+
+      setMessages((prev) => [...(prev ?? []), aiMessage]);
+      setState(stateFromConversation(response.state));
+      chatData.updateSuggestions(response.suggestions);
+      setActiveConversation((prev) => {
+        const base = prev ?? chatData.activeConversation;
+        return base
+          ? { ...base, id: response.conversation_id, state: response.state }
+          : null;
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return;
+      }
+      setState(stateFromConversation('error'));
+    } finally {
+      if (activeRequestRef.current === abortController) {
+        activeRequestRef.current = null;
+      }
+    }
+  };
+
+  const onSendMessage = (message: MessageProps) => {
+    void handleSendMessage(message);
+  };
+
+  const closeChat = () => {
+    setIsOpen(false);
   };
 
   const handleStartNewConversation = async () => {
+    activeRequestRef.current?.abort();
     const conversation = await newConversation.startNewConversation();
     if (!conversation) return;
 
@@ -89,11 +182,11 @@ function App() {
   };
 
   const handleSelectSuggestion = (suggestion: Suggestion) => {
-    addMessage({ content: suggestion.text, author: 'user' });
+    onSendMessage({ content: suggestion.text, author: 'user' });
   };
 
   const onToggleExpanded = () => {
-    setIsExpanded(!isExpanded);
+    setIsExpanded((prev) => !prev);
   };
 
   return (
@@ -101,12 +194,13 @@ function App() {
       {isOpen ? (
         isExpanded ? (
           <ExpandedChat
-            key={activeConversation?.id ?? 'conversa-inicial'}
+            key={currentConversation?.id ?? 'conversa-inicial'}
             isExpanded={isExpanded}
             onToggleExpanded={onToggleExpanded}
-            messages={messages}
-            onSendMessage={addMessage}
-            state={state}
+            onClose={closeChat}
+            messages={currentMessages}
+            onSendMessage={onSendMessage}
+            state={currentState}
             suggestions={chatData.suggestions}
             onSelectSuggestion={handleSelectSuggestion}
             history={chatData.history}
@@ -116,14 +210,16 @@ function App() {
           />
         ) : (
           <MiniChat
-            key={activeConversation?.id ?? 'conversa-inicial'}
+            key={currentConversation?.id ?? 'conversa-inicial'}
             isExpanded={isExpanded}
             onToggleExpanded={onToggleExpanded}
-            messages={messages}
-            onSendMessage={addMessage}
-            state={state}
+            onClose={closeChat}
+            messages={currentMessages}
+            onSendMessage={onSendMessage}
+            state={currentState}
             suggestions={chatData.suggestions}
             onSelectSuggestion={handleSelectSuggestion}
+            history={chatData.history}
             newConversation={newConversationControl}
             feedbackStates={messageFeedback.states}
             onFeedback={messageFeedback.select}

@@ -10,6 +10,7 @@ async function bootstrap() {
   app.enableCors({
     origin: corsOrigins,
     allowedHeaders: ['Authorization', 'Content-Type'],
+    exposedHeaders: ['X-Request-Id'],
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });
   app.enableShutdownHooks();

@@ -1,5 +1,18 @@
-import type { Conversation, Suggestion } from '../types/chat-contracts';
+import type {
+  ChatConfig,
+  ChatRequest,
+  ChatResponse,
+  Conversation,
+  ConversationView,
+  Suggestion,
+} from '../types/chat-contracts';
 import type { ChatDataSource } from './ChatDataSource';
+
+const defaultConfig: ChatConfig = {
+  language: 'pt-BR',
+  tone: 'neutral',
+  response_length: 'standard',
+};
 
 const suggestions: Suggestion[] = [
   { suggestion_id: 'sg-1', text: 'Ver meus detalhes' },
@@ -49,16 +62,39 @@ const history: Conversation[] = [
 
 let proximaConversaMock = 1;
 
+function cloneConversation(conversation: Conversation): Conversation {
+  return {
+    ...conversation,
+    messages: conversation.messages.map((message) => ({ ...message })),
+  };
+}
+
 export const mockChatDataSource: ChatDataSource = {
   async getSuggestions() {
     return suggestions.map((suggestion) => ({ ...suggestion }));
   },
   async getHistory() {
-    return history.map((conversation) => ({
-      ...conversation,
-      messages: conversation.messages.map((message) => ({ ...message })),
-    }));
+    return history.map(cloneConversation);
   },
+
+  async getCurrentConversation(): Promise<ConversationView> {
+    const agora = new Date().toISOString();
+    const activeConversation: Conversation = {
+      id: 'conversa-ativa-mock',
+      state: 'idle',
+      messages: [],
+      created_at: agora,
+      updated_at: agora,
+    };
+    return {
+      id: activeConversation.id, // Espelha o ID da conversa ativa.
+      state: activeConversation.state, // Espelha o estado da conversa ativa.
+      messages: activeConversation.messages, // Espelha as mensagens da conversa ativa.
+      active_conversation: activeConversation, // Objeto completo da conversa ativa.
+      history: history.map(cloneConversation), // Lista clonada do histórico.
+    };
+  },
+
   async startNewConversation() {
     /**
      * SIMULAÇÃO LOCAL: este adaptador não conversa com o Back-end. O identificador
@@ -73,6 +109,17 @@ export const mockChatDataSource: ChatDataSource = {
       messages: [],
       created_at: agora,
       updated_at: agora,
+    };
+  },
+  async sendMessage(request: ChatRequest): Promise<ChatResponse> {
+    return {
+      request_id: request.request_id,
+      conversation_id: request.conversation_id ?? 'conversa-ativa-mock',
+      message_id: request.message_id,
+      ai_response: 'Mensagem recebida.',
+      state: 'success',
+      suggestions: suggestions.map((suggestion) => ({ ...suggestion })),
+      config: { ...defaultConfig, ...request.config },
     };
   },
 };
