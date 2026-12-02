@@ -45,7 +45,7 @@ de verificação no navegador.
 | `MessageList`                        | `<section role="log" aria-live="polite" aria-relevant="additions">`.                                            | Rolagem não requer foco; segue novas mensagens com rolagem automática, desativada sob movimento reduzido.                         | Texto é renderizado como texto React, sem `dangerouslySetInnerHTML`.                                                      |
 | `MessageItem`                        | Conteúdo na região de log; prefixo acessível “Você:” ou “Omnia:”; data opcional usa `<time dateTime>`.          | Sem controle próprio; feedback tem botões nativos.                                                                                | Data aparece somente quando fornecida pelo contrato da conversa.                                                          |
 | `MessageFeedback`                    | Botões nomeados, `aria-pressed`; ícones decorativos ocultos; estados de envio/sucesso e erro anunciados.        | Enter/Espaço nativos; botões 44×44 px; `aria-disabled` mantém foco em operação.                                                   | Feedback é visual/local no fluxo atual, sem persistência configurada.                                                     |
-| `SuggestionList`                     | `<section>` nomeada, `<ul>/<li>` e botões com nome “Enviar sugestão: …”.                                        | Enter/Espaço nativos; foco visível; ativar envia o texto para a entrada atual.                                                    | Alvos têm 36 px de altura no modo compacto e 44 px no expandido; loading e erro têm texto.                                |
+| `SuggestionList`                     | `<section>` nomeada, `<ul>/<li>` e botões com nome “Enviar sugestão: …”.                                        | Enter/Espaço nativos; foco visível; ativar envia a sugestão e move o foco ao campo de mensagem.                                   | Alvos têm 36 px de altura no modo compacto e 44 px no expandido; loading e erro têm texto.                                |
 | `HistoryPanel`                       | Disclosure `<button aria-expanded aria-controls>`; região nomeada, lista `<ol>/<li>`.                           | Enter/Espaço alterna no mobile; foco visível.                                                                                     | Loading, erro e lista vazia têm texto; vazio é anunciado sem alterar o layout visual.                                     |
 | `HistoryItem`                        | `<li><article>`; horário com `<time>` quando os dados são válidos; autor da última mensagem escrito como texto. | Não é interativo e não entra na ordem de Tab.                                                                                     | Não seleciona nem navega para outra conversa; não foi acrescentada essa funcionalidade.                                   |
 | `ChatStateView` / `LoadingIndicator` | `role="status"` para resposta em andamento; `role="alert"` para falha; indicador animado é decorativo.          | Não recebe foco; estado é anunciado por região live.                                                                              | O erro não oferece ação dedicada; a pessoa pode enviar novamente pelo campo.                                              |
@@ -129,23 +129,25 @@ os dois últimos não atingem o alvo preferencial de 44 px em todas as larguras.
 
 ## Verificação
 
-| Item                                                                       | Status                                   | Evidência/pendência                                                       |
-| -------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------- |
-| Análise de semântica, nomes, roles e fluxo de foco no código               | Verificado estaticamente                 | Componentes desta auditoria.                                              |
-| `lang`, tipo de elementos, listas, label, estado de envio e texto de erros | Verificado estaticamente                 | `index.html` e componentes listados.                                      |
-| Movimento reduzido                                                         | Implementado, não verificado visualmente | Regra CSS global e rolagem automática respeitam `prefers-reduced-motion`. |
-| Contraste de tokens                                                        | Calculado estaticamente                  | Tabela acima; cores renderizadas e hover/focus/disabled pendentes.        |
-| Navegação só por teclado / retorno de foco / Esc                           | Pendente na interface                    | Não foi possível operar a UI nesta sessão.                                |
-| NVDA: nome/estado e anúncios de log/status/alerta                          | Pendente na interface                    | Requer leitor de tela no Windows.                                         |
-| Zoom 200% e largura 320 px                                                 | Pendente na interface                    | Requer inspeção visual de cortes, sobreposição e reflow.                  |
-| Alternar movimento reduzido                                                | Pendente na interface                    | CSS está implementado; conferir animação e rolagem reais.                 |
-| Árvore de acessibilidade e auditoria Lighthouse/axe                        | Pendente na interface                    | Sem navegador DevTools/auditoria disponíveis nesta sessão.                |
+| Item                                                                       | Status                   | Evidência/pendência                                                                        |
+| -------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| Análise de semântica, nomes, roles e fluxo de foco no código               | Verificado estaticamente | Componentes desta auditoria.                                                               |
+| `lang`, tipo de elementos, listas, label, estado de envio e texto de erros | Verificado estaticamente | `index.html` e componentes listados.                                                       |
+| Navegação por teclado, ordem e foco visível                                | Verificado no navegador  | Abertura, sugestão, envio, quebra de linha, fechar com Esc, expandir/recolher e histórico. |
+| Retorno do foco ao launcher                                                | Verificado no navegador  | Esc fecha o painel e devolve o foco ao launcher.                                           |
+| NVDA: nome/estado e anúncios de log/status/alerta                          | Pendente na interface    | Será verificado depois com NVDA no Windows.                                                |
+| Viewport de 320 px                                                         | Verificado no navegador  | Largura reportada de 320 px, sem corte ou rolagem horizontal.                              |
+| Zoom do navegador a 200%                                                   | Pendente na interface    | Não foi testado; largura de 320 px não substitui este teste.                               |
+| Movimento reduzido                                                         | Verificado no navegador  | `prefers-reduced-motion: reduce` confirmado; animação/rolagem conferidas.                  |
+| Contraste de tokens                                                        | Calculado estaticamente  | Tabela acima; medição não cobriu todas as combinações renderizadas.                        |
+| Árvore de acessibilidade                                                   | Verificado no navegador  | Dialog, log, status, botões e textbox identificados corretamente.                          |
+| Auditoria Lighthouse/axe                                                   | Pendente na interface    | Ferramentas não estavam disponíveis nesta sessão.                                          |
 
 Não há suíte de testes de interface nem `eslint-plugin-jsx-a11y` no projeto. Não
 foram instaladas dependências. Proposta para avaliação/aprovação:
 
-- `@testing-library/react@16.3.2` para testes de componentes com React 19;
-- `axe-core@4.11.0` como motor de auditoria automatizada em DOM renderizado;
+- `@testing-library/react@16.3.3` para testes de componentes com React 19;
+- `axe-core@4.14.0` como motor de auditoria automatizada em DOM renderizado;
 - `eslint-plugin-jsx-a11y@6.10.2` é a versão estável consultada, mas seu peer
   range vai até ESLint 9 e este app usa ESLint 10.15.0. Portanto, não instalar
   essa versão nem forçar peer dependencies; aguardar uma versão compatível.

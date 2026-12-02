@@ -194,6 +194,7 @@ function App() {
   };
 
   const handleSelectSuggestion = (suggestion: Suggestion) => {
+    chatInputRef.current?.focus();
     onSendMessage({ content: suggestion.text, author: 'user' });
   };
 
