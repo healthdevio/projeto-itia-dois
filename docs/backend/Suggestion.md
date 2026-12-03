@@ -39,8 +39,6 @@ A produção da sugestão é da **AI** — o Backend não sabe o que é um model
 
 ## Identidade e multi-usuário
 
-Todo endpoint de sugestão exige JWT OIDC válido no header `Authorization: Bearer`, resolvido pelo middleware em `src/middleware/identity.ts`. Sem token válido, a resposta é `401`, antes de qualquer acesso ao banco.
-
 ```bash
 curl -H 'Authorization: Bearer <access-token>' http://localhost:3001/api/suggestions
 ```
@@ -260,3 +258,5 @@ npm run smoke   # checagem ponta a ponta, sem interação
 O provider que produz as sugestões roda dentro do Backend, em `src/services/ai/providers/`. Sem chave de modelo, `AI_PROVIDER=echo` devolve uma lista fixa — o suficiente para o smoke passar sem gastar cota.
 
 O `smoke` cobre o fluxo de sugestão inteiro: leitura vazia, registro pela interface, id gerado pelo Backend, substituição pelas sugestões da AI, limpeza, `401` sem identidade, `400` no corpo inválido, o teto de 8 por conversa e o isolamento entre usuários.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
