@@ -91,4 +91,9 @@ aparece, para não quebrar a janela de 320 px.
 
 ## Pendências
 
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
+- Não há rota de "abrir conversa anterior": `HistoryItem` não é botão e não houve
+  seleção implementada.
+- Botão de rotação (`POST /api/conversations/rotate`) fica de fora: a task não
+  autoriza mexer no fluxo de conversa.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- Testes de Interface.
