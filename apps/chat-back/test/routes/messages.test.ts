@@ -4,7 +4,6 @@ import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
-import { authorizationHeaders } from '../helpers/identity.js';
 import { createTestApp } from '../helpers/nest-app.js';
 
 // Cobre o que a rota decide antes de gravar e chamar a AI. O resto depende do
@@ -20,12 +19,11 @@ after(async () => {
 });
 
 async function post(body: unknown, headers: Record<string, string> = {}) {
-  const auth = await authorizationHeaders();
   let callback = request(app.getHttpServer())
     .post('/api/messages')
     .set('Content-Type', 'application/json');
 
-  for (const [name, value] of Object.entries({ ...auth, ...headers })) {
+  for (const [name, value] of Object.entries(headers)) {
     callback = callback.set(name, value);
   }
 
@@ -39,33 +37,9 @@ const validBody = {
   origin: 'frontend',
 };
 
-void describe('POST /api/messages · identidade', () => {
-  void it('responde 401 sem token Bearer', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/api/messages')
-      .set('Content-Type', 'application/json')
-      .send(JSON.stringify(validBody));
-
-    assert.equal(response.status, 401);
-    assert.equal(response.body.success, false);
-    assert.match(response.body.error, /Bearer/);
-  });
-
-  void it('responde 401 para subject malformado, antes de tocar no banco', async () => {
-    const auth = await authorizationHeaders('usuário com espaço');
-    const response = await request(app.getHttpServer())
-      .post('/api/messages')
-      .set('Content-Type', 'application/json')
-      .set('Authorization', auth.Authorization)
-      .send(JSON.stringify(validBody));
-
-    assert.equal(response.status, 401);
-  });
-
-  void it('não exige tenant: ausente, usa o prompt padrão', async () => {
-    // Sem `DATABASE_URL` a rota falha no banco, não na identidade.
+void describe('POST /api/messages · acesso público temporário', () => {
+  void it('não exige token Bearer', async () => {
     const response = await post(validBody);
-
     assert.notEqual(response.status, 401);
   });
 });
