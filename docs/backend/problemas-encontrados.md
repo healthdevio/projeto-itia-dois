@@ -110,6 +110,8 @@ location ~ ^/health(?:/ready|/live)?$ {
 }
 ```
 
+O comentário do topo do arquivo também foi corrigido: ele afirmava que o Core
+
 > Não foi possível executar `nginx -t` localmente porque o daemon do Docker
 > estava desligado. A sintaxe usa os mesmos recursos já presentes no bloco
 > `/api/` (`resolver`, variável de upstream e `$request_uri`).
@@ -146,6 +148,8 @@ Estava descrevendo um estado antigo:
 | Sem tools nem Host                   | Cobertura de `services/tools/*` e `host-integration`  |
 
 ### 4.3 README do backend
+
+Era o boilerplate do NestJS. Foi reescrito com stack, requisitos, variáveis de
 
 ### 4.4 `fluxo-git-e-contexto.md`
 
@@ -227,4 +231,5 @@ Detalhes em [Lint e Node no CI](../ci_cd/lint-e-node-no-ci.md). Resumo:
 - [Testes automatizados](../estrutura/testes.md)
 - [Integração contínua](../estrutura/ci.md)
 
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
+
+> A autenticação da API está temporariamente desativada; todas as requisições usam a identidade compartilhada `anonymous`.
