@@ -145,7 +145,9 @@ buffer, e o streaming não acontece.
 **`index.html` com `no-cache`.** É ele que aponta para os assets com hash.
 Cacheado, a interface continua servindo a versão anterior depois de um deploy.
 
-### Por que a API não é publicada
+### Exposição da API
+
+O serviço Core não publica uma porta diretamente; o Nginx encaminha `/api/` para ele. Como a autenticação foi removida temporariamente, todas essas rotas ficam acessíveis publicamente pela porta web publicada. Restrinja o acesso de rede ao Nginx ou desative a publicação até implementar a nova autenticação.
 
 A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 `X-User-Id` enviados pelo cliente são ignorados. A stack publica **só** a
