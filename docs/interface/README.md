@@ -39,6 +39,8 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 
 ## Status e precisão
 
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+
 As descrições de props e detalhes de implementação devem ser conferidas nos arquivos `.tsx` atuais antes de serem tratadas como contratos definitivos. Não se deve presumir que uma descrição histórica continua exatamente igual após refatorações.
 
 ## Validações recomendadas
@@ -51,5 +53,3 @@ Antes de integrar alterações na documentação:
 4. Executar `git diff --check`.
 5. Revisar `git diff` antes de criar o commit.
 6. Quando houver alterações de código relacionadas, executar os comandos de validação definidos pelo projeto, como typecheck/build e testes aplicáveis.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
