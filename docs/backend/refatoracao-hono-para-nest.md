@@ -131,7 +131,6 @@ os consumidores existentes.
 mantidas:
 
 - HTTPS obrigatório para o issuer em produção.
-- `sub` validado por `validateUserId`.
 - Headers `X-User-Id` / `X-Tenant-Id` continuam ignorados.
 
 lugar de `c.get('userId')` / `c.get('tenantId')`.
