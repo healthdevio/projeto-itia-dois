@@ -42,6 +42,10 @@ As opções documentadas são NAS/NFS separado, armazenamento de objetos compat�
 
 ## P1 — Autenticação da API
 
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+
 ## P2 — Dependências e cadeia de suprimentos
 
 - Adicionei `.github/dependabot.yml` para manifests npm do monorepo, o ecossistema Docker em `apps/docker` e GitHub Actions. Os Dockerfiles com sufixo (`Dockerfile.core`, `.web`, `.knowledge`) podem exigir acompanhamento adicional, pois o arquivo Docker padrão da pasta é o que está configurado diretamente.
@@ -54,8 +58,11 @@ Não migrei a senha do banco e a chave NVIDIA para Docker Secrets. O backend con
 
 Antes dessas mudanças, decidir:
 
+1. A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+2. Qual armazenamento externo receberá os backups e quem custodiará a chave privada age.
+3. Se haverá rotação/revogação da credencial exposta e reescrita coordenada do histórico Git.
+4. Qual ferramenta enviará alertas e quem ficará responsável pela operação.
+
 ## Limitações de validação
 
 `npm run typecheck` no backend, `npm run format:check` na raiz e `git diff --check` passaram. Não executei a suíte de testes, build Docker, validação da stack no Swarm, workflow do GitHub ou chamada ao Portainer. O próximo passo é integrar a UI ao IdP escolhido, rodar a CI em branch/PR, conferir o build das imagens e aplicar primeiro em ambiente de validação antes de atualizar produção.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
