@@ -67,7 +67,7 @@ AIContext.host_context -> prompt do provider
 ### Identidade
 
 - A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- `tenant_id`, quando existir, vem de `identity.tenantId`.
+- A identidade anônima temporária não possui `tenant_id`.
 - Headers, corpo, contexto do cliente ou texto da IA não constroem o principal.
 
 ### Deadline e cancelamento
