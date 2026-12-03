@@ -22,11 +22,11 @@ export const chatRequestSchema = messageSchema.extend({
     .string()
     .transform((value) =>
       value
-        .replace(/\r\n|\r|\n/g, ' ')
-        .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+        .replace(/\\r\\n|\\r|\\n/g, ' ')
+        .replace(/[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]/g, ' ')
         .trim(),
     )
-    .min(1, 'request_id é obrigatório'),
+    .pipe(z.string().min(1, 'request_id é obrigatório')),
   conversation_id: z
     .string()
     .trim()
