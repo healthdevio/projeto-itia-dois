@@ -33,6 +33,8 @@ A stack usa um volume local do Docker e fixa o serviço Postgres no nó `compute
 
 ## Segurança
 
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+
 ## Verificação de configuração
 
 Para o compose local:
@@ -42,5 +44,3 @@ docker compose -f apps/docker/docker-compose.yml config
 ```
 
 Para a stack Swarm, confira nomes de serviços, imagens e variáveis em `apps/docker/pw2c/docker-stack.yml` e compare com `.github/workflows/cd.yml` antes de aplicar no Portainer.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
