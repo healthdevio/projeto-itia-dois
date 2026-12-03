@@ -31,8 +31,6 @@ Em produção, o desenho esperado é navegador → nginx → backend → Postgre
 
 ### Identidade e segurança
 
-O backend exige JWT Bearer e verifica assinatura, issuer, audience e expiração via JWKS. A identidade vem do claim `sub`; os headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados. Configure `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL` antes de liberar usuários. A UI ainda não está integrada a um provedor e não envia tokens.
-
 Credenciais de banco, registry, Portainer e provider de IA devem ficar em secrets do ambiente. Uma credencial de banco apareceu em documentação anterior; se foi usada, rotacione-a e avalie a remoção segura do histórico Git com o responsável pelo repositório.
 
 ## Estrutura relevante
@@ -108,3 +106,5 @@ Para operação Docker e backup, leia `docs/ci_cd/operacao.md` e `docs/estrutura
 Antes de fazer uma mudança que altere contratos de API, autenticação, comportamento do frontend, dados persistidos, compatibilidade de migrations ou disponibilidade de produção, explique o impacto e peça a decisão do usuário quando a intenção não estiver explícita. Para alterações reversíveis e dentro do escopo pedido, avance sem interromper o trabalho por escolhas rotineiras.
 
 Não remova históricos nem reescreva o histórico Git sem autorização específica. Em caso de conflito entre este resumo e o repositório, atualize este documento após confirmar o comportamento real.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
