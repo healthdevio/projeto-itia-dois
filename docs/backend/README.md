@@ -58,19 +58,12 @@ Contrato da API, para quem consome.
 
 ## Identidade
 
-Todos os endpoints de conversa, mensagem e sugestão exigem JWT OIDC válido no header `Authorization: Bearer`.
-
 ```bash
-curl -H "Authorization: ******" http://localhost:3001/api/conversations/current
+
 ```
 
-Sem token válido ou sem configuração OIDC, a resposta é `401`.
-
-> O Backend valida assinatura, issuer, audience e expiração do JWT via JWKS. Configure
-> `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`; o claim `sub` determina o
 > usuário. Headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados.
 
-O tenant opcional vem do claim configurado em `OIDC_TENANT_CLAIM` (padrão
 `tenant_id`) e escolhe apenas o prompt da requisição. Ele não concede acesso.
 
 ## Onde a API está documentada
@@ -81,3 +74,5 @@ especificação por modelo; o README tem o ponto de entrada prático.
 O processo de migração da camada HTTP de Hono para NestJS (causas, mudanças,
 verificação e rollback) está em
 [refatoracao-hono-para-nest.md](refatoracao-hono-para-nest.md).
+
+> **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.

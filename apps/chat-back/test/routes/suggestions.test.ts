@@ -4,7 +4,6 @@ import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
-import { authorizationHeaders } from '../helpers/identity.js';
 import { createTestApp } from '../helpers/nest-app.js';
 
 // Identidade e validação de corpo, sem tocar o banco. O caminho de sucesso
@@ -23,24 +22,15 @@ type Method = 'get' | 'post' | 'delete';
 
 interface SendOptions {
   method?: Method;
-  subject?: string | null;
   body?: string;
   headers?: Record<string, string>;
 }
 
-// `subject: null` omite o token Bearer, que é o caso a exercitar.
 async function send(path: string, init: SendOptions = {}) {
-  const { method = 'get', subject = 'ana', body, headers = {} } = init;
-
+  const { method = 'get', body, headers = {} } = init;
   let callback = request(app.getHttpServer())
     [method](path)
     .set('Content-Type', 'application/json');
-
-  if (subject !== null) {
-    const auth = await authorizationHeaders(subject);
-
-    callback = callback.set('Authorization', auth.Authorization);
-  }
 
   for (const [name, value] of Object.entries(headers)) {
     callback = callback.set(name, value);
@@ -49,7 +39,7 @@ async function send(path: string, init: SendOptions = {}) {
   return body === undefined ? callback : callback.send(body);
 }
 
-void describe('rotas exigem identidade antes de qualquer acesso ao banco', () => {
+void describe('rotas públicas temporariamente, sem autenticação', () => {
   const rotas: [Method, string][] = [
     ['get', '/api/suggestions'],
     ['post', '/api/suggestions'],
@@ -60,16 +50,12 @@ void describe('rotas exigem identidade antes de qualquer acesso ao banco', () =>
   ];
 
   for (const [method, path] of rotas) {
-    void it(`${method.toUpperCase()} ${path} responde 401 sem token Bearer`, async () => {
+    void it(`${method.toUpperCase()} ${path} não exige autenticação`, async () => {
       const response = await send(path, {
         method,
-        subject: null,
         ...(method === 'post' ? { body: JSON.stringify({ text: 'abc' }) } : {}),
       });
-
-      assert.equal(response.status, 401);
-      assert.equal(response.body.success, false);
-      assert.match(response.body.error, /Bearer/);
+      assert.notEqual(response.status, 401);
     });
   }
 });

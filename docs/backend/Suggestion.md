@@ -39,13 +39,9 @@ A produção da sugestão é da **AI** — o Backend não sabe o que é um model
 
 ## Identidade e multi-usuário
 
-Todo endpoint de sugestão exige JWT OIDC válido no header `Authorization: Bearer`, resolvido pelo middleware em `src/middleware/identity.ts`. Sem token válido, a resposta é `401`, antes de qualquer acesso ao banco.
-
-```bash
-curl -H 'Authorization: Bearer <access-token>' http://localhost:3001/api/suggestions
-```
-
-A escopo vem da conversa, como nas mensagens:
+O repositório continua aplicando o escopo por `userId`, mas a API usa temporariamente
+`anonymous` para todos os clientes. Portanto, os dados ficam compartilhados até
+a nova autenticação restaurar o isolamento por usuário:
 
 | Garantia                                             | Onde                             |
 | ---------------------------------------------------- | -------------------------------- |
@@ -55,8 +51,6 @@ A escopo vem da conversa, como nas mensagens:
 | Rotacionar a conversa começa uma lista nova          | `POST /api/conversations/rotate` |
 
 Um cliente não consegue ler nem escrever as sugestões de outra pessoa, nem passando um id de conversa no corpo da requisição: o repositório resolve a conversa ativa a partir do `userId` e ignora qualquer id informado.
-
-> O `sub` do token verificado determina o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
 
 ---
 
@@ -81,7 +75,6 @@ Nunca devolve `404`: se o usuário ainda não conversou, a conversa ativa é cri
 | Código | Descrição                                      |
 | ------ | ---------------------------------------------- |
 | `200`  | Sugestões entregues com sucesso                |
-| `401`  | Token Bearer ausente ou inválido               |
 | `500`  | Erro interno (banco indisponível, por exemplo) |
 
 **Response Body (200):**
@@ -126,7 +119,6 @@ Ids repetidos dentro da conversa são ignorados: reenviar a mesma requisição n
 | ------ | ---------------------------------------------------------------- |
 | `200`  | Sugestões registradas com sucesso                                |
 | `400`  | JSON inválido, lista vazia, mais de 8 sugestões ou item inválido |
-| `401`  | Token Bearer ausente ou inválido                                 |
 | `500`  | Erro interno                                                     |
 
 **Response Body (200):**
@@ -164,11 +156,10 @@ Limpa a lista da conversa ativa **do usuário**. É o que a interface chama depo
 
 Nenhuma outra conversa é afetada. Sem sugestões para remover, a resposta é `200` com `deleted: 0` — apagar de uma lista vazia não é erro.
 
-| Código | Descrição                        |
-| ------ | -------------------------------- |
-| `200`  | Sugestões removidas com sucesso  |
-| `401`  | Token Bearer ausente ou inválido |
-| `500`  | Erro interno                     |
+| Código | Descrição                       |
+| ------ | ------------------------------- |
+| `200`  | Sugestões removidas com sucesso |
+| `500`  | Erro interno                    |
 
 **Response Body (200):**
 
@@ -259,4 +250,4 @@ npm run smoke   # checagem ponta a ponta, sem interação
 
 O provider que produz as sugestões roda dentro do Backend, em `src/services/ai/providers/`. Sem chave de modelo, `AI_PROVIDER=echo` devolve uma lista fixa — o suficiente para o smoke passar sem gastar cota.
 
-O `smoke` cobre o fluxo de sugestão inteiro: leitura vazia, registro pela interface, id gerado pelo Backend, substituição pelas sugestões da AI, limpeza, `401` sem identidade, `400` no corpo inválido, o teto de 8 por conversa e o isolamento entre usuários.
+> **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.

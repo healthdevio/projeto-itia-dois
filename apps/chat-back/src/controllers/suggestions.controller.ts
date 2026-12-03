@@ -1,15 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Post,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Identity } from '../common/decorators/identity.decorator.js';
-import { IdentityGuard, type RequestIdentity } from '../middleware/identity.js';
+import type { RequestIdentity } from '../middleware/identity.js';
 import type { ApiResponse } from '../models/api-response.js';
 import { validateSuggestions, type Suggestion } from '../models/suggestion.js';
 import {
@@ -23,7 +15,6 @@ interface SuggestionsResponseData {
 }
 
 @Controller('api/suggestions')
-@UseGuards(IdentityGuard)
 export class SuggestionsController {
   @Get()
   async list(

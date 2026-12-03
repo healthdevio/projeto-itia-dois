@@ -20,8 +20,7 @@ mudou foi a camada HTTP.
 | --------------------------------- | -------------------------------------- |
 | `src/index.ts` com `new Hono()`   | `src/main.ts` com `NestFactory.create` |
 | Rotas em `src/routes/*.ts`        | Controllers em `src/controllers/*.ts`  |
-| `identity` como middleware Hono   | `IdentityGuard` (`CanActivate`)        |
-| `c.get('userId')`                 | `request.identity` populado pelo guard |
+| `c.get('userId')`                 | `ANONYMOUS_IDENTITY` temporária        |
 | `app.route('/api/...', rotas)`    | `@Controller('api/...')`               |
 | `serve({ fetch: app.fetch })`     | `app.listen(port)`                     |
 | `entrypoint.sh` → `dist/index.js` | `entrypoint.sh` → `dist/main.js`       |
@@ -128,28 +127,18 @@ os consumidores existentes.
 
 ### Identidade
 
-`src/middleware/identity.ts` deixou de exportar o middleware Hono `identity` e
-passou a exportar `IdentityGuard`, um `CanActivate` do Nest. As regras foram
-mantidas:
-
-- `Authorization: Bearer <token>` obrigatório.
-- Validação de assinatura, issuer, audience e `exp` via JWKS (`jose`).
-- `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` obrigatórios.
-- HTTPS obrigatório para o issuer em produção.
-- `sub` validado por `validateUserId`.
-- Tenant opcional lido de `OIDC_TENANT_CLAIM` (padrão `tenant_id`).
-- Headers `X-User-Id` / `X-Tenant-Id` continuam ignorados.
-- `401` mantém o corpo `{ success: false, error }`.
-
-Os controllers usam `@UseGuards(IdentityGuard)` e leem `request.identity`, no
-lugar de `c.get('userId')` / `c.get('tenantId')`.
+A autenticação foi removida. Os controllers não usam mais guards; o decorator
+`@Identity()` fornece a identidade temporária `ANONYMOUS_IDENTITY` com
+`userId: 'anonymous'`. Todas as chamadas são públicas e compartilham os mesmos
+dados de conversa e sugestões. O novo mecanismo de autenticação deverá restaurar
+o isolamento por usuário.
 
 ### Bootstrap
 
 `src/main.ts` passou a:
 
 - habilitar CORS com `CORS_ORIGINS` (lista separada por vírgula);
-- permitir `Authorization` e `Content-Type`, com os mesmos métodos do Hono;
+- permitir `Content-Type`, com os mesmos métodos do Hono;
 - habilitar shutdown hooks (`SIGINT` / `SIGTERM`);
 - ouvir em `CORE_PORT`, depois `PORT`, com fallback `80`.
 
@@ -181,7 +170,6 @@ Os testes de rota deixaram de montar um app Hono e passaram a usar
 - `test/routes/suggestions.test.ts`
 - `test/app.e2e-spec.ts` (agora cobre `GET /health/live`)
 
-Cenários preservados: 401 sem Bearer, 401 para subject malformado, 400 para
 corpo/config inválidos e 400 para JSON inválido.
 
 ---
@@ -268,7 +256,6 @@ Estado final da PR: `OPEN`, `MERGEABLE`, `mergeStateStatus: CLEAN`.
 - O `docker build` não foi executado localmente porque o daemon do Docker não
   estava ativo. A imagem foi validada pelo check **Imagens Docker** na CI.
 - O smoke local validou o boot do Nest e os endpoints de health, mas não exerceu
-  as rotas que dependem de Postgres, OIDC e provider de AI.
 - O container e a CI usam `node:26-alpine`. O `npm ci` e o build foram
   validados em ambos os caminhos (local e job de imagem).
 
@@ -284,15 +271,11 @@ npm run start:dev
 
 Variáveis relevantes:
 
-| Variável            | Uso                                              |
-| ------------------- | ------------------------------------------------ |
-| `CORE_PORT`         | Porta do servidor (padrão `80`; local use outra) |
-| `CORS_ORIGINS`      | Origens permitidas, separadas por vírgula        |
-| `DATABASE_URL`      | Conexão PostgreSQL usada por Drizzle             |
-| `OIDC_ISSUER`       | Issuer esperado no JWT                           |
-| `OIDC_AUDIENCE`     | Audience esperada no JWT                         |
-| `OIDC_JWKS_URL`     | URL do JWKS                                      |
-| `OIDC_TENANT_CLAIM` | Claim do tenant (padrão `tenant_id`)             |
+| Variável       | Uso                                              |
+| -------------- | ------------------------------------------------ |
+| `CORE_PORT`    | Porta do servidor (padrão `80`; local use outra) |
+| `CORS_ORIGINS` | Origens permitidas, separadas por vírgula        |
+| `DATABASE_URL` | Conexão PostgreSQL usada por Drizzle             |
 
 ---
 
@@ -320,3 +303,5 @@ Em produção, o rollback operacional é voltar a imagem anterior no Portainer
 4. Se o frontend depender da mensagem de JSON inválido, normalizar a resposta
    com um filtro de exceção.
 5. Acompanhar as vulnerabilidades moderadas de `@nestjs/cli` e `drizzle-kit`.
+
+> A autenticação foi removida temporariamente. Todas as rotas da API são públicas e usam a identidade compartilhada `anonymous`.

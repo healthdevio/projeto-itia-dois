@@ -18,20 +18,14 @@ backend, formatação e imagens Docker.
 
 | Item                                      | `main`                                         | `develop`                                                              |
 | ----------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| Permissões globais                        | `contents: read`                               | `contents: read` e `id-token: write`                                   |
-| Permissões do job Backend                 | Herda as permissões globais                    | Declara `contents: read` e `id-token: write` no próprio job            |
 | Action do Trivy                           | `aquasecurity/trivy-action@0.36.0`             | SHA `ed142fd0673e97e23eac54620cfb913e5ce36c25`, anotado como `v0.36.0` |
 | Comentário no passo de build da interface | Explica por que `dist` não pode ser versionado | Comentário removido; sem mudança no comando executado                  |
 
 ### O que isso muda
 
-- `develop` concede permissão para solicitar tokens OIDC. O job Backend repete
-  essa permissão explicitamente. O workflow atual não tem um passo separado de
-  login OIDC; confira se essa permissão ainda é necessária antes de ampliá-la a
-  outros jobs.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+  A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 - A referência do Trivy em `main` não foi resolvida pelo runner durante a falha
-  observada. `develop` fixa a action em um SHA completo, evitando depender da
-  resolução de uma tag.
 - Fora esses pontos e a remoção de um comentário, os jobs da CI são equivalentes.
 
 O número `0.70.0` visto no log era a versão do **binário Trivy** que a action

@@ -39,7 +39,7 @@ A Task 08 acrescentou apenas:
 - props `suggestions`/`onSelectSuggestion` para `MiniChat` e `ExpandedChat`, e
   `history` para `ExpandedChat`.
 
-Não há cliente REST, OIDC, token, SSE nem chamada a endpoints do Back-end. Ver
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 [fonte de dados](fonte-de-dados.md).
 
 ## Feedback (Front-end [10])

@@ -6,9 +6,9 @@ import { AppModule } from '../../src/app.module.js';
 /**
  * Sobe a aplicação Nest completa para os testes de rota.
  *
- * Os cenários cobertos aqui (identidade e validação) não dependem do Postgres:
- * quando a requisição chega ao banco, a falta de `DATABASE_URL` vira 500 e o
- * teste só verifica que a barreira anterior respondeu o esperado.
+ * Os cenários cobertos aqui (acesso público e validação de entrada) não dependem
+ * do Postgres: quando a requisição chega ao banco, a falta de `DATABASE_URL`
+ * vira 500 e os testes verificam as respostas anteriores ao acesso ao banco.
  */
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({

@@ -10,14 +10,9 @@
 
 ## 1. Diagnóstico
 
-- `POST /api/conversations/rotate` existe, exige Bearer OIDC via `IdentityGuard`,
-  não recebe payload e responde `200` com `ApiResponse<Conversation>`. Falha:
-  `500` com erro genérico.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - `rotateConversation()` inativa a conversa anterior (que passa a compor o
-  histórico) e cria uma nova com `randomUUID`, `state: 'idle'` e `messages: []`.
 - O front-end não tinha abstração para rotação: `ChatDataSource` só expunha
-  `getSuggestions()` e `getHistory()`, `App.tsx` mantinha `state` fixo em
-  `greeting` e não identificava a conversa ativa.
 - Não há cliente REST, token ou SSE na branch; o único adaptador é o mock.
 
 ## 2. Estratégia
@@ -56,7 +51,7 @@ A operação foi integrada apenas à abstração `ChatDataSource`. Como não há
 cliente REST nem autenticação nesta branch, a implementação ativa continua sendo
 `mockChatDataSource`, cuja rotação é **simulação local** e não deve ser
 interpretada como confirmação do Back-end. A implementação REST ainda deve
-chamar `POST /api/conversations/rotate` com Bearer e desembrulhar
+chamar `POST /api/conversations/rotate` sem autenticação e desembrulhar
 `ApiResponse<Conversation>`; isso depende de task de transporte/autenticação
 separada e não foi feito aqui.
 

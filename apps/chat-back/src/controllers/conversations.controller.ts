@@ -1,7 +1,7 @@
-import { Controller, Get, Post, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Identity } from '../common/decorators/identity.decorator.js';
-import { IdentityGuard, type RequestIdentity } from '../middleware/identity.js';
+import type { RequestIdentity } from '../middleware/identity.js';
 import type { ApiResponse } from '../models/api-response.js';
 import type { Conversation, ConversationView } from '../models/conversation.js';
 import {
@@ -11,7 +11,6 @@ import {
 } from '../repositories/conversation-repository.js';
 
 @Controller('api/conversations')
-@UseGuards(IdentityGuard)
 export class ConversationsController {
   @Get('current')
   async current(

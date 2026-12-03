@@ -133,7 +133,7 @@ confirmar que está de pé, aí trocar para `nvidia`.
 ## Portas
 
 O stack publica **só** a interface. O Backend (3001) fica em `expose`, sem `ports` —
-o backend valida JWT OIDC, mas a interface ainda precisa ser integrada para
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 autorização.
 
 ```yaml

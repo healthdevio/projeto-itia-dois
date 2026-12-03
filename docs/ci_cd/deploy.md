@@ -147,8 +147,7 @@ Cacheado, a interface continua servindo a versão anterior depois de um deploy.
 
 ### Por que a API não é publicada
 
-O Backend valida JWT Bearer com a configuração OIDC (`OIDC_ISSUER`,
-`OIDC_AUDIENCE`, `OIDC_JWKS_URL`) e deriva o usuário do `sub`. Os headers
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 `X-User-Id` enviados pelo cliente são ignorados. A stack publica **só** a
 interface; a UI ainda precisa ser integrada ao provedor para obter tokens.
 

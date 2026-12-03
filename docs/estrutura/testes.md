@@ -43,7 +43,7 @@ periódica dos testes.
 | `models/suggestion.ts`                    | `readSuggestions` (tolerante) e `validateSuggestions` (estrita) |
 | `models/conversation.ts`                  | máquina de estados e normalização de valores antigos            |
 | `models/host-integration.ts`              | contrato do Host e adaptador em memória (sem rede)              |
-| `middleware/identity.ts`                  | JWT OIDC, `X-Tenant-Id` do claim, formato e limite              |
+| `middleware/identity.ts`                  | Identidade anônima temporária e contexto compartilhado          |
 | `services/ai/context.ts`                  | janela de contexto, cópia das listas                            |
 | `services/ai/prompt.ts`                   | config → system prompt, montagem das mensagens, JSON            |
 | `services/ai/providers/echo.ts`           | provider sem chave, `AI_NO_SUGGESTIONS`                         |
