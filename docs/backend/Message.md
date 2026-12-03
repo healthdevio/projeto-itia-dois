@@ -4,7 +4,7 @@ Esse documento trata de como deve ser formatada o modelo do message que vem da i
 
 #### O que é o message?
 
-É responsável por enviar a mensagem do usuário para o backend, onde processamento pode ser feito e então entregue para a AI como prompt.
+É responsável por enviar a mensagem da identidade compartilhada `anonymous` para o backend, onde processamento pode ser feito e então entregue para a AI como prompt.
 
 Por conta disso, esse arquivo pode ser separado em duas etapas. Uma entre a interface e o backend, e outra do backend para o provider da AI.
 
@@ -46,10 +46,6 @@ POST /api/messages
 
 **URL completa:** `http://localhost:3001/api/messages`
 
-### Identidade
-
-> O `sub` do JWT verificado define o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
-
 ### Request Body
 
 O corpo da requisição deve conter o JSON no formato especificado acima, com `config` opcional.
@@ -77,7 +73,6 @@ O corpo da requisição deve conter o JSON no formato especificado acima, com `c
 | ------ | ---------------------------------------------------------------------------------------------- |
 | `200`  | Mensagem processada com sucesso                                                                |
 | `400`  | JSON inválido, campos obrigatórios faltando (message_id, message, origin) ou `config` inválido |
-| `401`  | Token Bearer ausente ou inválido                                                               |
 | `500`  | Erro interno ao processar mensagem                                                             |
 | `502`  | O provider da AI falhou. O `error` traz a causa reportada por ele                              |
 
@@ -178,7 +173,7 @@ apps/chat-back/src/services/ai/
 
 ### Como funciona
 
-1. A interface envia a mensagem, com token Bearer, para o endpoint `/api/messages`
+1. A interface envia a mensagem para o endpoint público `/api/messages`
 2. O Backend valida e processa a mensagem, e valida o `config` antes de qualquer escrita
 3. O Backend grava a mensagem na conversa ativa **do usuário**, já existente ou recém-criada
 4. O Backend monta o **contexto** da conversa (mensagens anteriores + ids do histórico) e entrega `{ message, context, config }` ao provider da AI
