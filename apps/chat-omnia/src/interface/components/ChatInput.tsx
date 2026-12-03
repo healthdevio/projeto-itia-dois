@@ -5,14 +5,16 @@ interface ChatInputProps {
   onSendMessage: (message: string) => void;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   isSending?: boolean;
+  initialValue?: string;
 }
 
 function ChatInput({
   onSendMessage,
   textareaRef: externalTextareaRef,
   isSending = false,
+  initialValue = '',
 }: ChatInputProps) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(initialValue);
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
   const textareaRef = externalTextareaRef ?? internalTextareaRef;
   const canSend = value.trim().length > 0 && !isSending;
