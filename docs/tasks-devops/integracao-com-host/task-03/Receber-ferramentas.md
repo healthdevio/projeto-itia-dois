@@ -25,7 +25,7 @@ catálogo em task posterior; nesta task nada é conectado ao fluxo de mensagens.
 ## Fluxo
 
 ```text
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+ANONYMOUS_IDENTITY (temporária)
                                    |
                                    v
 HostToolCatalogService.getAvailableTools(identity, conversationId, signal?)
@@ -139,7 +139,7 @@ e a requisição ao provider:
 1. `messages.controller.ts` já recebe o `HostConversationContext` quando
    `HOST_CONTEXT_ENABLED=1`, mas hoje usa só `chat_context` e descarta `tools`;
 2. a task de I.A. deve chamar `HostToolCatalogService.getAvailableTools` com a
-   identidade verificada e a conversa atual no mesmo ponto em que o contexto
+   identidade temporária e a conversa atual no mesmo ponto em que o contexto
    é carregado;
 3. `tools` filtradas entram na descrição das ferramentas disponíveis para o
    modelo; `chat_context.permissions` continua sendo apenas dado da conversa;
