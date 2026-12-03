@@ -231,5 +231,4 @@ Detalhes em [Lint e Node no CI](../ci_cd/lint-e-node-no-ci.md). Resumo:
 - [Testes automatizados](../estrutura/testes.md)
 - [Integração contínua](../estrutura/ci.md)
 
-
 > A autenticação da API está temporariamente desativada; todas as requisições usam a identidade compartilhada `anonymous`.

@@ -271,11 +271,11 @@ npm run start:dev
 
 Variáveis relevantes:
 
-| Variável            | Uso                                              |
-| ------------------- | ------------------------------------------------ |
-| `CORE_PORT`         | Porta do servidor (padrão `80`; local use outra) |
-| `CORS_ORIGINS`      | Origens permitidas, separadas por vírgula        |
-| `DATABASE_URL`      | Conexão PostgreSQL usada por Drizzle             |
+| Variável       | Uso                                              |
+| -------------- | ------------------------------------------------ |
+| `CORE_PORT`    | Porta do servidor (padrão `80`; local use outra) |
+| `CORS_ORIGINS` | Origens permitidas, separadas por vírgula        |
+| `DATABASE_URL` | Conexão PostgreSQL usada por Drizzle             |
 
 ---
 

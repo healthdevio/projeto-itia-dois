@@ -40,6 +40,7 @@ A produção da sugestão é da **AI** — o Core não sabe o que é um modelo d
 ## Identidade e multi-usuário
 
 ```bash
+
 ```
 
 A escopo vem da conversa, como nas mensagens:
@@ -157,10 +158,10 @@ Limpa a lista da conversa ativa **do usuário**. É o que a interface chama depo
 
 Nenhuma outra conversa é afetada. Sem sugestões para remover, a resposta é `200` com `deleted: 0` — apagar de uma lista vazia não é erro.
 
-| Código | Descrição                        |
-| ------ | -------------------------------- |
-| `200`  | Sugestões removidas com sucesso  |
-| `500`  | Erro interno                     |
+| Código | Descrição                       |
+| ------ | ------------------------------- |
+| `200`  | Sugestões removidas com sucesso |
+| `500`  | Erro interno                    |
 
 **Response Body (200):**
 

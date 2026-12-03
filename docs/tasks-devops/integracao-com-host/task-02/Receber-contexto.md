@@ -13,7 +13,7 @@ O Core agora possui uma camada de recebimento entre a porta `HostIntegration` e
 o fluxo de mensagens:
 
 1. monta o `HostPrincipal` somente a partir da identidade já validada pelo
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+   A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 2. aplica deadline e propagação de cancelamento à chamada do Host;
 3. trata a resposta como dado não confiável: valida, limita e reconstrói campo
    a campo antes de usar;

@@ -24,7 +24,7 @@ backend, formatação e imagens Docker.
 ### O que isso muda
 
 - A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+  A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 - A referência do Trivy em `main` não foi resolvida pelo runner durante a falha
 - Fora esses pontos e a remoção de um comentário, os jobs da CI são equivalentes.
 

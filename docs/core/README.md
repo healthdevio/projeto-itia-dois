@@ -34,6 +34,7 @@ Contrato da API, para quem consome.
 ## Identidade
 
 ```bash
+
 ```
 
 > usuário. Headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados.

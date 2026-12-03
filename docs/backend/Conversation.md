@@ -20,7 +20,6 @@ desativada temporariamente. Todas as requisições recebem a identidade
 `anonymous`, portanto todos os clientes compartilham a mesma conversa ativa,
 histórico e sugestões. **Não existe isolamento entre clientes neste estado.**
 
-
 ---
 
 ## Endpoints
