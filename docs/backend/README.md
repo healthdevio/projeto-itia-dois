@@ -14,6 +14,13 @@ Contrato da API, para quem consome.
 | [ChatResponse](./ChatResponse.md)        | Contrato de saída de uma resposta do chat.                            |
 | [sse-events.md](sse-events.md)           | Contrato dos eventos SSE e seus respectivos payloads.                 |
 
+## Camada Knowledge
+
+| Documento                                                        | Assunto                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| [knowledge-similarity-search.md](knowledge-similarity-search.md) | Busca vetorial por similaridade e índice HNSW.         |
+| [knowledge-rag-flow.md](knowledge-rag-flow.md)                   | Fluxo RAG: consulta, busca e contexto para a Omnia IA. |
+
 ## Tasks de DevOps
 
 - [Task 01 — Modelo Tool](../tasks-devops/tools-e-seguranca/task-01/Tool.md)

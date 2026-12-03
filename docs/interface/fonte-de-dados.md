@@ -1,112 +1,79 @@
 # Fonte de dados da Interface
 
-## Objetivo
+**Estado:** atualizado a partir do código do checkout; veja o estado específico de
+acessibilidade em [acessibilidade.md](acessibilidade.md).
 
-Documentar o ponto de troca entre os componentes visuais e a futura camada de
-transporte REST. Nesta task **não há cliente REST, OIDC, token nem `fetch` no
-frontend**: os dados vêm de um adaptador mock.
+## Seleção da fonte
+
+`createChatDataSource()` escolhe a fonte usada pelos hooks:
+
+- sem `VITE_API_BASE_URL`, usa `mockChatDataSource` com fixtures em memória;
+- com `VITE_API_BASE_URL`, cria `RestChatDataSource` e usa `fetch` para as rotas
+  `/api/...`.
+
+O adaptador REST recebe `getToken` por opção. Sem callback injetado, lê
+`VITE_AUTH_TOKEN`. Não há fluxo de login OIDC interativo no frontend.
 
 ## Arquivos
 
-| Arquivo                                               | Papel                                                |
-| ----------------------------------------------------- | ---------------------------------------------------- |
-| `apps/chat-omnia/src/types/chat-contracts.ts`         | Tipos que espelham somente os modelos do Back-end    |
-| `apps/chat-omnia/src/transport/ChatDataSource.ts`     | Interface `ChatDataSource` — ponto de troca          |
-| `apps/chat-omnia/src/transport/mockChatDataSource.ts` | TEMPORÁRIO: fixtures em memória                      |
-| `apps/chat-omnia/src/hooks/useChatData.ts`            | Hook que consome a interface e expõe `LoadedData<T>` |
-| `apps/chat-omnia/src/utils/formatDateTime.ts`         | Formatação ISO 8601 → pt-BR, tolerando ausência      |
+| Arquivo                                    | Papel                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `src/types/chat-contracts.ts`              | Tipos de conversa, mensagem, sugestão, request e response.                    |
+| `src/transport/ChatDataSource.ts`          | Contrato consumido pelos hooks e componentes de aplicação.                    |
+| `src/transport/createChatDataSource.ts`    | Seleciona o mock ou REST conforme a URL configurada.                          |
+| `src/transport/mockChatDataSource.ts`      | Fixtures e simulação local.                                                   |
+| `src/transport/rest/restChatDataSource.ts` | Requisições HTTP, Bearer opcional e leitura de `ApiResponse<T>`.              |
+| `src/hooks/useChatData.ts`                 | Carrega conversa, histórico e sugestões; estados `loading`, `ready`, `error`. |
+| `src/hooks/useNewConversation.ts`          | Coordena a rotação da conversa pela fonte selecionada.                        |
+| `src/hooks/useMessageFeedback.ts`          | Estado visual do feedback; envio é callback opcional.                         |
 
-## Interface
+## Contrato e rotas
 
-```ts
-interface ChatDataSource {
-  getSuggestions(): Promise<Suggestion[]>;
-  getHistory(): Promise<Conversation[]>;
-  startNewConversation(): Promise<Conversation>;
-}
-```
+`ChatDataSource` define `getSuggestions`, `getHistory`,
+`getCurrentConversation`, `startNewConversation` e `sendMessage`.
+`RestChatDataSource` implementa:
 
-- `getSuggestions()` mapeia `data.suggestions` de `GET /api/suggestions`.
-- `getHistory()` mapeia `data.history` de `GET /api/conversations/current`
-  (conversas anteriores). Mensagens da conversa ativa ficam fora desta interface
-  e continuam no estado local de `App.tsx`.
-- `startNewConversation()` mapeia `data` de `POST /api/conversations/rotate` e
-  devolve a `Conversation` criada pelo Back-end. A interface não monta esse
-  objeto nem gera identificadores: a fonte de dados é a única responsável por
-  devolver a conversa autoritativa.
+| Método | Rota                         | Uso                                    |
+| ------ | ---------------------------- | -------------------------------------- |
+| `GET`  | `/api/suggestions`           | Obtém sugestões.                       |
+| `GET`  | `/api/conversations/current` | Obtém conversa ativa e histórico.      |
+| `POST` | `/api/conversations/rotate`  | Inicia outra conversa.                 |
+| `POST` | `/api/messages`              | Envia mensagem; propaga `AbortSignal`. |
 
-A interface devolve somente os dados do domínio. A implementação REST futura é
-responsável por desembrulhar o envelope `ApiResponse<T>`:
-
-```json
-{ "success": true, "data": { "suggestions": [] } }
-{ "success": false, "error": "Erro interno ao obter as sugestões" }
-```
-
-## Estados da Interface
-
-`useChatData` expõe `LoadedData<T>`, que **não** é um contrato do Back-end:
-
-```ts
-type LoadStatus = 'loading' | 'ready' | 'error';
-
-interface LoadedData<T> {
-  status: LoadStatus;
-  items: T[];
-  error?: string;
-}
-```
-
-Mensagens de erro são fixas e genéricas em pt-BR; detalhes técnicos não são
-repassados à tela. O hook usa um sinalizador `ativo` para ignorar respostas
-tardias após desmontagem.
+O adaptador desembrulha `{ success: true, data }`, trata envelope inválido como
+erro e lê `X-Request-Id`. A seleção de uma sugestão envia seu texto como
+mensagem; não chama `POST` nem `DELETE /api/suggestions`.
 
 ## Fluxo
 
 ```text
-mockChatDataSource (temporário)
-        ↓ implementa
+createChatDataSource()
+  ├── sem VITE_API_BASE_URL → mockChatDataSource
+  └── com VITE_API_BASE_URL → RestChatDataSource
+        ↓
 ChatDataSource
-        ├── consumida por useChatData → suggestions / history / reloadHistory
-        └── consumida por useNewConversation → status / erro / nova Conversation
-                    ↓
-              App.tsx (estado da tela)
-                    ↓
-        MiniChat / ExpandedChat → ChatHeader / SuggestionList / HistoryPanel
+  ├── useChatData → conversa, histórico, sugestões
+  ├── useNewConversation → POST /api/conversations/rotate
+  └── App → POST /api/messages → resposta REST completa
 ```
 
-Nenhum componente visual conhece a origem dos dados. Para trocar o mock pelo
-REST, basta passar outra implementação de `ChatDataSource` aos hooks: os
-componentes não mudam.
+Os componentes visuais não conhecem a origem dos dados. `App.tsx` mantém
+mensagens novas em estado React; mensagens recebidas ao carregar a conversa
+são convertidas do contrato `role: user|assistant` para
+`author: user|omnia`.
 
-`useNewConversation` impede acionamentos concorrentes e só devolve a conversa
-após a fonte confirmar a operação. O `App` limpa mensagens e volta ao estado
-inicial somente com essa resposta; em falha, a conversa anterior é preservada e
-a tela mostra uma mensagem genérica em pt-BR.
+## Limites atuais
 
-O `mockChatDataSource.startNewConversation()` é uma **simulação local**: seu
-identificador e os dados são fixtures de teste e não representam uma conversa
-confirmada pelo Back-end. Na implementação REST ele é substituído por
-`POST /api/conversations/rotate`.
+- REST está implementado, mas depende de URL e credencial configuradas no
+  ambiente; não há login OIDC interativo.
+- O envio de mensagem é REST e recebe a resposta completa. O widget não consome
+  SSE nem faz streaming token a token.
+- O histórico apresenta itens informativos, sem selecionar/abrir conversa.
+- O feedback não é persistido: `App` não injeta `submitFeedback`.
+- O estado de carregamento dos hooks (`loading`, `ready`, `error`) é distinto da
+  máquina de estados da conversa (`idle`, `streaming`, `success`, `error`).
+- Não há suíte de testes de interface.
 
-## Contratos de origem
-
-- `apps/chat-back/src/models/suggestion.ts`
-- `apps/chat-back/src/models/conversation.ts`
-- `apps/chat-back/src/models/message.ts`
-- `apps/chat-back/src/models/api-response.ts`
-- `docs/backend/Suggestion.md`
-- `docs/backend/Conversation.md`
-
-## O que falta
-
-- implementação REST de `ChatDataSource` com rotas relativas `/api/...` via Nginx,
-  incluindo `POST /api/conversations/rotate` para `startNewConversation()`;
-- autenticação OIDC e envio do Bearer token no frontend;
-- carregamento das mensagens da conversa ativa (`data.messages`) e ligação dos
-  estados `idle`/`streaming`/`success`/`error`;
-- chamadas a `POST`/`DELETE /api/suggestions` quando a sugestão for selecionada;
-- SSE/streaming, se fizer parte de uma task futura;
-- contrato de feedback de mensagens (formato, identificadores, confirmação e
-  regras de duplicidade) antes de injetar o envio em `useMessageFeedback`;
-- suíte de testes de Interface.
+Consulte [Conversation.md](../../docs/backend/Conversation.md),
+[Suggestion.md](../../docs/backend/Suggestion.md) e
+[acessibilidade.md](acessibilidade.md) para contratos e requisitos de interface.

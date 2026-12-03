@@ -1,14 +1,20 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { Send } from 'lucide-react';
 
 interface ChatInputProps {
   onSendMessage: (message: string) => void;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
   isSending?: boolean;
 }
 
-function ChatInput({ onSendMessage, isSending = false }: ChatInputProps) {
+function ChatInput({
+  onSendMessage,
+  textareaRef: externalTextareaRef,
+  isSending = false,
+}: ChatInputProps) {
   const [value, setValue] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = externalTextareaRef ?? internalTextareaRef;
   const canSend = value.trim().length > 0 && !isSending;
 
   const sendMessage = () => {
@@ -21,15 +27,26 @@ function ChatInput({ onSendMessage, isSending = false }: ChatInputProps) {
 
   return (
     <footer className="shrink-0 border-t p-3">
-      <div className="flex min-w-0 items-end gap-2">
+      <form
+        className="flex min-w-0 items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          sendMessage();
+        }}
+      >
+        <label id="chat-input-label" htmlFor="chat-message" className="sr-only">
+          Mensagem para o Chat Omnia
+        </label>
         <textarea
+          id="chat-message"
           ref={textareaRef}
           rows={1}
           placeholder="Digite uma mensagem"
-          aria-label="Digite uma mensagem"
-          className="min-h-11 max-h-24 min-w-0 flex-1 resize-none overflow-y-auto rounded-md border px-3 py-2 text-base leading-5 outline-none [overflow-wrap:anywhere] focus:ring-2 md:text-sm"
+          aria-labelledby="chat-input-label"
+          aria-describedby="chat-input-hint"
+          className="min-h-11 max-h-24 min-w-0 flex-1 resize-none overflow-y-auto rounded-md border px-3 py-2 text-base leading-5 outline-none [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-foreground md:text-sm"
           value={value}
-          disabled={isSending}
+          readOnly={isSending}
           onChange={(event) => {
             setValue(event.target.value);
             event.currentTarget.style.height = 'auto';
@@ -42,17 +59,20 @@ function ChatInput({ onSendMessage, isSending = false }: ChatInputProps) {
             }
           }}
         />
+        <span id="chat-input-hint" className="sr-only">
+          Pressione Enter para enviar. Use Shift mais Enter para iniciar uma
+          nova linha.
+        </span>
         <button
-          type="button"
+          type="submit"
           aria-label="Enviar mensagem"
           title="Enviar mensagem"
-          disabled={!canSend}
-          onClick={sendMessage}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+          aria-disabled={!canSend}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
         >
           <Send aria-hidden="true" className="size-5" />
         </button>
-      </div>
+      </form>
     </footer>
   );
 }

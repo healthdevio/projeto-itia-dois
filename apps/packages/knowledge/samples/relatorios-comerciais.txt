@@ -1,0 +1,7 @@
+Relatórios comerciais
+
+O relatório de vendas mostra o total por período, por vendedor e por produto.
+Use os filtros de data e de equipe para comparar o desempenho comercial.
+O relatório pode ser exportado em CSV ou PDF.
+
+O relatório de metas acompanha o percentual atingido por cada equipe no mês.

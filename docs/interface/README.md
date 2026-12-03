@@ -39,9 +39,9 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 
 ## Status e precisão
 
-A documentação distingue o que está registrado nas tasks anteriores do que foi confirmado no código atual. A Task P1-T08 — sugestões e histórico — teve sua implementação de Interface concluída no working tree, mas **a integração com o Core não está feita**: os dados vêm de fixtures locais, não de REST/OIDC.
+A documentação distingue o registro histórico do código atual. As Tasks 08–10 têm implementação no checkout. A fonte de dados usa fixtures quando VITE_API_BASE_URL está ausente e seleciona o adaptador REST quando configurada; não há login OIDC interativo nem persistência de feedback conectada.
 
-As descrições de props e detalhes de implementação devem ser conferidas nos arquivos `.tsx` atuais antes de serem tratadas como contratos definitivos. Não se deve presumir que uma descrição histórica continua exatamente igual após refatorações.
+As descrições históricas de props e detalhes de implementação devem ser conferidas nos arquivos `.tsx` atuais antes de serem tratadas como contratos definitivos. O código atual já contém cliente REST configurável e as Tasks 08–10 implementadas; não use a descrição anterior de fixtures sem Core como estado atual. Consulte [fonte-de-dados.md](fonte-de-dados.md) e a auditoria de [acessibilidade](acessibilidade.md).
 
 ## Validações recomendadas
 

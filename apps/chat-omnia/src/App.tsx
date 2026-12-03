@@ -14,13 +14,12 @@ import { useNewConversation } from './hooks/useNewConversation';
 import { createChatDataSource } from './transport/createChatDataSource';
 import type {
   ChatRequest,
+  ChatViewState,
   Conversation,
   ConversationMessage,
   ConversationState,
   Suggestion,
 } from './types/chat-contracts';
-
-type ChatViewState = 'greeting' | 'idle' | 'thinking' | 'error';
 
 const chatDataSource = createChatDataSource();
 
@@ -29,9 +28,9 @@ function stateFromConversation(state: ConversationState): ChatViewState {
     case 'idle':
       return 'greeting';
     case 'streaming':
-      return 'thinking';
+      return 'streaming';
     case 'success':
-      return 'idle';
+      return 'success';
     case 'error':
       return 'error';
   }
@@ -42,6 +41,7 @@ function toChatMessage(message: ConversationMessage): ChatMessage {
     message_id: message.message_id,
     content: message.message,
     author: message.role === 'user' ? 'user' : 'omnia',
+    date: message.date,
   };
 }
 
@@ -63,6 +63,9 @@ function App() {
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
+  const wasOpenRef = useRef(false);
 
   const chatData = useChatData(chatDataSource);
   const newConversation = useNewConversation(chatDataSource);
@@ -85,6 +88,15 @@ function App() {
       activeRequestRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      chatInputRef.current?.focus();
+    } else if (wasOpenRef.current) {
+      launcherRef.current?.focus();
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, isExpanded]);
 
   const toggleChat = () => {
     setIsOpen((prev) => !prev);

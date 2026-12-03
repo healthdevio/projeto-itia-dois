@@ -3,10 +3,12 @@ import type {
   MessageFeedbackState,
 } from '../../hooks/useMessageFeedback';
 import MessageFeedback from './MessageFeedback';
+import { formatDateTime } from '../../utils/formatDateTime';
 
 export interface MessageProps {
   content: string;
   author: 'user' | 'omnia';
+  date?: string;
 }
 
 /** Mensagem com identificador estável, usado como chave e para o feedback. */
@@ -22,12 +24,14 @@ interface MessageItemProps extends ChatMessage {
 function MessageItem({
   content,
   author,
+  date,
   message_id,
   feedback,
   onFeedback,
 }: MessageItemProps) {
   const isUser = author === 'user';
   const avaliavel = !isUser && Boolean(message_id) && feedback && onFeedback;
+  const dataFormatada = formatDateTime(date);
 
   return (
     <div className={'mb-2 flex ' + (isUser ? 'justify-end' : 'justify-start')}>
@@ -40,7 +44,16 @@ function MessageItem({
               : 'bg-muted text-foreground')
           }
         >
+          <span className="sr-only">{isUser ? 'Você: ' : 'Omnia: '}</span>
           {content}
+          {date && dataFormatada ? (
+            <time
+              dateTime={date}
+              className="mt-1 block text-right text-[10px] font-medium text-current"
+            >
+              {dataFormatada}
+            </time>
+          ) : null}
         </div>
         {avaliavel && feedback && onFeedback ? (
           <MessageFeedback state={feedback} onSelect={onFeedback} />

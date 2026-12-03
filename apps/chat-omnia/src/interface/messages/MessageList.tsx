@@ -28,7 +28,12 @@ function MessageList({
     const list = listRef.current;
     if (!list || !shouldFollowOutputRef.current) return;
 
-    list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+    list.scrollTo({
+      top: list.scrollHeight,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+    });
   }, [messages, quickRepliesKey]);
 
   useEffect(() => {
@@ -38,7 +43,12 @@ function MessageList({
     const observer = new ResizeObserver(() => {
       if (!shouldFollowOutputRef.current) return;
 
-      list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+      list.scrollTo({
+        top: list.scrollHeight,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+      });
     });
     observer.observe(list);
 
@@ -46,8 +56,12 @@ function MessageList({
   }, []);
 
   return (
-    <main
+    <section
       ref={listRef}
+      role="log"
+      aria-label="Mensagens da conversa"
+      aria-live="polite"
+      aria-relevant="additions"
       className={`${className ? `${className} ` : ''}min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3`}
       onScroll={(event) => {
         const list = event.currentTarget;
@@ -74,7 +88,7 @@ function MessageList({
           />
         );
       })}
-    </main>
+    </section>
   );
 }
 

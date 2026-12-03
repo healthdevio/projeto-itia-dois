@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import ChatHeader, {
   type NewConversationControl,
 } from '../components/ChatHeader';
@@ -13,15 +13,21 @@ import type {
   FeedbackRating,
   MessageFeedbackState,
 } from '../../hooks/useMessageFeedback';
-import type { Conversation, Suggestion } from '../../types/chat-contracts';
+import type {
+  ChatViewState,
+  Conversation,
+  Suggestion,
+} from '../../types/chat-contracts';
 
 interface ExpandedChatProps {
   isExpanded: boolean;
   onToggleExpanded: () => void;
   onClose: () => void;
+  panelId: string;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
   messages: ChatMessage[];
   onSendMessage: (message: MessageProps) => void;
-  state: 'greeting' | 'idle' | 'thinking' | 'error';
+  state: ChatViewState;
   suggestions: LoadedData<Suggestion>;
   onSelectSuggestion: (suggestion: Suggestion) => void;
   history: LoadedData<Conversation>;
@@ -34,6 +40,8 @@ function ExpandedChat({
   isExpanded,
   onToggleExpanded,
   onClose,
+  panelId,
+  inputRef,
   messages,
   onSendMessage,
   state,
@@ -54,11 +62,22 @@ function ExpandedChat({
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   return (
-    <section className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-none md:inset-x-auto md:top-auto md:right-4 md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] md:max-h-[600px] md:w-[min(600px,calc(100vw-2rem))] md:rounded-lg md:border md:pt-0 md:pr-0 md:pb-0 md:pl-0 md:shadow-lg">
+    <section
+      role="dialog"
+      aria-labelledby="chat-title"
+      className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-none md:inset-x-auto md:top-auto md:right-4 md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] md:max-h-[600px] md:w-[min(600px,calc(100vw-2rem))] md:rounded-lg md:border md:pt-0 md:pr-0 md:pb-0 md:pl-0 md:shadow-lg"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
       <ChatHeader
         isExpanded={isExpanded}
         onToggleExpanded={onToggleExpanded}
         onClose={onClose}
+        panelId={panelId}
         newConversation={newConversation}
       />
       <ChatStateView state={state} mensagensCount={messages.length} />
@@ -78,8 +97,9 @@ function ExpandedChat({
       </div>
       <SuggestionList data={suggestions} onSelect={onSelectSuggestion} />
       <ChatInput
+        textareaRef={inputRef}
         onSendMessage={handleSendMessage}
-        isSending={state === 'thinking'}
+        isSending={state === 'streaming'}
       />
     </section>
   );

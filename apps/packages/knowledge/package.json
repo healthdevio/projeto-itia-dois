@@ -5,7 +5,18 @@
     "pg": "^8.23.1"
   },
   "scripts": {
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "test:connection": "tsx src/db/test-connection.ts",
+    "test:embedding": "tsx embeddings/test-nvidia.ts",
+    "test:embedding:storage": "tsx embeddings/test-embedding-storage.ts",
+    "test:similarity": "tsx vector-store/test-similarity-search.ts",
+    "samples:seed": "tsx vector-store/seed-sample-data.ts",
+    "search": "tsx vector-store/search-cli.ts",
+    "test:rag": "tsx rag/test-rag-flow.ts",
+    "rag": "tsx rag/rag-cli.ts"
   },
   "type": "module",
   "overrides": {
@@ -18,5 +29,9 @@
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
   }
 }

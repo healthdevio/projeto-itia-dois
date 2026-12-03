@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   pgTable,
   uuid,
@@ -7,6 +8,7 @@ import {
   integer,
   primaryKey,
   vector,
+  index,
 } from 'drizzle-orm/pg-core';
 
 export const knowledgeBases = pgTable('knowledge_bases', {
@@ -59,29 +61,41 @@ export const knowledgeDocuments = pgTable('knowledge_documents', {
     .notNull(),
 });
 
-export const knowledgeChunks = pgTable('knowledge_chunks', {
-  id: uuid('id').defaultRandom().primaryKey(),
+export const knowledgeChunks = pgTable(
+  'knowledge_chunks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
 
-  documentId: uuid('document_id')
-    .notNull()
-    .references(() => knowledgeDocuments.id, {
-      onDelete: 'cascade',
-    }),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => knowledgeDocuments.id, {
+        onDelete: 'cascade',
+      }),
 
-  content: text('content').notNull(),
+    content: text('content').notNull(),
 
-  chunkIndex: integer('chunk_index').notNull(),
+    chunkIndex: integer('chunk_index').notNull(),
 
-  metadata: jsonb('metadata'),
+    metadata: jsonb('metadata'),
 
-  embedding: vector('embedding', { dimensions: 2048 }),
+    embedding: vector('embedding', { dimensions: 2048 }),
 
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-});
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    // Índice HNSW em halfvec; ver docs/backend/knowledge-similarity-search.md.
+    index('knowledge_chunks_embedding_halfvec_hnsw_idx')
+      .using(
+        'hnsw',
+        sql`(${table.embedding}::halfvec(2048)) halfvec_cosine_ops`,
+      )
+      .with({ m: 16, ef_construction: 64 }),
+  ],
+);
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
