@@ -51,7 +51,7 @@ A operação foi integrada apenas à abstração `ChatDataSource`. Como não há
 cliente REST nem autenticação nesta branch, a implementação ativa continua sendo
 `mockChatDataSource`, cuja rotação é **simulação local** e não deve ser
 interpretada como confirmação do Back-end. A implementação REST ainda deve
-chamar `POST /api/conversations/rotate` com Bearer e desembrulhar
+chamar `POST /api/conversations/rotate` sem autenticação e desembrulhar
 `ApiResponse<Conversation>`; isso depende de task de transporte/autenticação
 separada e não foi feito aqui.
 
