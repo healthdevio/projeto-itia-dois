@@ -193,12 +193,6 @@ prompt é montado nesta task.
 
 ## Ponto de uso para a task de I.A.
 
-O serviço deve ser chamado no turno de mensagem, depois que o provider devolver
-uma chamada de ferramenta e **antes** de devolver qualquer resposta ao
-cliente — no ponto onde hoje `messages.controller.ts` já tem `identity` do
-`IdentityGuard`, `conversation.id` do repositório e (quando habilitado) o
-contexto do Host:
-
 1. carregar o catálogo com `HostToolCatalogService.getAvailableTools` com a
    identidade verificada e a conversa atual; passar o resultado como `catalog`;
 2. chamar `HostToolExecutionService.executeToolCall` com essa identidade, essa
@@ -257,3 +251,5 @@ contexto do Host:
 
 Comandos e resultados estão no relatório da entrega. Nenhuma dependência nova
 foi adicionada.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
