@@ -4,7 +4,6 @@ import { createRestChatDataSource } from './rest/restChatDataSource';
 
 export interface CreateChatDataSourceOptions {
   baseUrl?: string;
-  getToken?: () => string | null | Promise<string | null>;
 }
 
 export function createChatDataSource(
@@ -16,10 +15,5 @@ export function createChatDataSource(
   if (!baseUrl) {
     return mockChatDataSource;
   }
-  const getToken =
-    options.getToken ?? (() => (env.VITE_AUTH_TOKEN ?? '').trim() || null);
-  return createRestChatDataSource({
-    baseUrl,
-    getToken,
-  });
+  return createRestChatDataSource({ baseUrl });
 }
