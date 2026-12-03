@@ -5,7 +5,6 @@ import {
   Body,
   Req,
   Res,
-  UseGuards,
   Inject,
   OnModuleDestroy,
   Logger,
@@ -14,7 +13,7 @@ import type { Response } from 'express';
 import type { ApiResponse } from '../models/api-response.js';
 import type { ChatRequest } from '../models/chat-request.js';
 import type { ChatResponse } from '../models/chat-response.js';
-import { IdentityGuard, type IdentityRequest } from '../middleware/identity.js';
+import { ANONYMOUS_IDENTITY } from '../middleware/identity.js';
 import { SseService } from '../services/sse/sse.service.js';
 import { SseBroadcaster } from '../services/sse/broadcaster.js';
 import { SseResponseChannel } from '../services/sse/channel.js';
@@ -38,7 +37,6 @@ import { SseResponseChannel } from '../services/sse/channel.js';
  * `ai.delta`, `ai.complete`, `ai.error`, `connection.closed`.
  */
 @Controller('api/chat/stream')
-@UseGuards(IdentityGuard)
 export class SseController implements OnModuleDestroy {
   private readonly logger = new Logger(SseController.name);
 
@@ -56,10 +54,10 @@ export class SseController implements OnModuleDestroy {
    */
   @Get()
   async open(
-    @Req() request: IdentityRequest,
+    @Req() _request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    const { userId } = request.identity!;
+    const { userId } = ANONYMOUS_IDENTITY;
     const channel = new SseResponseChannel(response);
     const connectionId = this.sseService.openConnection(channel, userId);
 
