@@ -37,9 +37,15 @@ A produção da sugestão é da **AI** — o Core não sabe o que é um modelo d
 
 ---
 
-## Identidade temporária (sem autenticação)
+## Identidade e multi-usuário
 
-Todas as requisições usam temporariamente a identidade compartilhada `anonymous`. O isolamento entre usuários está desativado até a nova autenticação ser implementada. O escopo vem da conversa:
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+
+```bash
+curl -H 'Authorization: Bearer <access-token>' http://localhost:3001/api/suggestions
+```
+
+A escopo vem da conversa, como nas mensagens:
 
 | Garantia                                             | Onde                             |
 | ---------------------------------------------------- | -------------------------------- |
@@ -48,15 +54,15 @@ Todas as requisições usam temporariamente a identidade compartilhada `anonymou
 | Sugestões saem com a conversa, por cascade           | `ON DELETE CASCADE` no Postgres  |
 | Rotacionar a conversa começa uma lista nova          | `POST /api/conversations/rotate` |
 
-Como todos os clientes compartilham `anonymous`, qualquer cliente pode ler, alterar ou remover as mesmas sugestões.
+Um cliente não consegue ler nem escrever as sugestões de outra pessoa, nem passando um id de conversa no corpo da requisição: o repositório resolve a conversa ativa a partir do `userId` e ignora qualquer id informado.
 
-
+> O `sub` do token verificado determina o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
 
 ---
 
 ## Endpoints
 
-Os endpoints são públicos e operam nas sugestões da conversa ativa da identidade compartilhada `anonymous`.
+Todos exigem `X-User-Id` e operam apenas nas sugestões da conversa ativa de quem fez a requisição.
 
 | Método   | Rota               | Quem chama                        |
 | -------- | ------------------ | --------------------------------- |
@@ -75,6 +81,7 @@ Nunca devolve `404`: se o usuário ainda não conversou, a conversa ativa é cri
 | Código | Descrição                                      |
 | ------ | ---------------------------------------------- |
 | `200`  | Sugestões entregues com sucesso                |
+| `401`  | Token Bearer ausente ou inválido               |
 | `500`  | Erro interno (banco indisponível, por exemplo) |
 
 **Response Body (200):**
@@ -119,6 +126,7 @@ Ids repetidos dentro da conversa são ignorados: reenviar a mesma requisição n
 | ------ | ---------------------------------------------------------------- |
 | `200`  | Sugestões registradas com sucesso                                |
 | `400`  | JSON inválido, lista vazia, mais de 8 sugestões ou item inválido |
+| `401`  | Token Bearer ausente ou inválido                                 |
 | `500`  | Erro interno                                                     |
 
 **Response Body (200):**
@@ -159,6 +167,7 @@ Nenhuma outra conversa é afetada. Sem sugestões para remover, a resposta é `2
 | Código | Descrição                        |
 | ------ | -------------------------------- |
 | `200`  | Sugestões removidas com sucesso  |
+| `401`  | Token Bearer ausente ou inválido |
 | `500`  | Erro interno                     |
 
 **Response Body (200):**
@@ -251,5 +260,3 @@ npm run smoke   # checagem ponta a ponta, sem interação
 O provider que produz as sugestões roda dentro do Core, em `src/services/ai/providers/`. Sem chave de modelo, `AI_PROVIDER=echo` devolve uma lista fixa — o suficiente para o smoke passar sem gastar cota.
 
 O `smoke` cobre o fluxo de sugestão inteiro: leitura vazia, registro pela interface, id gerado pelo Core, substituição pelas sugestões da AI, limpeza, `401` sem identidade, `400` no corpo inválido, o teto de 8 por conversa e o isolamento entre usuários.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
