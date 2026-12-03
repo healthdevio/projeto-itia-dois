@@ -91,9 +91,4 @@ aparece, para não quebrar a janela de 320 px.
 
 ## Pendências
 
-- Não há rota de "abrir conversa anterior": `HistoryItem` não é botão e não houve
-  seleção implementada.
-- Botão de rotação (`POST /api/conversations/rotate`) fica de fora: a task não
-  autoriza mexer no fluxo de conversa.
-- Cliente REST e OIDC (outra trilha).
-- Testes de Interface.
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
