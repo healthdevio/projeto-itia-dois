@@ -39,8 +39,6 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 
 ## Status e precisão
 
-A documentação distingue o que está registrado nas tasks anteriores do que foi confirmado no código atual. A Task P1-T08 — sugestões e histórico — teve sua implementação de Interface concluída no working tree, mas **a integração com o Core não está feita**: os dados vêm de fixtures locais, não de REST/OIDC.
-
 As descrições de props e detalhes de implementação devem ser conferidas nos arquivos `.tsx` atuais antes de serem tratadas como contratos definitivos. Não se deve presumir que uma descrição histórica continua exatamente igual após refatorações.
 
 ## Validações recomendadas
@@ -53,3 +51,5 @@ Antes de integrar alterações na documentação:
 4. Executar `git diff --check`.
 5. Revisar `git diff` antes de criar o commit.
 6. Quando houver alterações de código relacionadas, executar os comandos de validação definidos pelo projeto, como typecheck/build e testes aplicáveis.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
