@@ -60,10 +60,6 @@ Contrato da API, para quem consome.
 
 Todos os endpoints de conversa, mensagem e sugestão estão temporariamente públicos e usam a identidade compartilhada `anonymous`.
 
-```bash
-curl -H "Authorization: ******" http://localhost:3001/api/conversations/current
-```
-
 Não há validação de token ou autenticação neste momento. Restrinja o acesso à API até a nova autenticação ser implementada.
 
 ## Onde a API está documentada
