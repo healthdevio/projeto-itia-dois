@@ -48,10 +48,6 @@ POST /api/messages
 
 ### Identidade
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
-
-> O `sub` do JWT verificado define o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
-
 ### Request Body
 
 O corpo da requisição deve conter o JSON no formato especificado acima, com `config` opcional.
@@ -79,7 +75,6 @@ O corpo da requisição deve conter o JSON no formato especificado acima, com `c
 | ------ | ---------------------------------------------------------------------------------------------- |
 | `200`  | Mensagem processada com sucesso                                                                |
 | `400`  | JSON inválido, campos obrigatórios faltando (message_id, message, origin) ou `config` inválido |
-| `401`  | Token Bearer ausente ou inválido                                                               |
 | `500`  | Erro interno ao processar mensagem                                                             |
 | `502`  | O provider da AI falhou. O `error` traz a causa reportada por ele                              |
 
@@ -180,7 +175,7 @@ apps/chat-back/src/services/ai/
 
 ### Como funciona
 
-1. A interface envia a mensagem, com token Bearer, para o endpoint `/api/messages`
+1. A interface envia a mensagem sem token de autenticação para `/api/messages`.
 2. O Backend valida e processa a mensagem, e valida o `config` antes de qualquer escrita
 3. O Backend grava a mensagem na conversa ativa **do usuário**, já existente ou recém-criada
 4. O Backend monta o **contexto** da conversa (mensagens anteriores + ids do histórico) e entrega `{ message, context, config }` ao provider da AI
@@ -356,3 +351,5 @@ A máquina de estados completa está em [Conversation.md](./Conversation.md#conv
 | `NVIDIA_MAX_TOKENS` | Tokens máximos por resposta               | `400`                                 |
 | `AI_IGNORE_CONFIG`  | `1` = ignora o `config` da interface      | — (opcional)                          |
 | `AI_NO_SUGGESTIONS` | `1` = não devolve `suggestions`           | — (opcional)                          |
+
+> **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.
