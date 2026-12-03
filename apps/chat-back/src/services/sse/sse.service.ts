@@ -1,11 +1,12 @@
-import { Injectable, OnModuleDestroy, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { ChatRequest } from '../../models/chat-request.js';
 import type { ChatResponse } from '../../models/chat-response.js';
 import type { ConversationState } from '../../models/conversation.js';
-import type { SseChannel } from './broadcaster.js';
-import { SseBroadcaster } from './broadcaster.js';
-import { MessageProcessingService } from '../message-processing/index.js';
 import { transitionConversationState } from '../../repositories/conversation-repository.js';
+import { sanitizeForLog } from '../../utils/sanitize-for-log.js';
+import { MessageProcessingService } from '../message-processing/index.js';
+import { SseBroadcaster, type SseChannel } from './broadcaster.js';
 
 export type SseEventType =
   | 'connection.opened'
@@ -18,24 +19,33 @@ export type SseEventType =
 
 export interface SseConnectionOpened {
   connectionId: string;
+  requestId?: string;
 }
 
 export interface SseConnectionClosed {
   connectionId: string;
 }
 
-type OwnerError =
-  | {
-      code: 'CONNECTION_NOT_FOUND';
-    }
-  | {
-      code: 'CONNECTION_CLOSED';
-    }
-  | {
-      code: 'CONNECTION_NOT_OWNER';
-    };
+export interface OpenConnectionOptions {
+  tenantId?: string;
+  requestId?: string;
+}
+
+export type OwnerError =
+  | { code: 'CONNECTION_NOT_FOUND' }
+  | { code: 'CONNECTION_CLOSED' }
+  | { code: 'CONNECTION_NOT_OWNER' };
+
+export type ConnectionAccessResult =
+  { ok: true; channel: SseChannel } | { ok: false; error: OwnerError };
 
 type GetConversationId = (userId: string) => Promise<string>;
+
+interface ConnectionMetadata {
+  userId: string;
+  tenantId?: string;
+  requestId?: string;
+}
 
 export interface MessageStartedEvent {
   request_id: string;
@@ -68,110 +78,123 @@ export interface MessageErrorEvent {
   error: string;
 }
 
-/**
- * Gerencia conexões SSE ativas e envia eventos de streaming para o cliente.
- *
- * Cada conexão aberta fica registrada no `SseBroadcaster` sob um id gerado
- * e associada ao `userId` do proprietário autenticado. O isolamento entre
- * conexões é garantido pelo fato de cada canal escrever apenas para o seu
- * próprio cliente, e pela validação de propriedade em `assertOwner`.
- *
- * Serviços externos (ex.: processamento da Mia AI) podem escrever eventos em
- * uma conexão aberta chamando `writeEvent(connectionId, event)`.
- *
- * A integração com o processamento da Mia AI acontece por meio de
- * `streamMessage`, que recebe um `ChatRequest`, abre/retoma a conversa,
- * transita o estado para `streaming`, encaminha a mensagem à AI e escreve o
- * resultado de volta no canal SSE do cliente.
- */
 @Injectable()
 export class SseService implements OnModuleDestroy {
   private readonly logger = new Logger(SseService.name);
-  private readonly owners = new Map<string, string>(); // connectionId -> userId
+  private readonly connections = new Map<string, ConnectionMetadata>();
   private getConversationId?: GetConversationId;
 
   constructor(
-    private readonly broadcaster: SseBroadcaster,
+    @Inject(SseBroadcaster) private readonly broadcaster: SseBroadcaster,
+    @Inject(MessageProcessingService)
     private readonly processing: MessageProcessingService,
   ) {}
 
-  /**
-   * Injetar (ou sobrescrever em testes) a função de resolução do conversation_id.
-   */
   setGetConversationId(fn: GetConversationId): void {
     this.getConversationId = fn;
   }
 
-  /**
-   * Abre uma nova conexão SSE e retorna seu canal, já registrado.
-   *
-   * O canal deve ser mantido aberto pelo controller enquanto o cliente estiver
-   * conectado. Quando o cliente desconectar, o canal é fechado automaticamente
-   * e removido do broadcaster.
-   */
-  openConnection(channel: SseChannel, userId: string): string {
-    const connectionId = `sse-${crypto.randomUUID()}`;
+  openConnection(
+    channel: SseChannel,
+    userId: string,
+    options: OpenConnectionOptions = {},
+  ): string {
+    const connectionId = `sse-${randomUUID()}`;
     this.broadcaster.register(connectionId, channel);
     channel.setOwner(userId);
-    this.owners.set(connectionId, userId);
+    this.connections.set(connectionId, {
+      userId,
+      tenantId: options.tenantId,
+      requestId: options.requestId,
+    });
+
     this.logger.debug(
-      `Conexão SSE aberta: ${connectionId} (usuário ${userId})`,
+      JSON.stringify({
+        event: 'sse.service.connection_opened',
+        connectionId: sanitizeForLog(connectionId),
+        userId: sanitizeForLog(userId),
+        requestId: options.requestId
+          ? sanitizeForLog(options.requestId)
+          : undefined,
+      }),
     );
 
-    // Notifica a abertura da conexão no próprio canal.
+    const payload: SseConnectionOpened = options.requestId
+      ? { connectionId, requestId: options.requestId }
+      : { connectionId };
+
     channel.write({
       type: 'connection.opened',
-      data: { connectionId } as SseConnectionOpened,
+      data: payload,
     });
 
     return connectionId;
   }
 
-  /**
-   * Encerra uma conexão SSE aberta, se existir.
-   */
-  closeConnection(connectionId: string): void {
+  closeConnection(connectionId: string): boolean {
     const channel = this.broadcaster.get(connectionId);
-    if (!channel) return;
-    channel.write({
-      type: 'connection.closed',
-      data: { connectionId } as SseConnectionClosed,
-    });
-    channel.close();
+    if (!channel) {
+      this.connections.delete(connectionId);
+      return false;
+    }
+
+    if (!channel.abortSignal.aborted) {
+      channel.write({
+        type: 'connection.closed',
+        data: { connectionId } as SseConnectionClosed,
+      });
+    }
+
+    this.connections.delete(connectionId);
     this.broadcaster.unregister(connectionId);
-    this.owners.delete(connectionId);
-    this.logger.debug(`Conexão SSE encerrada: ${connectionId}`);
+    this.logger.debug(
+      JSON.stringify({
+        event: 'sse.service.connection_closed',
+        connectionId: sanitizeForLog(connectionId),
+      }),
+    );
+    return true;
   }
 
-  /**
-   * Valida o proprietário de uma conexão.
-   * Lança um erro tipado quando a conexão não existe, está encerrada ou não
-   * pertence ao usuário solicitante.
-   */
+  assertConnectionAccess(
+    connectionId: string,
+    userId: string,
+    tenantId?: string,
+  ): ConnectionAccessResult {
+    return this.assertOwner(connectionId, userId, tenantId, true);
+  }
+
   private assertOwner(
     connectionId: string,
     userId: string,
-  ): { ok: true; channel: SseChannel } | { ok: false; error: OwnerError } {
+    tenantId?: string,
+    enforceTenant = false,
+  ): ConnectionAccessResult {
     const channel = this.broadcaster.get(connectionId);
     if (!channel) {
       return { ok: false, error: { code: 'CONNECTION_NOT_FOUND' } };
     }
-    const owner = this.owners.get(connectionId) ?? channel.ownerId;
+
+    const meta = this.connections.get(connectionId);
+    const owner = meta?.userId ?? channel.ownerId;
     if (!owner || owner !== userId) {
       return { ok: false, error: { code: 'CONNECTION_NOT_OWNER' } };
     }
+
+    if (
+      enforceTenant &&
+      (meta?.tenantId ?? undefined) !== (tenantId ?? undefined)
+    ) {
+      return { ok: false, error: { code: 'CONNECTION_NOT_OWNER' } };
+    }
+
     if (channel.abortSignal.aborted) {
       return { ok: false, error: { code: 'CONNECTION_CLOSED' } };
     }
+
     return { ok: true, channel };
   }
 
-  /**
-   * Escreve um evento em uma conexão SSE aberta, se existir e estiver viva.
-   *
-   * Retorna true quando o evento foi escrito com sucesso. Retorna false se a
-   * conexão não existe ou já foi encerrada.
-   */
   writeEvent(
     connectionId: string,
     userId: string,
@@ -184,15 +207,12 @@ export class SseService implements OnModuleDestroy {
     const { channel } = validation;
     const ok = channel.write({ type: event.type, data: event.data });
     if (!ok) {
+      this.connections.delete(connectionId);
       this.broadcaster.unregister(connectionId);
-      this.owners.delete(connectionId);
     }
     return ok;
   }
 
-  /**
-   * Transita o estado da conversa e notifica o cliente pelo SSE.
-   */
   async transitionState(
     userId: string,
     to: ConversationState,
@@ -208,27 +228,18 @@ export class SseService implements OnModuleDestroy {
     }
   }
 
-  /**
-   * Processa uma mensagem de chat via SSE, enviando eventos progressivos ao
-   * cliente e devolvendo o `ChatResponse` completo no evento final.
-   *
-   * Fluxo:
-   * 1. Valida o `ChatRequest` e a propriedade da conexão.
-   * 2. Abre (ou retoma) a conversa ativa do usuário.
-   * 3. Emite `message.started` com o `conversation_id` real.
-   * 4. Encaminha a mensagem à IA via `MessageProcessingService`, com `onDelta`
-   *    para transmissão incremental e `signal` para cancelamento.
-   * 5. Emite `message.completed` com o `ChatResponse` completo.
-   *
-   * Em caso de falha ou cancelamento, transita para `error` sem persistir
-   * resposta incompleta como concluída.
-   */
   async streamMessage(
     userId: string,
     request: ChatRequest,
     connectionId: string,
+    tenantId?: string,
   ): Promise<ChatResponse> {
-    const validation = this.assertOwner(connectionId, userId);
+    const validation = this.assertOwner(
+      connectionId,
+      userId,
+      tenantId,
+      Boolean(tenantId),
+    );
     if (!validation.ok) {
       const error = new Error(
         validation.error.code === 'CONNECTION_NOT_FOUND'
@@ -240,10 +251,10 @@ export class SseService implements OnModuleDestroy {
       (error as { code?: string }).code = validation.error.code;
       throw error;
     }
+
     const { channel } = validation;
     const signal = channel.abortSignal;
 
-    // Obtém o conversation_id real ANTES de emitir o evento started.
     let conversationId: string;
     try {
       conversationId = await this.resolveConversationId(userId);
@@ -283,8 +294,7 @@ export class SseService implements OnModuleDestroy {
       const response = await this.processing.processMessage(
         userId,
         request,
-        undefined,
-        // onDelta: acumula o conteúdo completo e emite eventos delta para a conexão.
+        tenantId,
         (delta: string) => {
           fullResponse += delta;
           this.writeEvent(connectionId, userId, {
@@ -300,7 +310,6 @@ export class SseService implements OnModuleDestroy {
         signal,
       );
 
-      // Quando onDelta não é usado (provedor sem streaming), usamos o resultado direto.
       fullResponse = response.ai_response || fullResponse;
       suggestions = response.suggestions;
       config = response.config;
@@ -326,16 +335,17 @@ export class SseService implements OnModuleDestroy {
       return response;
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
-        // Não persiste resposta incompleta como concluída.
-        // Não transmite eventos após o encerramento (writeEvent já retornará false).
         this.logger.debug(
-          `Processamento cancelado para conexão ${connectionId} (usuário ${userId})`,
+          JSON.stringify({
+            event: 'sse.service.stream_aborted',
+            connectionId: sanitizeForLog(connectionId),
+            userId: sanitizeForLog(userId),
+            requestId: sanitizeForLog(request.request_id),
+          }),
         );
         try {
           await transitionConversationState(userId, 'error');
-        } catch {
-          // Estado já pode estar em error; não propaga.
-        }
+        } catch {}
         throw error;
       }
 
@@ -358,31 +368,23 @@ export class SseService implements OnModuleDestroy {
 
       try {
         await this.processing.transitionToError(userId);
-      } catch {
-        // Estado já pode estar em error; não propaga.
-      }
+      } catch {}
       throw error;
     }
   }
 
-  /**
-   * Obtém o identificador real da conversa ativa antes de iniciar o processamento.
-   * Usa a função injetada (produção ou teste) ou um fallback padrão no banco.
-   */
   private async resolveConversationId(userId: string): Promise<string> {
     if (this.getConversationId) {
       return this.getConversationId(userId);
     }
-    // Fallback para uso direto fora de testes: busca no banco de dados.
     const { getOrCreateActiveConversation } =
       await import('../../repositories/conversation-repository.js');
     const conversation = await getOrCreateActiveConversation(userId);
     return conversation.id;
   }
 
-  async onModuleDestroy(): Promise<void> {
-    // Alguns módulos de teste substituem o provider por um stub parcial. O
-    // hook de lifecycle ainda pode ser chamado pelo Nest nesses casos.
+  onModuleDestroy(): void {
+    this.connections.clear();
     this.broadcaster?.closeAll();
   }
 
