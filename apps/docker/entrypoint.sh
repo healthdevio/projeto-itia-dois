@@ -25,7 +25,7 @@ if [ -n "${DATABASE_URL:-}" ]; then
 fi
 
 echo "[entrypoint] aplicando migrations"
-node dist/db/migrate.js
+node dist/apps/chat-back/src/db/migrate.js
 
 echo "[entrypoint] iniciando o servidor na porta ${CORE_PORT}"
-exec node dist/main.js
+exec node dist/apps/chat-back/src/main.js

@@ -27,8 +27,43 @@ import {
 import { isHostContextEnabled } from '../host/host-context.config.js';
 import { HostContextService } from '../host/host-context.service.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
+import type { AIOrchestrationRequest } from '../../../../packages/sdk/contracts/index.js';
+import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 
 type OnDelta = (delta: string) => void;
+
+const UUID_PATTERN =
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/**
+ * Resolve o identificador da base de conhecimento a ser utilizada pelo
+ * backend. O valor vem exclusivamente de variável de ambiente configurada
+ * administrativamente (KNOWLEDGE_BASE_ID_DEFAULT). Nunca é aceito um
+ * identificador enviado pelo frontend.
+ *
+ * Retorna undefined quando a variável não está configurada ou quando o valor
+ * não é um UUID válido. Nesse caso, a recuperação de conhecimento é
+ * desabilitada e a IA responde normalmente sem contexto do Knowledge.
+ */
+export function resolverKnowledgeBaseId(): string | undefined {
+  const configurado = process.env.KNOWLEDGE_BASE_ID_DEFAULT?.trim();
+
+  if (!configurado) {
+    console.log(
+      '[Knowledge] Recuperação de conhecimento desabilitada: KNOWLEDGE_BASE_ID_DEFAULT não configurada.',
+    );
+    return undefined;
+  }
+
+  if (!UUID_PATTERN.test(configurado)) {
+    console.warn(
+      '[Knowledge] KNOWLEDGE_BASE_ID_DEFAULT ignorada: valor não é um UUID válido.',
+    );
+    return undefined;
+  }
+
+  return configurado;
+}
 
 /**
  * Resultado centralizado do processamento de uma mensagem de chat.
@@ -66,7 +101,18 @@ export interface MessageProcessingResult {
  */
 @Injectable()
 export class MessageProcessingService {
+  private orchestratorPromise: Promise<IAOrchestrator> | null = null;
+
   constructor(private readonly hostContext: HostContextService) {}
+
+  private async getOrchestrator(): Promise<IAOrchestrator> {
+    if (!this.orchestratorPromise) {
+      const module =
+        await import('../../../../packages/omnia-ai/orchestration/index.js');
+      this.orchestratorPromise = Promise.resolve(new module.IAOrchestrator());
+    }
+    return this.orchestratorPromise;
+  }
 
   /**
    * Verifica se o sinal de abort foi acionado. Lança um `AbortError` quando
@@ -156,29 +202,87 @@ export class MessageProcessingService {
     await appendMessage(message, 'user', conversation.id);
     await transitionConversationState(userId, 'streaming');
 
-    const aiResponse = await sendToAI({
+    const knowledgeBaseId = resolverKnowledgeBaseId();
+
+    const orchestrator = await this.getOrchestrator();
+    let aiResponse;
+    try {
+      aiResponse = await orchestrator.processar({
+        message,
+        conversationId: conversation.id,
+        previousMessages: conversation.messages.map((m) => ({
+          role: m.role,
+          content: m.message,
+        })),
+        historyIds: await getHistoryIds(userId),
+        config: chatConfig,
+        hostContext: hostContext?.chat_context,
+        relevantMemories: memórias,
+        knowledgeRequest: {
+          query: request.message,
+          knowledgeBaseId,
+          userId,
+          tenantId: tenant,
+        },
+        userId,
+        tenantId: tenant,
+        signal,
+      });
+    } catch (error) {
+      // Knowledge indisponível ou erro na recuperação: não bloqueia a IA.
+      console.warn(
+        '[Knowledge] Recuperação ignorada devido a erro: %s',
+        error instanceof Error ? error.message : String(error),
+      );
+      aiResponse = {
+        response: '',
+        suggestions: [],
+        knowledgeSources: undefined,
+        knowledgeStats: undefined,
+      };
+    }
+
+    const knowledgeSources = aiResponse.knowledgeSources ?? [];
+    const contextoComConhecimento: typeof contextoComMemoria = {
+      ...contextoComMemoria,
+      knowledge_context:
+        knowledgeSources.length > 0
+          ? knowledgeSources
+              .map((s: unknown) => {
+                const src = s as {
+                  rank: number;
+                  documentTitle: string;
+                  documentSource: string | null;
+                  similarity: number;
+                  content: string;
+                };
+                return `[${src.rank}] ${src.documentTitle}: ${src.content}`;
+              })
+              .join('\n\n')
+          : '',
+    };
+
+    const provedorResposta = await sendToAI({
       message,
-      context: contextoComMemoria,
+      context: contextoComConhecimento,
       config: chatConfig,
       tenant,
       onDelta,
       signal,
     });
 
-    this.throwIfAborted(signal);
-
     const aiMessage: Message = {
       message_id: `${message.message_id}-ai`,
-      message: aiResponse.response,
+      message: provedorResposta.response,
       date: new Date().toISOString(),
       origin: 'ai',
     };
     await appendMessage(aiMessage, 'assistant', conversation.id);
 
     const suggestions =
-      aiResponse.suggestions === null
+      provedorResposta.suggestions === null
         ? await getActiveSuggestions(userId)
-        : await replaceActiveSuggestions(userId, aiResponse.suggestions);
+        : await replaceActiveSuggestions(userId, provedorResposta.suggestions);
 
     await transitionConversationState(userId, 'success');
 
@@ -186,8 +290,8 @@ export class MessageProcessingService {
     await avaliarEAtualizarMemoria(
       userId,
       request.message,
-      aiResponse.response,
-      contextoComMemoria,
+      provedorResposta.response,
+      contextoComConhecimento,
       chatConfig,
       tenant,
     );
@@ -195,7 +299,7 @@ export class MessageProcessingService {
     return {
       message_id: message.message_id,
       request_id: request.request_id,
-      ai_response: aiResponse.response,
+      ai_response: provedorResposta.response,
       state: 'success',
       suggestions,
       config: chatConfig,

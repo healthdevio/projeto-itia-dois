@@ -12,6 +12,8 @@ export interface AIContext {
   /** Contexto já validado e limitado, recebido do Host. */
   host_context?: ChatContext;
   relevant_memories?: RelevantMemory[];
+  /** Contexto recuperado do Knowledge (já processado pela Omnia IA). */
+  knowledge_context?: string;
 }
 export interface RelevantMemory {
   id: string;

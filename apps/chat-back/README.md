@@ -96,7 +96,7 @@ npm run db:studio    # abre o Drizzle Studio
 | -------------------- | --------------------------------------------------- |
 | `npm run start:dev`  | Nest em modo watch                                  |
 | `npm run start`      | Nest sem watch                                      |
-| `npm run start:prod` | Executa `dist/main.js`                              |
+| `npm run start:prod` | Executa `dist/apps/chat-back/src/main.js`           |
 | `npm run build`      | Compila com `tsconfig.build.json`                   |
 | `npm run typecheck`  | `tsc --noEmit -p tsconfig.build.json` (só produção) |
 | `npm run lint`       | Oxlint com análise de tipos em `src/` e `test/`     |
