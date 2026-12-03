@@ -39,8 +39,8 @@ toolCall, catalog?, signal? })`, registrado e exportado por `HostModule`.
 ToolCall proposta pela IA
         |
         v
-1. escopo: toolCall.context.conversation_id === conversa verificada
-          principal vem da identidade verificada pelo Core
+1. escopo: toolCall.context.conversation_id === conversa atual
+          principal vem da identidade temporária pelo Core
         |
         v
 2. catálogo: ferramenta localizada no catálogo da Task 03
@@ -56,7 +56,7 @@ ToolCall proposta pela IA
         |
         v
 5. execução: executeToolCall -> executor que chama HostIntegration.executeTool
-          principal do Core, AbortSignal, deadline, tool_call.id
+          principal temporário do Core, AbortSignal, deadline, tool_call.id
         |
         v
 6. resultado: JSON puro reconstruído + limite de bytes -> resultado tipado
