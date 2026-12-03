@@ -26,17 +26,16 @@ o fluxo de mensagens:
 ## Fluxo
 
 ```text
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
-  |
-  v
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+ANONYMOUS_IDENTITY (temporária)
   |
   v
 MessagesController
+  |
+  v
   |  HOST_CONTEXT_ENABLED=1
   v
 HostContextService
-  |  principal verificado + conversation_id + signal/deadline
+  |  principal temporário + conversation_id + signal/deadline
   v
 HostIntegration (porta)
   |
@@ -77,7 +76,7 @@ AIContext.host_context -> prompt do provider
 - O deadline é imposto mesmo que o adaptador ignore o sinal.
 - Cancelamento do chamador vira `unknown`; expiração vira `timeout`.
 - Não há cache: o contexto é carregado por conversa/turno e não é reutilizado
-  entre usuários.
+  entre requisições.
 
 ### Validação e sanitização
 
@@ -127,7 +126,7 @@ headers.
 | ------------------- | ---- | --------------------------------------------- |
 | `forbidden`         | 403  | Acesso ao contexto do Host negado             |
 | `timeout`           | 504  | Tempo esgotado ao carregar o contexto do Host |
-| `unauthorized`      | 502  | O Host não reconheceu a identidade verificada |
+| `unauthorized`      | 502  | O Host não reconheceu a identidade temporária |
 | `host_unavailable`  | 502  | Sistema hospedeiro indisponível               |
 | `not_found`         | 502  | Não foi possível carregar o contexto do Host  |
 | `invalid_arguments` | 502  | Não foi possível carregar o contexto do Host  |
