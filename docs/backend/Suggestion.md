@@ -39,8 +39,6 @@ A produção da sugestão é da **AI** — o Backend não sabe o que é um model
 
 ## Identidade e multi-usuário
 
-
-
 O repositório continua aplicando o escopo por `userId`, mas a API usa temporariamente
 `anonymous` para todos os clientes. Portanto, os dados ficam compartilhados até
 a nova autenticação restaurar o isolamento por usuário:
