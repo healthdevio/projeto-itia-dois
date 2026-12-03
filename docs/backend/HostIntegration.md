@@ -34,18 +34,11 @@ Nenhuma das duas operações resolve com sucesso vazio para representar falha.
 
 ## Identidade e confiança
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
-corresponde ao subject verificado e `tenant_id`, quando presente, vem do claim
-configurado. O adaptador mapeia esses valores da identidade verificada do Core;
-o navegador nunca constrói o `HostPrincipal`. Valores enviados pelo navegador
-em headers, corpo, contexto ou argumentos de ferramenta não substituem essa
-identidade.
-
-O adaptador encaminha ao Host a identidade verificada usando autenticação
-serviço-a-serviço apropriada ao ambiente. Segredos e tokens de serviço ficam no
-backend. O Host deve verificar novamente a autorização no momento da execução
-da ferramenta; as permissões do contexto não substituem a autorização sobre
-recursos no Host.
+Enquanto a autenticação da API estiver desativada, o Core envia ao Host um
+`HostPrincipal` temporário com `user_id: "anonymous"` e sem tenant. Esse valor
+**não representa uma identidade verificada nem concede autorização**. O Host
+deve manter suas próprias verificações de autorização e a integração deve
+permanecer restrita até o novo mecanismo de autenticação ser implementado.
 
 ## Carregamento de contexto e ferramentas
 
