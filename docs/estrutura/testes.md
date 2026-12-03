@@ -37,6 +37,22 @@ periódica dos testes.
 
 ## O que está coberto
 
+| Arquivo                                   | Cobre                                                           |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| `models/chat-config.ts`                   | defaults, campo a campo, valor inválido, chave desconhecida     |
+| `models/suggestion.ts`                    | `readSuggestions` (tolerante) e `validateSuggestions` (estrita) |
+| `models/conversation.ts`                  | máquina de estados e normalização de valores antigos            |
+| `models/host-integration.ts`              | contrato do Host e adaptador em memória (sem rede)              |
+| `middleware/identity.ts` | Identidade anônima temporária e contexto compartilhado |
+| `services/ai/context.ts`                  | janela de contexto, cópia das listas                            |
+| `services/ai/prompt.ts`                   | config → system prompt, montagem das mensagens, JSON            |
+| `services/ai/providers/echo.ts`           | provider sem chave, `AI_NO_SUGGESTIONS`                         |
+| `services/tools/tool-arguments-validator` | validação dos argumentos contra o JSON Schema                   |
+| `services/tools/tool-authorization`       | grants e recusa de ferramenta não autorizada                    |
+| `services/tools/tool-executor`            | execução autorizada e propagação de falha do Host               |
+| `routes/messages.ts`                      | 401 e 400, **sem tocar o banco**                                |
+| `routes/suggestions.ts`                   | 401 em 6 rotas, 400 no corpo                                    |
+
 ### `readSuggestions` tolera, `validateSuggestions` recusa
 
 É a distinção que os testes fixam, e ela é intencional no desenho:
@@ -121,5 +137,3 @@ Quatro pontos:
 use `assert.notEqual(response.status, 401)` para provar que a falha foi adiante —
 foi assim que os testes de identidade verificam que ela vem antes do acesso ao
 banco.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
