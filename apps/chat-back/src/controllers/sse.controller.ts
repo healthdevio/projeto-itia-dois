@@ -10,11 +10,10 @@ import {
   Post,
   Req,
   Res,
-  UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Identity } from '../common/decorators/identity.decorator.js';
-import { IdentityGuard, type RequestIdentity } from '../middleware/identity.js';
+import type { RequestIdentity } from '../middleware/identity.js';
 import type { ApiResponse } from '../models/api-response.js';
 import {
   validateChatRequest,
@@ -30,7 +29,6 @@ function sanitizeHeaderValue(value: string): string {
 }
 
 @Controller('api/chat/stream')
-@UseGuards(IdentityGuard)
 export class SseController {
   private readonly logger = new Logger(SseController.name);
 

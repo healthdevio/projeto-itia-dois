@@ -8,7 +8,6 @@ import request from 'supertest';
 
 import { SseBroadcaster } from '../../src/services/sse/broadcaster.js';
 import { SseService } from '../../src/services/sse/sse.service.js';
-import { authorizationHeaders } from '../helpers/identity.js';
 import { createTestApp } from '../helpers/nest-app.js';
 
 interface OpenSseResult {
@@ -118,38 +117,9 @@ after(async () => {
   await app.close();
 });
 
-void describe('SSE · autenticação e autorização', () => {
-  void it('responde 401 ao abrir GET /api/chat/stream sem token Bearer', async () => {
-    const response = await request(app.getHttpServer()).get('/api/chat/stream');
-
-    assert.equal(response.status, 401);
-    assert.equal(response.body.success, false);
-    assert.match(response.body.error, /Bearer/);
-  });
-
-  void it('responde 401 para subject malformado no GET /api/chat/stream', async () => {
-    const auth = await authorizationHeaders('usuario invalido');
-    const response = await request(app.getHttpServer())
-      .get('/api/chat/stream')
-      .set('Authorization', auth.Authorization);
-
-    assert.equal(response.status, 401);
-  });
-
-  void it('responde 401 no POST /api/chat/stream/:id/message sem token Bearer', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/api/chat/stream/sse-qualquer/message')
-      .send({});
-
-    assert.equal(response.status, 401);
-  });
-});
-
 void describe('SSE · abertura, headers, enquadramento e correlação', () => {
-  void it('abre conexão autenticada com headers SSE, X-Request-Id e evento connection.opened', async () => {
-    const auth = await authorizationHeaders('ana', 'tenant-1');
+  void it('abre conexão pública com identidade anônima, headers SSE e evento connection.opened', async () => {
     const stream = await openSseConnection(port, {
-      ...auth,
       'X-Request-Id': 'req-stream-001',
     });
 
@@ -175,7 +145,7 @@ void describe('SSE · abertura, headers, enquadramento e correlação', () => {
       assert.equal(payload.connectionId.startsWith('sse-'), true);
       assert.equal(payload.requestId, 'req-stream-001');
       assert.equal(broadcaster.has(payload.connectionId), true);
-      assert.equal(broadcaster.getOwnerId(payload.connectionId), 'ana');
+      assert.equal(broadcaster.getOwnerId(payload.connectionId), 'anonymous');
     } finally {
       stream.req.destroy();
       await waitForCondition(() => broadcaster.size === 0);
@@ -185,8 +155,7 @@ void describe('SSE · abertura, headers, enquadramento e correlação', () => {
 
 void describe('SSE · encerramento e desconexão', () => {
   void it('encerra conexão via DELETE /api/chat/stream/:connectionId enviando connection.closed e liberando recursos', async () => {
-    const auth = await authorizationHeaders('ana', 'tenant-1');
-    const stream = await openSseConnection(port, auth);
+    const stream = await openSseConnection(port, {});
 
     const dataMatch = stream.initialFrame.match(/^data: (.+)$/m);
     assert.ok(dataMatch);
@@ -200,7 +169,6 @@ void describe('SSE · encerramento e desconexão', () => {
 
     const closeRes = await request(app.getHttpServer())
       .delete(`/api/chat/stream/${connectionId}`)
-      .set('Authorization', auth.Authorization)
       .set('X-Request-Id', 'req-close-1');
 
     assert.equal(closeRes.status, 200);
@@ -219,8 +187,7 @@ void describe('SSE · encerramento e desconexão', () => {
   });
 
   void it('libera recursos e aciona AbortSignal quando o cliente desconecta abruptamente', async () => {
-    const auth = await authorizationHeaders('carlos');
-    const stream = await openSseConnection(port, auth);
+    const stream = await openSseConnection(port, {});
 
     const dataMatch = stream.initialFrame.match(/^data: (.+)$/m);
     assert.ok(dataMatch);
@@ -238,10 +205,8 @@ void describe('SSE · encerramento e desconexão', () => {
     assert.equal(broadcaster.has(connectionId), false);
   });
 
-  void it('bloqueia acesso de outro usuário (403), valida ChatRequest (400) e retorna 404 para conexão inexistente', async () => {
-    const authAna = await authorizationHeaders('ana', 'tenant-1');
-    const authOutro = await authorizationHeaders('bruno', 'tenant-1');
-    const stream = await openSseConnection(port, authAna);
+  void it('valida ChatRequest (400) e retorna 404 para conexão inexistente', async () => {
+    const stream = await openSseConnection(port, {});
 
     const dataMatch = stream.initialFrame.match(/^data: (.+)$/m);
     assert.ok(dataMatch);
@@ -250,33 +215,16 @@ void describe('SSE · encerramento e desconexão', () => {
     };
 
     try {
-      const forbiddenPost = await request(app.getHttpServer())
+      const invalidPost = await request(app.getHttpServer())
         .post(`/api/chat/stream/${connectionId}/message`)
-        .set('Authorization', authOutro.Authorization)
         .send({
-          request_id: 'req-1',
-          message_id: 'msg-1',
-          message: 'Olá',
-          origin: 'frontend',
+          message: 'sem campos obrigatórios',
         });
-      assert.equal(forbiddenPost.status, 403);
-      assert.equal(forbiddenPost.body.success, false);
-
-      const forbiddenDelete = await request(app.getHttpServer())
-        .delete(`/api/chat/stream/${connectionId}`)
-        .set('Authorization', authOutro.Authorization);
-      assert.equal(forbiddenDelete.status, 403);
-
-      const invalidBody = await request(app.getHttpServer())
-        .post(`/api/chat/stream/${connectionId}/message`)
-        .set('Authorization', authAna.Authorization)
-        .send({ message: 'sem campos obrigatórios' });
-      assert.equal(invalidBody.status, 400);
-      assert.equal(invalidBody.body.success, false);
+      assert.equal(invalidPost.status, 400);
+      assert.equal(invalidPost.body.success, false);
 
       const notFound = await request(app.getHttpServer())
         .post('/api/chat/stream/sse-inexistente/message')
-        .set('Authorization', authAna.Authorization)
         .send({
           request_id: 'req-2',
           message_id: 'msg-2',
