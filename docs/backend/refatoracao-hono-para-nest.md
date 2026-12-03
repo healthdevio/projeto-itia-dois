@@ -16,16 +16,6 @@ aplicação NestJS. A migração não trocou o domínio: repositórios, schema D
 serviços de AI, modelos e contratos de resposta continuaram os mesmos. O que
 mudou foi a camada HTTP.
 
-| Antes                             | Depois                                 |
-| --------------------------------- | -------------------------------------- |
-| `src/index.ts` com `new Hono()`   | `src/main.ts` com `NestFactory.create` |
-| Rotas em `src/routes/*.ts`        | Controllers em `src/controllers/*.ts`  |
-| `identity` como middleware Hono   | `IdentityGuard` (`CanActivate`)        |
-| `c.get('userId')`                 | `request.identity` populado pelo guard |
-| `app.route('/api/...', rotas)`    | `@Controller('api/...')`               |
-| `serve({ fetch: app.fetch })`     | `app.listen(port)`                     |
-| `entrypoint.sh` → `dist/index.js` | `entrypoint.sh` → `dist/main.js`       |
-
 ---
 
 ## Ponto de partida
@@ -127,22 +117,6 @@ O health check mantém `service: "chat-ai-core"` para não quebrar a documentaç
 os consumidores existentes.
 
 ### Identidade
-
-`src/middleware/identity.ts` deixou de exportar o middleware Hono `identity` e
-passou a exportar `IdentityGuard`, um `CanActivate` do Nest. As regras foram
-mantidas:
-
-- `Authorization: Bearer <token>` obrigatório.
-- Validação de assinatura, issuer, audience e `exp` via JWKS (`jose`).
-- `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` obrigatórios.
-- HTTPS obrigatório para o issuer em produção.
-- `sub` validado por `validateUserId`.
-- Tenant opcional lido de `OIDC_TENANT_CLAIM` (padrão `tenant_id`).
-- Headers `X-User-Id` / `X-Tenant-Id` continuam ignorados.
-- `401` mantém o corpo `{ success: false, error }`.
-
-Os controllers usam `@UseGuards(IdentityGuard)` e leem `request.identity`, no
-lugar de `c.get('userId')` / `c.get('tenantId')`.
 
 ### Bootstrap
 
@@ -265,13 +239,6 @@ Estado final da PR: `OPEN`, `MERGEABLE`, `mergeStateStatus: CLEAN`.
 
 ## Riscos e limitações
 
-- O `docker build` não foi executado localmente porque o daemon do Docker não
-  estava ativo. A imagem foi validada pelo check **Imagens Docker** na CI.
-- O smoke local validou o boot do Nest e os endpoints de health, mas não exerceu
-  as rotas que dependem de Postgres, OIDC e provider de AI.
-- O container e a CI usam `node:26-alpine`. O `npm ci` e o build foram
-  validados em ambos os caminhos (local e job de imagem).
-
 ---
 
 ## Como executar localmente
@@ -283,16 +250,6 @@ npm run start:dev
 ```
 
 Variáveis relevantes:
-
-| Variável            | Uso                                              |
-| ------------------- | ------------------------------------------------ |
-| `CORE_PORT`         | Porta do servidor (padrão `80`; local use outra) |
-| `CORS_ORIGINS`      | Origens permitidas, separadas por vírgula        |
-| `DATABASE_URL`      | Conexão PostgreSQL usada por Drizzle             |
-| `OIDC_ISSUER`       | Issuer esperado no JWT                           |
-| `OIDC_AUDIENCE`     | Audience esperada no JWT                         |
-| `OIDC_JWKS_URL`     | URL do JWKS                                      |
-| `OIDC_TENANT_CLAIM` | Claim do tenant (padrão `tenant_id`)             |
 
 ---
 
@@ -320,3 +277,5 @@ Em produção, o rollback operacional é voltar a imagem anterior no Portainer
 4. Se o frontend depender da mensagem de JSON inválido, normalizar a resposta
    com um filtro de exceção.
 5. Acompanhar as vulnerabilidades moderadas de `@nestjs/cli` e `drizzle-kit`.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
