@@ -57,6 +57,12 @@ interface HostIntegration {
 
 Garantias registradas no contrato:
 
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- `tool_call.id` é a chave de idempotência da execução.
+- O Host revalida a autorização no instante da execução; grants do contexto não
+- Falha nunca resolve como sucesso vazio: sempre rejeita com
+- `AbortSignal` propaga cancelamento; cancelar não desfaz efeito já aplicado.
+
 ### 2.2 Adaptador em memória para testes
 
 `apps/chat-back/test/helpers/host-integration.fake.ts` implementa o contrato sem
@@ -120,5 +126,3 @@ Executado em `apps/chat-back`:
 1. Commitar o contrato, o fake e os testes em uma alteração própria da Task 01.
 2. Responder às decisões de protocolo, autenticação e mapeamento de erro.
 3. Implementar o adaptador real contra o Host usando o contrato já testado.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
