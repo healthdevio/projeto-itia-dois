@@ -2,6 +2,10 @@
 
 ## Objetivo
 
+Documentar o ponto de troca entre os componentes visuais e a futura camada de
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+frontend**: os dados vêm de um adaptador mock.
+
 ## Arquivos
 
 | Arquivo                                               | Papel                                                |
@@ -96,4 +100,11 @@ confirmada pelo Back-end. Na implementação REST ele é substituído por
 
 ## O que falta
 
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
+- implementação REST de `ChatDataSource` com rotas relativas `/api/...` via Nginx,
+  incluindo `POST /api/conversations/rotate` para `startNewConversation()`;
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- carregamento das mensagens da conversa ativa (`data.messages`) e ligação dos
+- chamadas a `POST`/`DELETE /api/suggestions` quando a sugestão for selecionada;
+- SSE/streaming, se fizer parte de uma task futura;
+- contrato de feedback de mensagens (formato, identificadores, confirmação e
+- suíte de testes de Interface.
