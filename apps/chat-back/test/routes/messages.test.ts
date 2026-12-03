@@ -38,7 +38,7 @@ const validBody = {
 };
 
 void describe('POST /api/messages · acesso público temporário', () => {
-  void it('não exige token Bearer', async () => {
+  void it('não exige autenticação', async () => {
     const response = await post(validBody);
     assert.notEqual(response.status, 401);
   });
