@@ -16,6 +16,15 @@ aplicação NestJS. A migração não trocou o domínio: repositórios, schema D
 serviços de AI, modelos e contratos de resposta continuaram os mesmos. O que
 mudou foi a camada HTTP.
 
+| Antes                             | Depois                                 |
+| --------------------------------- | -------------------------------------- |
+| `src/index.ts` com `new Hono()`   | `src/main.ts` com `NestFactory.create` |
+| Rotas em `src/routes/*.ts`        | Controllers em `src/controllers/*.ts`  |
+| `c.get('userId')`                 | `request.identity` populado pelo guard |
+| `app.route('/api/...', rotas)`    | `@Controller('api/...')`               |
+| `serve({ fetch: app.fetch })`     | `app.listen(port)`                     |
+| `entrypoint.sh` → `dist/index.js` | `entrypoint.sh` → `dist/main.js`       |
+
 ---
 
 ## Ponto de partida
@@ -117,6 +126,22 @@ O health check mantém `service: "chat-ai-core"` para não quebrar a documentaç
 os consumidores existentes.
 
 ### Identidade
+
+`src/middleware/identity.ts` deixou de exportar o middleware Hono `identity` e
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+mantidas:
+
+- `Authorization: Bearer <token>` obrigatório.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- HTTPS obrigatório para o issuer em produção.
+- `sub` validado por `validateUserId`.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- Headers `X-User-Id` / `X-Tenant-Id` continuam ignorados.
+- `401` mantém o corpo `{ success: false, error }`.
+
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+lugar de `c.get('userId')` / `c.get('tenantId')`.
 
 ### Bootstrap
 
@@ -239,6 +264,13 @@ Estado final da PR: `OPEN`, `MERGEABLE`, `mergeStateStatus: CLEAN`.
 
 ## Riscos e limitações
 
+- O `docker build` não foi executado localmente porque o daemon do Docker não
+  estava ativo. A imagem foi validada pelo check **Imagens Docker** na CI.
+- O smoke local validou o boot do Nest e os endpoints de health, mas não exerceu
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+- O container usa `node:26-alpine`; a CI usa Node 24. O `npm ci` e o build foram
+  validados em ambos os caminhos (local e job de imagem).
+
 ---
 
 ## Como executar localmente
@@ -250,6 +282,12 @@ npm run start:dev
 ```
 
 Variáveis relevantes:
+
+| Variável            | Uso                                              |
+| ------------------- | ------------------------------------------------ |
+| `CORE_PORT`         | Porta do servidor (padrão `80`; local use outra) |
+| `CORS_ORIGINS`      | Origens permitidas, separadas por vírgula        |
+| `DATABASE_URL`      | Conexão PostgreSQL usada por Drizzle             |
 
 ---
 
@@ -277,5 +315,3 @@ Em produção, o rollback operacional é voltar a imagem anterior no Portainer
 4. Se o frontend depender da mensagem de JSON inválido, normalizar a resposta
    com um filtro de exceção.
 5. Acompanhar as vulnerabilidades moderadas de `@nestjs/cli` e `drizzle-kit`.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
