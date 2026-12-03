@@ -30,9 +30,7 @@ ANONYMOUS_IDENTITY (temporária)
   |
   v
 MessagesController
-  |
-  v
-  |  HOST_CONTEXT_ENABLED=1
+  | HOST_CONTEXT_ENABLED=1
   v
 HostContextService
   |  principal temporário + conversation_id + signal/deadline
