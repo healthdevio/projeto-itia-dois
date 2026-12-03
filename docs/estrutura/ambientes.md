@@ -132,6 +132,10 @@ confirmar que está de pé, aí trocar para `nvidia`.
 
 ## Portas
 
+O stack publica **só** a interface. O Backend (3001) fica em `expose`, sem `ports` —
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+autorização.
+
 ```yaml
 ports:
   - target: 80
@@ -149,5 +153,3 @@ todos** — senão o acesso depende de qual servidor recebeu a task.
 | -------------------------------------------------------- | --------------------------- |
 | [../ci_cd/pre-requisitos.md](../ci_cd/pre-requisitos.md) | o que configurar no cluster |
 | [../ci_cd/deploy.md](../ci_cd/deploy.md)                 | o processo de deploy        |
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
