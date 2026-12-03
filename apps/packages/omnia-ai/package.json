@@ -9,9 +9,6 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": {
-    "@projeto-chat-omnia/knowledge": "workspace:*"
-  },
   "devDependencies": {
     "@types/node": "^26.6.11"
   }
