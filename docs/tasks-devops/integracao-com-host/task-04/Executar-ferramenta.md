@@ -73,7 +73,7 @@ registram a proveniência do carregamento. O serviço aceita um `catalog`
 recebido de outra camada do mesmo processo somente se esses campos forem iguais
 à identidade e à conversa verificadas da chamada. Se `catalog` não for passado,
 o próprio serviço chama `HostToolCatalogService.getAvailableTools` com a
-identidade verificada e a conversa atual. Assim, um catálogo montado pelo
+identidade temporária e a conversa atual. Assim, um catálogo montado pelo
 cliente ou pela IA não é aceito.
 
 A ferramenta é localizada por `tool_name` nesse catálogo. Nome inexistente é
