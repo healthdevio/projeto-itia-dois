@@ -83,7 +83,7 @@ export class SseController implements OnModuleDestroy {
    */
   @Post(':connectionId/message')
   async sendMessage(
-    @Req() request: IdentityRequest,
+    @Req() request: Request,
     @Body() parsed: unknown,
     @Res() response: Response,
   ): Promise<Response> {
