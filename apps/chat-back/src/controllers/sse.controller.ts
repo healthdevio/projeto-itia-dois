@@ -9,7 +9,7 @@ import {
   OnModuleDestroy,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { ApiResponse } from '../models/api-response.js';
 import type { ChatRequest } from '../models/chat-request.js';
 import type { ChatResponse } from '../models/chat-response.js';
@@ -54,7 +54,6 @@ export class SseController implements OnModuleDestroy {
    */
   @Get()
   async open(
-    @Req() _request: Request,
     @Res() response: Response,
   ): Promise<void> {
     const { userId } = ANONYMOUS_IDENTITY;
