@@ -41,13 +41,9 @@ existir). Para rodar localmente sem NVIDIA, use `AI_PROVIDER=echo`.
 | `HOST_CONTEXT_MAX_PERMISSIONS` | não          | `100`                                 | Máximo de permissões no contexto e por ferramenta |
 | `HOST_CONTEXT_MAX_TOOL_NAME`   | não          | `256`                                 | Tamanho máximo do nome de ferramenta              |
 | `HOST_CONTEXT_MAX_STRING`      | não          | `4000`                                | Tamanho máximo de textos livres                   |
-| `OIDC_ISSUER`                  | sim          | —                                     | Issuer aceito no JWT                              |
-| `OIDC_AUDIENCE`                | sim          | —                                     | Audience aceita no JWT                            |
-| `OIDC_JWKS_URL`                | sim          | —                                     | JWKS usado para validar a assinatura              |
-| `OIDC_TENANT_CLAIM`            | não          | `tenant_id`                           | Claim que escolhe o prompt do tenant              |
 | `CORS_ORIGINS`                 | não          | vazio                                 | Origens permitidas, separadas por vírgula         |
 | `MIGRATIONS_FOLDER`            | não          | `drizzle`                             | Pasta das migrations do Drizzle                   |
-| `NODE_ENV`                     | não          | —                                     | `production` exige HTTPS em OIDC e JWKS           |
+| `NODE_ENV`                     | não          | —                                     | Ambiente de execução                               |
 
 O `.env` é git-ignored. Segredos ficam no ambiente (Portainer/stack), nunca no
 código nem no bundle do frontend.
@@ -78,19 +74,10 @@ As respostas usam o envelope `{ success: true, data }` ou
 
 ## Identidade
 
-Todas as rotas `/api/*` passam pelo `IdentityGuard`:
-
-- Exigem `Authorization: Bearer <JWT>`.
-- Validam assinatura (JWKS), `issuer`, `audience`, expiração e algoritmo
-  (`RS256`/`ES256`) com `jose`.
-- O usuário vem do claim `sub`; o tenant, do claim configurado em
-  `OIDC_TENANT_CLAIM` (padrão `tenant_id`).
-- Headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são **ignorados**.
-- Sem token válido ou sem configuração OIDC, a resposta é `401`.
-
-Em produção, `OIDC_ISSUER` e `OIDC_JWKS_URL` precisam ser `https:`. O Core não
-deve ser exposto direto na internet: o Nginx publica apenas a interface e faz
-proxy de `/api/` para ele.
+A autenticação foi removida temporariamente. Todas as rotas `/api/*` são
+públicas e usam a identidade compartilhada `anonymous`. Isso faz com que todos
+os clientes compartilhem conversas, mensagens e sugestões. Não exponha o Core à
+internet até implementar o novo mecanismo de autenticação.
 
 ## Banco e migrations
 
@@ -126,7 +113,7 @@ checar também os testes, use `npx tsc --noEmit -p tsconfig.test.json`
 ```
 src/
 ├── controllers/      rotas HTTP (health, conversations, messages, suggestions)
-├── middleware/       IdentityGuard (JWT OIDC)
+├── middleware/       identidade anônima temporária
 ├── models/           contratos e validações (chat, sugestões, tools, Host)
 ├── repositories/     acesso ao Postgres via Drizzle
 ├── services/ai/      providers, prompt, contexto e chamada ao modelo
