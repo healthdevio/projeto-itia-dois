@@ -87,7 +87,7 @@ export class SseController implements OnModuleDestroy {
     @Body() parsed: unknown,
     @Res() response: Response,
   ): Promise<Response> {
-    const { userId } = request.identity!;
+    const { userId } = ANONYMOUS_IDENTITY;
     const { connectionId } = request.params as { connectionId: string };
 
     if (!this.broadcaster.has(connectionId)) {
