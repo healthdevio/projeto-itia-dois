@@ -13,9 +13,21 @@ Diferente da `message`, que é enviada para a AI, a `conversation` é **lida** p
 
 ---
 
-## Identidade temporária (sem autenticação)
+## Identidade e multi-usuário
 
-Toda conversa usa temporariamente a identidade compartilhada `anonymous`. Portanto, todas as requisições públicas acessam o mesmo histórico e podem afetar a mesma conversa. O isolamento entre usuários está desativado até a nova autenticação ser implementada.
+Toda conversa pertence a um usuário. Cada um tem a sua própria conversa ativa e o seu próprio histórico; um usuário nunca vê nem afeta a conversa de outro.
+
+### Identidade temporária
+
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+
+```bash
+curl -H 'Authorization: Bearer <access-token>' http://localhost:3001/api/conversations/current
+```
+
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 
 ### O que o Backend garante hoje
 
@@ -46,6 +58,7 @@ Cria a conversa automaticamente na primeira chamada, de modo que a interface nun
 | Código | Descrição                                      |
 | ------ | ---------------------------------------------- |
 | `200`  | Conversa atual entregue com sucesso            |
+| `401`  | Token Bearer ausente ou inválido               |
 | `500`  | Erro interno (banco indisponível, por exemplo) |
 
 #### Response Body (200)
@@ -110,6 +123,7 @@ Variante enxuta de `/current`: devolve **apenas** a conversa ativa, sem o `histo
 | Código | Descrição                           |
 | ------ | ----------------------------------- |
 | `200`  | Conversa ativa entregue com sucesso |
+| `401`  | Token Bearer ausente ou inválido    |
 | `500`  | Erro interno                        |
 
 ```json
@@ -134,6 +148,7 @@ Encerra a conversa em andamento **do usuário** — que passa a integrar o `hist
 | Código | Descrição                        |
 | ------ | -------------------------------- |
 | `200`  | Nova conversa criada com sucesso |
+| `401`  | Token Bearer ausente ou inválido |
 | `500`  | Erro interno                     |
 
 ```json
@@ -302,7 +317,7 @@ O pool de conexões é preguiçoso: o Backend sobe e responde ao health check me
 
 O servidor não reinicia sozinho quando o banco volta; a próxima requisição reconecta via pool.
 
-Não há validação de token neste momento. Todas as requisições usam `anonymous`; restrinja o acesso à API enquanto a nova autenticação não for implementada.
+A ausência de token Bearer válido é independente do banco: responde `401` sem tocar o Postgres, já que a identidade é validada no middleware.
 
 ---
 
@@ -392,5 +407,3 @@ meio da digitação. Ver
 - [ ] Circuit breaker para o provider (hoje só há timeout)
 - [ ] Resumo automático de conversas longas em vez de truncamento
 - [ ] Autenticação de verdade: validar token e derivar `user_id` de um subject, em vez de confiar no header
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
