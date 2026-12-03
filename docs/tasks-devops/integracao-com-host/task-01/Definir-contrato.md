@@ -79,6 +79,9 @@ opcional.
 
 ## Contrato de identidade
 
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+verificada:
+
 ```ts
 export interface HostPrincipal {
   user_id: string;
@@ -242,6 +245,13 @@ do Core. Vale a regra já existente de que o modelo não autoriza nada — a dec
 
 ## Fluxo e responsabilidades
 
+```text
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+                                                   <-- contexto + ferramentas
+Core --mensagem e contexto autorizado--> provider de IA
+Core --autorização + validação--> Adaptador do Host --operação--> Sistema Host
+```
+
 | Componente     | Responsabilidade                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Sistema Host   | Fornecer dados e grants no escopo autorizado, declarar ferramentas e executar operações de negócio com nova verificação de acesso. |
@@ -251,7 +261,26 @@ do Core. Vale a regra já existente de que o modelo não autoriza nada — a dec
 
 ## Decisões do contrato
 
+- **Independente da IA:** a interface do Host não importa nem depende de
+  interfaces dos providers.
+- **Transporte desacoplado:** `HostIntegration` é uma porta interna; não
+  pressupõe HTTP, chamadas locais ou um SDK específico.
+- **Contexto e catálogo juntos:** grants e ferramentas vêm do mesmo carregamento
+  de contexto e escopo.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- **Autorização em duas fronteiras:** o Core bloqueia chamadas sem grants e o
+- **Falhas explícitas e tipadas:** erros de execução não viram sucesso vazio e
+- **Dados mínimos:** contexto e resultados não devem expor credenciais ou dados
+
 ## Fora do escopo desta task
+
+- Implementar ou escolher um protocolo de rede para o adaptador.
+- Registrar um adaptador no módulo NestJS ou configurar credenciais de produção.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- Carregar `ChatContext` e ferramentas no fluxo atual de mensagens.
+- Conectar chamadas de ferramentas ao provider de IA ou executar ferramentas
+- Definir o formato de erro específico de cada Host.
+- Implementar auditoria, limites de tamanho, cache ou retry.
 
 ## Critérios de aceite
 
@@ -312,5 +341,3 @@ posterior, não uma integração Host funcional.
 A documentação anterior afirmava que o `ToolCall` contém `conversation_id`
 diretamente. O modelo real usa `context.conversation_id`. Os documentos foram
 corrigidos para refletir o código.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
