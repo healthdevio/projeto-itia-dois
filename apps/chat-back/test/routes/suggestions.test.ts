@@ -50,7 +50,7 @@ void describe('rotas públicas temporariamente, sem autenticação', () => {
   ];
 
   for (const [method, path] of rotas) {
-    void it(`${method.toUpperCase()} ${path} não exige token Bearer`, async () => {
+    void it(`${method.toUpperCase()} ${path} não exige autenticação`, async () => {
       const response = await send(path, {
         method,
         ...(method === 'post' ? { body: JSON.stringify({ text: 'abc' }) } : {}),
