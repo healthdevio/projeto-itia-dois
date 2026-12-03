@@ -4,7 +4,7 @@ Esse documento trata de como deve ser formatada o modelo do message que vem da i
 
 #### O que é o message?
 
-É responsável por enviar a mensagem da identidade compartilhada `anonymous` para o backend, onde processamento pode ser feito e então entregue para a AI como prompt.
+É responsável por enviar a mensagem do usuário para o backend, onde processamento pode ser feito e então entregue para a AI como prompt.
 
 Por conta disso, esse arquivo pode ser separado em duas etapas. Uma entre a interface e o backend, e outra do backend para o provider da AI.
 
@@ -46,6 +46,12 @@ POST /api/messages
 
 **URL completa:** `http://localhost:3001/api/messages`
 
+### Identidade
+
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+
+> O `sub` do JWT verificado define o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
+
 ### Request Body
 
 O corpo da requisição deve conter o JSON no formato especificado acima, com `config` opcional.
@@ -73,6 +79,7 @@ O corpo da requisição deve conter o JSON no formato especificado acima, com `c
 | ------ | ---------------------------------------------------------------------------------------------- |
 | `200`  | Mensagem processada com sucesso                                                                |
 | `400`  | JSON inválido, campos obrigatórios faltando (message_id, message, origin) ou `config` inválido |
+| `401`  | Token Bearer ausente ou inválido                                                               |
 | `500`  | Erro interno ao processar mensagem                                                             |
 | `502`  | O provider da AI falhou. O `error` traz a causa reportada por ele                              |
 
@@ -173,7 +180,7 @@ apps/chat-back/src/services/ai/
 
 ### Como funciona
 
-1. A interface envia a mensagem para o endpoint público `/api/messages`
+1. A interface envia a mensagem, com token Bearer, para o endpoint `/api/messages`
 2. O Backend valida e processa a mensagem, e valida o `config` antes de qualquer escrita
 3. O Backend grava a mensagem na conversa ativa **do usuário**, já existente ou recém-criada
 4. O Backend monta o **contexto** da conversa (mensagens anteriores + ids do histórico) e entrega `{ message, context, config }` ao provider da AI
@@ -330,6 +337,11 @@ A máquina de estados completa está em [Conversation.md](./Conversation.md#conv
 
 ### TODO para futura implementação
 
+- [ ] Retry com backoff no `502` do provider da AI
+- [ ] Streaming da resposta, para a AI aparecer token a token
+- [ ] Substituir o provider de teste pela AI de verdade (`providers/` foi feito para isso)
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+
 ### Variáveis de Ambiente
 
 | Variável            | Descrição                                 | Padrão                                |
@@ -344,5 +356,3 @@ A máquina de estados completa está em [Conversation.md](./Conversation.md#conv
 | `NVIDIA_MAX_TOKENS` | Tokens máximos por resposta               | `400`                                 |
 | `AI_IGNORE_CONFIG`  | `1` = ignora o `config` da interface      | — (opcional)                          |
 | `AI_NO_SUGGESTIONS` | `1` = não devolve `suggestions`           | — (opcional)                          |
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
