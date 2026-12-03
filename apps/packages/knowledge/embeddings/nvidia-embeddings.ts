@@ -1,3 +1,5 @@
+import { protectEmbeddingInput } from '../protection/index.js';
+
 export type EmbeddingInputType = 'passage' | 'query';
 
 interface NvidiaEmbeddingResponse {
@@ -22,6 +24,12 @@ export async function generateEmbedding(
     throw new Error('O texto para gerar o embedding não pode estar vazio.');
   }
 
+  // A protecao de dados é aplicada antes de qualquer chamada de rede.
+  // O texto original nunca chega ao corpo da requisicao quando a politica
+  // exigir mascaramento ou bloqueio. Qualquer falha na protecao interrompe
+  // o fluxo antes do fetch (falha segura).
+  const protectedText = protectEmbeddingInput(text, inputType, process.env);
+
   const apiKey = process.env.NVIDIA_API_KEY;
 
   if (!apiKey) {
@@ -43,7 +51,7 @@ export async function generateEmbedding(
     },
     body: JSON.stringify({
       model,
-      input: text,
+      input: protectedText.text,
       input_type: inputType,
       encoding_format: 'float',
       truncate: 'NONE',
