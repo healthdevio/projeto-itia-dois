@@ -37,7 +37,7 @@ as validações das Tasks 05–08.
 
 Um contrato Host tipado e documentado, que:
 
-1. receba uma identidade verificada pelo Core e o identificador da conversa;
+1. receba a identidade temporária `anonymous` do Core e o identificador da conversa;
 2. retorne, juntos, o contexto permitido e o catálogo de ferramentas
    disponível para aquela identidade e escopo;
 3. aceite chamadas de ferramenta somente após as verificações do Core;
@@ -145,7 +145,7 @@ Quando o provider propuser uma chamada, o fluxo esperado no Core é:
 4. encaminhar ao adaptador somente chamadas autorizadas e válidas;
 5. tratar o resultado ou a falha sem transformar erro em sucesso vazio.
 
-O pedido ao Host contém o principal verificado e a chamada:
+O pedido ao Host contém o principal temporário e a chamada:
 
 ```ts
 export interface HostToolExecutionRequest {
@@ -249,10 +249,11 @@ do Core. Vale a regra já existente de que o modelo não autoriza nada — a dec
 ## Fluxo e responsabilidades
 
 ```text
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
-                                                   <-- contexto + ferramentas
-Core --mensagem e contexto autorizado--> provider de IA
-Core --autorização + validação--> Adaptador do Host --operação--> Sistema Host
+Cliente -> Core (identidade temporária: anonymous)
+Core -> Adaptador do Host (principal + conversa)
+Adaptador do Host -> Sistema Host (operação)
+Sistema Host -> Core (contexto + ferramentas)
+Core -> Provider de IA (mensagem + contexto)
 ```
 
 | Componente     | Responsabilidade                                                                                                                   |
