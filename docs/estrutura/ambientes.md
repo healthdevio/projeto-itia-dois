@@ -132,6 +132,8 @@ confirmar que está de pé, aí trocar para `nvidia`.
 
 ## Portas
 
+A interface publicada pelo Nginx também expõe as rotas `/api/*`. Como a autenticação está desativada temporariamente, limite o acesso ao serviço web até implementar o novo mecanismo.
+
 O stack publica **só** a interface. O Backend (3001) fica em `expose`, sem `ports` —
 A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 autorização.
