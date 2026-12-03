@@ -1,7 +1,7 @@
-import { Body, Controller, Inject, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Inject, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Identity } from '../common/decorators/identity.decorator.js';
-import { IdentityGuard, type RequestIdentity } from '../middleware/identity.js';
+import type { RequestIdentity } from '../middleware/identity.js';
 import type { ApiResponse } from '../models/api-response.js';
 import {
   validateChatRequest,
@@ -21,7 +21,6 @@ import {
 import { sanitizeForLog } from '../utils/sanitize-for-log.js';
 
 @Controller('api/messages')
-@UseGuards(IdentityGuard)
 export class MessagesController {
   constructor(
     @Inject(MessageProcessingService)
