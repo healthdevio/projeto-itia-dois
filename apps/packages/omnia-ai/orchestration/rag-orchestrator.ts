@@ -3,8 +3,6 @@ import type {
   KnowledgeResponse,
 } from '../../sdk/contracts/index.js';
 
-import { retrieveRagContext } from '../../knowledge/rag/index.js';
-
 /**
  * Orquestrador de RAG da Omnia IA.
  *
@@ -15,7 +13,7 @@ import { retrieveRagContext } from '../../knowledge/rag/index.js';
  */
 export class RagOrchestrator {
   async retrieve(request: KnowledgeRequest): Promise<KnowledgeResponse> {
-    if (!request.query?.trim()) {
+    if (!request.query?.trim() || !request.knowledgeBaseId?.trim()) {
       return {
         context: '',
         sources: [],
@@ -30,6 +28,7 @@ export class RagOrchestrator {
       };
     }
 
+    const { retrieveRagContext } = await import('../../knowledge/rag/index.js');
     const result = await retrieveRagContext(request.query, {
       knowledgeBaseId: request.knowledgeBaseId,
       documentId: request.documentId,

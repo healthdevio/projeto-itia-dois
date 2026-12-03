@@ -13,6 +13,7 @@
 | Entender a busca por similaridade            | [Busca por similaridade na camada Knowledge](backend/knowledge-similarity-search.md)                                                    |
 | Entender o fluxo RAG                         | [Fluxo RAG na camada Knowledge](backend/knowledge-rag-flow.md)                                                                          |
 | Entender a interface                         | [Documentação da interface](interface/README.md)                                                                                        |
+| Entender a integração local com IA NVIDIA    | [Integração local da IA](ia-frankstein/README.md)                                                                                       |
 | Configurar Docker e ambientes                | [Docker](estrutura/docker.md) e [ambientes](estrutura/ambientes.md)                                                                     |
 | Verificar workflows de segurança             | [Estado de segurança dos workflows](seguranca-workflows/README.md)                                                                      |
 | Consultar a correção de uma vulnerabilidade  | [01 - Vulnerabilidade em deepmerge via CLI shadcn](seguranca-vulnerabilidades/01-vulnerabilidade-deepmerge-shadcn.md)                   |
@@ -20,13 +21,13 @@
 
 ## Componentes
 
-| Caminho                    | Conteúdo                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| `apps/chat-omnia/`         | Interface React/Vite; ainda apresenta resposta local de demonstração e não está conectada à API.  |
-| `apps/chat-back/`          | API NestJS, persistência PostgreSQL, migrations e testes.                                         |
-| `apps/packages/knowledge/` | Schema e migrations preliminares da base de conhecimento; ainda não integrada ao fluxo principal. |
-| `apps/docker/`             | Dockerfiles, Nginx, Compose local, stack Swarm e scripts operacionais.                            |
-| `.github/workflows/`       | CI, CD, CodeQL, Dependency Review, Gitleaks, auditoria dos workflows e auto-merge do Dependabot.  |
+| Caminho                    | Conteúdo                                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/chat-omnia/`         | Interface React/Vite; a conexão local com a API depende de `VITE_API_BASE_URL` no ambiente. Consulte [a integração local de IA](ia-frankstein/README.md). |
+| `apps/chat-back/`          | API NestJS, persistência PostgreSQL, migrations e testes.                                                                                                 |
+| `apps/packages/knowledge/` | Schema e migrations preliminares da base de conhecimento; ainda não integrada ao fluxo principal.                                                         |
+| `apps/docker/`             | Dockerfiles, Nginx, Compose local, stack Swarm e scripts operacionais.                                                                                    |
+| `.github/workflows/`       | CI, CD, CodeQL, Dependency Review, Gitleaks, auditoria dos workflows e auto-merge do Dependabot.                                                          |
 
 ## Estado atual de CI/CD e segurança
 

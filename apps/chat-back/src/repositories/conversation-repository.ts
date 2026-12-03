@@ -17,17 +17,20 @@ import {
 import type { Message } from '../models/message.js';
 const HISTORY_LIMIT = 20;
 const LEGACY_USER_ID = 'legacy';
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (
-      error as {
-        code: unknown;
-      }
-    ).code === '23505'
-  );
+export function isUniqueViolation(error: unknown): boolean {
+  const seen = new Set<object>();
+  let current = error;
+
+  while (typeof current === 'object' && current !== null) {
+    if (seen.has(current)) return false;
+    seen.add(current);
+
+    if ('code' in current && current.code === '23505') return true;
+    if (!('cause' in current)) return false;
+    current = current.cause;
+  }
+
+  return false;
 }
 function toConversationMessage(
   row: typeof messages.$inferSelect,

@@ -46,7 +46,7 @@ function loadConfig(env: NodeJS.ProcessEnv): NvidiaConfig {
     baseUrl:
       env.NVIDIA_BASE_URL?.replace(/\/+$/, '') ??
       'https://integrate.api.nvidia.com/v1',
-    model: env.NVIDIA_MODEL ?? 'meta/llama-3.3-70b-instruct',
+    model: env.NVIDIA_MODEL ?? 'nvidia/nemotron-3.5-lightning-30b-a3b',
     apiKey,
     timeoutMs: Number(env.NVIDIA_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS),
     maxTokens: Number(env.NVIDIA_MAX_TOKENS ?? DEFAULT_MAX_TOKENS),
@@ -75,6 +75,7 @@ export function createNvidiaProvider(
           model: config.model,
           messages,
           max_tokens: maxTokens,
+          stream: false,
         }),
         signal: AbortSignal.timeout(config.timeoutMs),
       });
