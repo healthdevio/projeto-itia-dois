@@ -47,7 +47,7 @@ interface HostIntegration {
 | Tipo / símbolo                      | Papel                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `HOST_INTEGRATION_CONTRACT_VERSION` | Versão `1.0.0`; deve subir quando houver quebra de compatibilidade                                      |
-| `HostPrincipal`                     | Identidade verificada (`user_id` e `tenant_id` opcional)                                                |
+| `HostPrincipal`                     | Identidade temporária (`user_id: anonymous`, sem tenant)                                                |
 | `HostContextRequest`                | Principal + `conversation_id` + `signal` opcional                                                       |
 | `HostConversationContext`           | `chat_context` + catálogo `tools` (pode ser vazio)                                                      |
 | `HostToolExecutionRequest`          | Principal + `ToolCall` + `signal` opcional                                                              |
