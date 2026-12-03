@@ -180,8 +180,8 @@ Os testes de rota deixaram de montar um app Hono e passaram a usar
 - `test/routes/suggestions.test.ts`
 - `test/app.e2e-spec.ts` (agora cobre `GET /health/live`)
 
-Cenários preservados: 401 sem Bearer, 401 para subject malformado, 400 para
-corpo/config inválidos e 400 para JSON inválido.
+Os cenários de autenticação foram removidos junto com o OIDC. Os testes atuais
+cobrem o acesso público temporário, corpo/config inválidos e JSON inválido.
 
 ---
 
