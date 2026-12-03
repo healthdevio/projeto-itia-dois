@@ -9,8 +9,6 @@
 
 ## 1. Objetivo
 
-Criar áreas para sugestões de interação e histórico de conversas usando **somente os modelos definidos pelo Back-end**, sem assumir regras internas da Omnia IA e sem implementar transporte REST, OIDC, token ou SSE.
-
 Antes desta task:
 
 - `SuggestionList`, `HistoryPanel` e `HistoryItem` eram esboços com `return null`;
@@ -144,10 +142,6 @@ O repositório `conversation-repository.ts` confirma que:
 
 ### 2.7 Divergências documentação × código
 
-1. `docs/backend/Suggestion.md:65` afirma que todos os endpoints exigem `X-User-Id`. O código usa `IdentityGuard` com `Authorization: Bearer <JWT OIDC>`; headers `X-User-Id`/`X-Tenant-Id` são ignorados.
-2. `docs/backend/Conversation.md:409` ainda contém TODO: “Autenticação de verdade: validar token e derivar `user_id` de um subject, em vez de confiar no header”. O middleware já faz isso, então o TODO está desatualizado.
-3. Os documentos históricos de `docs/interface/` marcavam a Task 08 como WIP e os componentes como não implementados. O código do branch agora está implementado e a documentação foi ajustada.
-
 ---
 
 ## 3. Arquitetura da solução
@@ -217,8 +211,6 @@ Adaptador temporário com fixtures em memória:
 - 2 conversas anteriores;
 - mensagens com `role`, `origin`, `date`, `created_at` e `updated_at`.
 
-Está claramente marcado como temporário. Não faz rede, não faz OIDC e não representa dado real.
-
 ### `apps/chat-omnia/src/hooks/useChatData.ts`
 
 Hook que consome `ChatDataSource` e expõe:
@@ -249,8 +241,6 @@ formatDateTime(value?: string): string | null
 Retorna `null` para valor ausente ou inválido.
 
 ### `docs/interface/fonte-de-dados.md`
-
-Documenta a arquitetura da fonte desacoplada, o mock, o envelope REST, os estados da Interface, o fluxo de dados e tudo o que falta (REST, OIDC, SSE, mensagens ativas, testes).
 
 ---
 
@@ -450,17 +440,6 @@ O dev server foi encerrado ao final.
 
 ### Pendente para outras tasks/trilhas
 
-- cliente REST de `ChatDataSource` com rotas relativas `/api/...`;
-- OIDC, token e envio de Bearer no frontend;
-- carregamento das mensagens da conversa ativa (`data.messages`);
-- ligação dos estados `idle`/`streaming`/`success`/`error` ao Core;
-- `thinking`/`error` reais na interface;
-- `POST`/`DELETE /api/suggestions`;
-- botão de rotação de conversa;
-- reabertura de conversa anterior;
-- SSE/streaming;
-- testes de UI.
-
 ### Proposta de testes, se aprovado
 
 Como o projeto não tem suíte de interface, nada foi instalado. Para uma task futura, a dependência mínima sugerida é:
@@ -483,12 +462,6 @@ Casos sugeridos:
 
 ## 10. Dependências não confirmadas
 
-- Não foi possível confirmar se a Front-end [02] define outro padrão de transporte, hook ou estado que deva ser reutilizado.
-- Não foi possível confirmar a existência de um cliente REST/OIDC oficial no frontend.
-- Os contratos foram confirmados no código do branch, mas não em runtime: API rodando, rotas acessíveis via Nginx, configuração OIDC e dados reais.
-- `.env`, secrets e configuração de autenticação não foram abertos.
-- Não foi confirmado que os artefatos de Back-end [02, 03] estejam implantados no ambiente de destino exatamente com este formato de `ConversationView`/`Suggestion`.
-
 ---
 
 ## 11. Estado das alterações
@@ -501,3 +474,5 @@ As alterações da Task 08 foram transferidas para a branch
 - as seis deleções de `.gitkeep` foram mantidas fora do commit por não fazerem
   parte da task;
 - push, PR e merge permanecem não executados.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
