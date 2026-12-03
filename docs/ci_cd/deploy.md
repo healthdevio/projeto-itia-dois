@@ -147,11 +147,6 @@ Cacheado, a interface continua servindo a versão anterior depois de um deploy.
 
 ### Por que a API não é publicada
 
-O Backend valida JWT Bearer com a configuração OIDC (`OIDC_ISSUER`,
-`OIDC_AUDIENCE`, `OIDC_JWKS_URL`) e deriva o usuário do `sub`. Os headers
-`X-User-Id` enviados pelo cliente são ignorados. A stack publica **só** a
-interface; a UI ainda precisa ser integrada ao provedor para obter tokens.
-
 ## O banco e as migrations
 
 As migrations do Backend ficam em `drizzle_core.__drizzle_migrations`, separadas do
@@ -182,3 +177,5 @@ Rollback não é um botão no Portainer: aponte `OMNIA_CORE_IMAGE` e
 | [publicacao.md](publicacao.md)         | build e publicação                |
 | [operacao.md](operacao.md)             | verificar, diagnosticar, reverter |
 | [pre-requisitos.md](pre-requisitos.md) | o que precisa existir antes       |
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
