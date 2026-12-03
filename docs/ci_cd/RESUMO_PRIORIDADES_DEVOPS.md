@@ -42,6 +42,8 @@ As opções documentadas são NAS/NFS separado, armazenamento de objetos compat�
 
 ## P1 — Autenticação da API
 
+A implementação anterior foi removida. A API está temporariamente pública e todas as requisições compartilham a identidade `anonymous`; a nova autenticação e o isolamento por usuário precisam ser reimplementados antes da exposição a usuários reais.
+
 - A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
