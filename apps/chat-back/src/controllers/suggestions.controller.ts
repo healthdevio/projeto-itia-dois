@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Post,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Identity } from '../common/decorators/identity.decorator.js';
 import type { RequestIdentity } from '../middleware/identity.js';

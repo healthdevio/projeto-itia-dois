@@ -43,7 +43,7 @@ existir). Para rodar localmente sem NVIDIA, use `AI_PROVIDER=echo`.
 | `HOST_CONTEXT_MAX_STRING`      | não          | `4000`                                | Tamanho máximo de textos livres                   |
 | `CORS_ORIGINS`                 | não          | vazio                                 | Origens permitidas, separadas por vírgula         |
 | `MIGRATIONS_FOLDER`            | não          | `drizzle`                             | Pasta das migrations do Drizzle                   |
-| `NODE_ENV`                     | não          | —                                     | Ambiente de execução                               |
+| `NODE_ENV`                     | não          | —                                     | Ambiente de execução                              |
 
 O `.env` é git-ignored. Segredos ficam no ambiente (Portainer/stack), nunca no
 código nem no bundle do frontend.

@@ -13,7 +13,7 @@ aplicações, infraestrutura Docker e workflows de CI/CD.
 | Caminho                    | Responsabilidade                                                       |
 | -------------------------- | ---------------------------------------------------------------------- |
 | `apps/chat-omnia/`         | Interface React, TypeScript, Vite e Tailwind.                          |
-| `apps/chat-back/`          | API NestJS pública temporariamente, conversas, mensagens e sugestões.       |
+| `apps/chat-back/`          | API NestJS pública temporariamente, conversas, mensagens e sugestões.  |
 | `apps/packages/knowledge/` | Schema e migrations preliminares para uma base de conhecimento.        |
 | `apps/docker/`             | Dockerfiles, Compose local, Nginx, stack Swarm e scripts operacionais. |
 | `.github/workflows/`       | CI, publicação de imagens e verificações de segurança.                 |

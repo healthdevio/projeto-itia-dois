@@ -53,9 +53,7 @@ export class SseController implements OnModuleDestroy {
    * conexão aberta para receber os eventos do processamento da mensagem.
    */
   @Get()
-  async open(
-    @Res() response: Response,
-  ): Promise<void> {
+  async open(@Res() response: Response): Promise<void> {
     const { userId } = ANONYMOUS_IDENTITY;
     const channel = new SseResponseChannel(response);
     const connectionId = this.sseService.openConnection(channel, userId);
