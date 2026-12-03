@@ -33,8 +33,6 @@ A stack usa um volume local do Docker e fixa o serviço Postgres no nó `compute
 
 ## Segurança
 
-O backend valida JWT Bearer com `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`, e deriva a identidade do `sub`. Configure estes valores e integre a interface ao provedor antes de liberar usuários reais.
-
 ## Verificação de configuração
 
 Para o compose local:
@@ -44,3 +42,5 @@ docker compose -f apps/docker/docker-compose.yml config
 ```
 
 Para a stack Swarm, confira nomes de serviços, imagens e variáveis em `apps/docker/pw2c/docker-stack.yml` e compare com `.github/workflows/cd.yml` antes de aplicar no Portainer.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
