@@ -11,7 +11,6 @@ import type {
 
 export interface RestChatDataSourceOptions {
   baseUrl: string;
-  getToken: () => string | null | Promise<string | null>;
 }
 
 export class RestApiError extends Error {
@@ -57,12 +56,7 @@ export function createRestChatDataSource(
       signal?: AbortSignal;
     },
   ): Promise<T> {
-    const token = await options.getToken();
     const headers: Record<string, string> = {};
-
-    if (token && token.trim().length > 0) {
-      headers.Authorization = `Bearer ${token.trim()}`;
-    }
 
     if (init.body !== undefined) {
       headers['Content-Type'] = 'application/json';
