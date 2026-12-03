@@ -39,6 +39,9 @@ A Task 08 acrescentou apenas:
 - props `suggestions`/`onSelectSuggestion` para `MiniChat` e `ExpandedChat`, e
   `history` para `ExpandedChat`.
 
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+[fonte de dados](fonte-de-dados.md).
+
 ## Feedback (Front-end [10])
 
 `App` cria um `message_id` local estável por mensagem no momento da inserção
@@ -58,5 +61,3 @@ chamada HTTP. A criação de nova conversa limpa os estados de feedback.
 ## Validação
 
 Após alterações, executar typecheck/build e testes aplicáveis, além de revisar `git diff --check`.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
