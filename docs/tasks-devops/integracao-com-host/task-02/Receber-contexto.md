@@ -12,40 +12,7 @@ fluxo de mensagens.
 O Core agora possui uma camada de recebimento entre a porta `HostIntegration` e
 o fluxo de mensagens:
 
-1. monta o `HostPrincipal` somente a partir da identidade já validada pelo
-   `IdentityGuard`;
-2. aplica deadline e propagação de cancelamento à chamada do Host;
-3. trata a resposta como dado não confiável: valida, limita e reconstrói campo
-   a campo antes de usar;
-4. anexa `chat_context` ao prompt do provider quando a integração está ligada;
-5. falha de forma explícita quando o Host não responde ou devolve payload
-   inválido, sem contexto vazio silencioso;
-6. registra auditoria mínima por chamada, sem argumentos, resultados ou dados
-   pessoais.
-
 ## Fluxo
-
-```text
-JWT OIDC
-  |
-  v
-IdentityGuard -> RequestIdentity (userId, tenantId?)
-  |
-  v
-MessagesController
-  |  HOST_CONTEXT_ENABLED=1
-  v
-HostContextService
-  |  principal verificado + conversation_id + signal/deadline
-  v
-HostIntegration (porta)
-  |
-  v
-parseHostConversationContext
-  |  valida, limita e reconstrói
-  v
-AIContext.host_context -> prompt do provider
-```
 
 ## Componentes
 
@@ -65,10 +32,6 @@ AIContext.host_context -> prompt do provider
 ## Regras de recebimento
 
 ### Identidade
-
-- `user_id` vem de `RequestIdentity.userId`, preenchido pelo `IdentityGuard`.
-- `tenant_id`, quando existir, vem de `identity.tenantId`.
-- Headers, corpo, contexto do cliente ou texto da IA não constroem o principal.
 
 ### Deadline e cancelamento
 
@@ -163,16 +126,6 @@ a decisão continua nas Tasks 05–08 e é revalidada pelo Host.
 
 ## Fora do escopo desta task
 
-- escolher Host alvo, transporte ou autenticação serviço-a-serviço;
-- implementar adaptador HTTP/gRPC/fila;
-- mapear o formato de erro de um Host concreto;
-- cache de contexto;
-- auditoria persistente ou métricas;
-- retry;
-- envio do catálogo de ferramentas ao provider;
-- execução real de ferramentas;
-- alteração de endpoints públicos, OIDC ou deploy.
-
 ## Pendências herdadas da Task 01
 
 - confirmar os limites definitivos com Tools e Segurança;
@@ -195,3 +148,5 @@ Os testes cobrem configuração, parser, serviço, provider padrão, DI do módu
 mapeamento HTTP, anexação ao contexto de IA e montagem do prompt. A ligação
 ponta a ponta em `/api/messages` depende de banco e não é exercitada pela suíte
 unitária; foi verificada por typecheck e build.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
