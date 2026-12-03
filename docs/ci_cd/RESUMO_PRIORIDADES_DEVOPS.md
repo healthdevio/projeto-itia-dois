@@ -42,10 +42,6 @@ As opções documentadas são NAS/NFS separado, armazenamento de objetos compat�
 
 ## P1 — Autenticação da API
 
-- Troquei a identidade confiada em `X-User-Id` por JWT Bearer verificado com `jose`: assinatura via JWKS, issuer, audience, expiração e algoritmo RS256/ES256. O `sub` validado define o usuário; claims de tenant vêm de `OIDC_TENANT_CLAIM` (padrão `tenant_id`). Headers de identidade do cliente são ignorados.
-- A stack e os exemplos agora aceitam `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, `OIDC_TENANT_CLAIM` e `CORS_ORIGINS`. Sem configuração/token válido, rotas protegidas respondem `401` (fail closed).
-- A integração ainda não pode ser ativada de ponta a ponta: falta informar o provedor, issuer, audience, JWKS URL e origem do frontend. A UI também ainda não obtém nem envia tokens.
-
 ## P2 — Dependências e cadeia de suprimentos
 
 - Adicionei `.github/dependabot.yml` para manifests npm do monorepo, o ecossistema Docker em `apps/docker` e GitHub Actions. Os Dockerfiles com sufixo (`Dockerfile.core`, `.web`, `.knowledge`) podem exigir acompanhamento adicional, pois o arquivo Docker padrão da pasta é o que está configurado diretamente.
@@ -58,11 +54,8 @@ Não migrei a senha do banco e a chave NVIDIA para Docker Secrets. O backend con
 
 Antes dessas mudanças, decidir:
 
-1. Qual provedor OIDC será usado e quais são issuer, audience, JWKS URL e origem do frontend.
-2. Qual armazenamento externo receberá os backups e quem custodiará a chave privada age.
-3. Se haverá rotação/revogação da credencial exposta e reescrita coordenada do histórico Git.
-4. Qual ferramenta enviará alertas e quem ficará responsável pela operação.
-
 ## Limitações de validação
 
 `npm run typecheck` no backend, `npm run format:check` na raiz e `git diff --check` passaram. Não executei a suíte de testes, build Docker, validação da stack no Swarm, workflow do GitHub ou chamada ao Portainer. O próximo passo é integrar a UI ao IdP escolhido, rodar a CI em branch/PR, conferir o build das imagens e aplicar primeiro em ambiente de validação antes de atualizar produção.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
