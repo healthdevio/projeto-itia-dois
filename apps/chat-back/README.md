@@ -60,13 +60,13 @@ no `HostModule`, uma chamada habilitada falha explicitamente com
 | `GET`    | `/health`                    | pública      | Status agregado; 200 mesmo com banco fora       |
 | `GET`    | `/health/ready`              | pública      | Readiness: 200 com banco up, 503 com banco down |
 | `GET`    | `/health/live`               | pública      | Liveness: sempre 200                            |
-| `GET`    | `/api/conversations/current` | JWT          | Conversa atual com mensagens e estado           |
-| `GET`    | `/api/conversations/active`  | JWT          | Conversa ativa (cria se não existir)            |
-| `POST`   | `/api/conversations/rotate`  | JWT          | Encerra a ativa e abre uma nova                 |
-| `POST`   | `/api/messages`              | JWT          | Envia mensagem, chama a IA e devolve resposta   |
-| `GET`    | `/api/suggestions`           | JWT          | Sugestões ativas do usuário                     |
-| `POST`   | `/api/suggestions`           | JWT          | Substitui as sugestões ativas                   |
-| `DELETE` | `/api/suggestions`           | JWT          | Remove as sugestões ativas                      |
+| `GET`    | `/api/conversations/current` | pública      | Conversa atual com mensagens e estado           |
+| `GET`    | `/api/conversations/active`  | pública      | Conversa ativa (cria se não existir)            |
+| `POST`   | `/api/conversations/rotate`  | pública      | Encerra a ativa e abre uma nova                 |
+| `POST`   | `/api/messages`              | pública      | Envia mensagem, chama a IA e devolve resposta   |
+| `GET`    | `/api/suggestions`           | pública      | Sugestões ativas do usuário                     |
+| `POST`   | `/api/suggestions`           | pública      | Substitui as sugestões ativas                   |
+| `DELETE` | `/api/suggestions`           | pública      | Remove as sugestões ativas                      |
 
 As respostas usam o envelope `{ success: true, data }` ou
 `{ success: false, error }`. O contrato completo, por modelo, está em
