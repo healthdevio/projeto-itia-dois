@@ -79,8 +79,10 @@ opcional.
 
 ## Contrato de identidade
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
-verificada:
+A API está temporariamente sem autenticação. O Core fornece ao adaptador um
+`HostPrincipal` com `user_id: "anonymous"` e sem `tenant_id`. Esse principal
+não é uma identidade verificada e não deve ser usado como autorização. O Host
+precisa continuar aplicando suas próprias regras de acesso.
 
 ```ts
 export interface HostPrincipal {
@@ -89,13 +91,14 @@ export interface HostPrincipal {
 }
 ```
 
-- `user_id` vem do subject (`sub`) do token validado.
-- `tenant_id` é opcional e vem do claim de tenant configurado.
+- No estado atual, `user_id` é sempre `anonymous`.
+- `tenant_id` não é fornecido enquanto a autenticação estiver desativada.
 - O navegador não constrói nem escolhe esse principal.
 - Headers, corpo da requisição, contexto fornecido pelo cliente e texto gerado
-  pela IA não substituem a identidade validada.
+  pela IA não alteram a identidade temporária.
 - O adaptador usa autenticação serviço-a-serviço apropriada ao ambiente; seus
   segredos permanecem no backend.
+
 
 ## Carregamento de contexto e ferramentas
 
