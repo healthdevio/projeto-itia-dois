@@ -41,13 +41,6 @@ curl -H "Authorization: ******" http://localhost:3001/api/conversations/current
 
 Não há validação de token ou autenticação neste momento. Restrinja o acesso à API até a nova autenticação ser implementada.
 
-> O Core valida assinatura, issuer, audience e expiração do JWT via JWKS. Configure
-> `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`; o claim `sub` determina o
-> usuário. Headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados.
-
-O tenant opcional vem do claim configurado em `OIDC_TENANT_CLAIM` (padrão
-`tenant_id`) e escolhe apenas o prompt da requisição. Ele não concede acesso.
-
 ## Onde a API está documentada
 
 O contrato completo está no `README.md` de `apps/chat-back`. Esta pasta tem a
@@ -56,3 +49,5 @@ especificação por modelo; o README tem o ponto de entrada prático.
 O processo de migração da camada HTTP de Hono para NestJS (causas, mudanças,
 verificação e rollback) está em
 [refatoracao-hono-para-nest.md](refatoracao-hono-para-nest.md).
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
