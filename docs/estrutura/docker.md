@@ -33,6 +33,8 @@ A stack usa um volume local do Docker e fixa o serviço Postgres no nó `compute
 
 ## Segurança
 
+A API está temporariamente sem autenticação. Todas as requisições usam a identidade compartilhada `anonymous`; restrinja a exposição de rede até a nova autenticação ser implementada.
+
 A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 
 ## Verificação de configuração
