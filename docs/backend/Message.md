@@ -48,8 +48,6 @@ POST /api/messages
 
 ### Identidade
 
-Este endpoint exige JWT Bearer válido. Sem ele, a resposta é `401`. A mensagem entra na conversa ativa **de quem enviou**, e o contexto repassado à AI é o desse usuário — nunca o de outro.
-
 > O `sub` do JWT verificado define o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
 
 ### Request Body
@@ -337,11 +335,6 @@ A máquina de estados completa está em [Conversation.md](./Conversation.md#conv
 
 ### TODO para futura implementação
 
-- [ ] Retry com backoff no `502` do provider da AI
-- [ ] Streaming da resposta, para a AI aparecer token a token
-- [ ] Substituir o provider de teste pela AI de verdade (`providers/` foi feito para isso)
-- [ ] Integrar a UI ao provedor OIDC configurado para obter e enviar tokens (ver [Conversation.md](./Conversation.md))
-
 ### Variáveis de Ambiente
 
 | Variável            | Descrição                                 | Padrão                                |
@@ -356,3 +349,5 @@ A máquina de estados completa está em [Conversation.md](./Conversation.md#conv
 | `NVIDIA_MAX_TOKENS` | Tokens máximos por resposta               | `400`                                 |
 | `AI_IGNORE_CONFIG`  | `1` = ignora o `config` da interface      | — (opcional)                          |
 | `AI_NO_SUGGESTIONS` | `1` = não devolve `suggestions`           | — (opcional)                          |
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
