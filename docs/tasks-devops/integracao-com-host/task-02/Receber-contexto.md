@@ -13,7 +13,7 @@ O Core agora possui uma camada de recebimento entre a porta `HostIntegration` e
 o fluxo de mensagens:
 
 1. monta o `HostPrincipal` somente a partir da identidade já validada pelo
-   `IdentityGuard`;
+   A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 2. aplica deadline e propagação de cancelamento à chamada do Host;
 3. trata a resposta como dado não confiável: valida, limita e reconstrói campo
    a campo antes de usar;
@@ -26,10 +26,10 @@ o fluxo de mensagens:
 ## Fluxo
 
 ```text
-JWT OIDC
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
   |
   v
-IdentityGuard -> RequestIdentity (userId, tenantId?)
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
   |
   v
 MessagesController
@@ -66,8 +66,8 @@ AIContext.host_context -> prompt do provider
 
 ### Identidade
 
-- `user_id` vem de `RequestIdentity.userId`, preenchido pelo `IdentityGuard`.
-- `tenant_id`, quando existir, vem de `identity.tenantId`.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- A identidade anônima temporária não possui `tenant_id`.
 - Headers, corpo, contexto do cliente ou texto da IA não constroem o principal.
 
 ### Deadline e cancelamento
@@ -171,7 +171,7 @@ a decisão continua nas Tasks 05–08 e é revalidada pelo Host.
 - retry;
 - envio do catálogo de ferramentas ao provider;
 - execução real de ferramentas;
-- alteração de endpoints públicos, OIDC ou deploy.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 
 ## Pendências herdadas da Task 01
 

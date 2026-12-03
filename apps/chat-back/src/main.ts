@@ -9,7 +9,7 @@ async function bootstrap() {
     .filter(Boolean);
   app.enableCors({
     origin: corsOrigins,
-    allowedHeaders: ['Authorization', 'Content-Type'],
+    allowedHeaders: ['Content-Type'],
     exposedHeaders: ['X-Request-Id'],
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });

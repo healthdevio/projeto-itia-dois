@@ -3,7 +3,7 @@
 ## Objetivo
 
 Documentar o ponto de troca entre os componentes visuais e a futura camada de
-transporte REST. Nesta task **não há cliente REST, OIDC, token nem `fetch` no
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 frontend**: os dados vêm de um adaptador mock.
 
 ## Arquivos
@@ -102,11 +102,9 @@ confirmada pelo Back-end. Na implementação REST ele é substituído por
 
 - implementação REST de `ChatDataSource` com rotas relativas `/api/...` via Nginx,
   incluindo `POST /api/conversations/rotate` para `startNewConversation()`;
-- autenticação OIDC e envio do Bearer token no frontend;
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - carregamento das mensagens da conversa ativa (`data.messages`) e ligação dos
-  estados `idle`/`streaming`/`success`/`error`;
 - chamadas a `POST`/`DELETE /api/suggestions` quando a sugestão for selecionada;
 - SSE/streaming, se fizer parte de uma task futura;
 - contrato de feedback de mensagens (formato, identificadores, confirmação e
-  regras de duplicidade) antes de injetar o envio em `useMessageFeedback`;
 - suíte de testes de Interface.

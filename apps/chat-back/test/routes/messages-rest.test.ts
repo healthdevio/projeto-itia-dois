@@ -9,7 +9,6 @@ import request from 'supertest';
 
 import { ApiExceptionFilter } from '../../src/common/filters/api-exception.filter.js';
 import { MessagesController } from '../../src/controllers/messages.controller.js';
-import { IdentityGuard } from '../../src/middleware/identity.js';
 
 import { DEFAULT_CHAT_CONFIG } from '../../src/models/chat-config.js';
 import type { ChatRequest } from '../../src/models/chat-request.js';
@@ -18,7 +17,6 @@ import {
   MessageProcessingService,
   type MessageProcessingResult,
 } from '../../src/services/message-processing/index.js';
-import { authorizationHeaders } from '../helpers/identity.js';
 
 interface RecordedCall {
   userId: string;
@@ -78,7 +76,6 @@ before(async () => {
   const moduleRef = await Test.createTestingModule({
     controllers: [MessagesController],
     providers: [
-      IdentityGuard,
       {
         provide: APP_FILTER,
         useClass: ApiExceptionFilter,
@@ -109,12 +106,11 @@ beforeEach(() => {
 });
 
 async function postRest(body: unknown, headers: Record<string, string> = {}) {
-  const auth = await authorizationHeaders('ana');
   let req = request(app.getHttpServer())
     .post('/api/messages')
     .set('Content-Type', 'application/json');
 
-  for (const [name, value] of Object.entries({ ...auth, ...headers })) {
+  for (const [name, value] of Object.entries(headers)) {
     req = req.set(name, value);
   }
 
@@ -148,7 +144,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
     });
 
     assert.ok(lastCall);
-    assert.equal(lastCall.userId, 'ana');
+    assert.equal(lastCall.userId, 'anonymous');
     assert.equal(lastCall.tenant, undefined);
     assert.equal(lastCall.request.request_id, 'req-rest-1');
     assert.ok(lastCall.signal instanceof AbortSignal);
@@ -169,7 +165,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
       success: false,
       error: 'Erro interno ao formatar resposta do chat',
     });
-    assert.deepEqual(transitionedToErrorFor, ['ana']);
+    assert.deepEqual(transitionedToErrorFor, ['anonymous']);
   });
 
   void it('não injeta linha nem formato no log de ChatResponse inválido (#23)', async () => {
@@ -194,7 +190,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
     // do cliente, porém, precisa ser uma única linha.
     assert.equal(
       prefixo,
-      `[Core] ChatResponse inválido gerado para ana (request_id_len=${ataque.length})`,
+      `[Core] ChatResponse inválido gerado para anonymous (request_id_len=${ataque.length})`,
     );
     // eslint-disable-next-line no-control-regex -- verifica a ausência de quebras injetadas
     assert.doesNotMatch(prefixo, /[\r\n]/);
@@ -213,7 +209,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
       success: false,
       error: 'Provider de IA temporariamente indisponível',
     });
-    assert.deepEqual(transitionedToErrorFor, ['ana']);
+    assert.deepEqual(transitionedToErrorFor, ['anonymous']);
   });
 
   void it('trata AbortError com 499 sem classificar como erro interno 500', async () => {
@@ -230,7 +226,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
       success: false,
       error: 'Requisição cancelada pelo cliente',
     });
-    assert.deepEqual(transitionedToErrorFor, ['ana']);
+    assert.deepEqual(transitionedToErrorFor, ['anonymous']);
   });
 
   void it('registra cancelamento sem quebra de linha nem formato controlado (#25)', async () => {
@@ -251,7 +247,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
     );
     assert.equal(
       format(...avisos[0]),
-      '[Core] Requisição REST cancelada pelo cliente para ana (request_id=req [Core] cancelado: %s)',
+      '[Core] Requisição REST cancelada pelo cliente para anonymous (request_id=req [Core] cancelado: %s)',
     );
     // eslint-disable-next-line no-control-regex -- verifica a ausência de quebras no registro
     assert.doesNotMatch(format(...avisos[0]), /[\r\n]/);
@@ -270,6 +266,6 @@ void describe('POST /api/messages · fluxo REST completo', () => {
       error: 'Erro interno ao processar mensagem',
     });
     assert.doesNotMatch(response.body.error, /postgres|password/);
-    assert.deepEqual(transitionedToErrorFor, ['ana']);
+    assert.deepEqual(transitionedToErrorFor, ['anonymous']);
   });
 });

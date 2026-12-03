@@ -47,7 +47,7 @@ interface HostIntegration {
 | Tipo / símbolo                      | Papel                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `HOST_INTEGRATION_CONTRACT_VERSION` | Versão `1.0.0`; deve subir quando houver quebra de compatibilidade                                      |
-| `HostPrincipal`                     | Identidade verificada (`user_id` e `tenant_id` opcional)                                                |
+| `HostPrincipal`                     | Identidade temporária (`user_id: anonymous`, sem tenant)                                                |
 | `HostContextRequest`                | Principal + `conversation_id` + `signal` opcional                                                       |
 | `HostConversationContext`           | `chat_context` + catálogo `tools` (pode ser vazio)                                                      |
 | `HostToolExecutionRequest`          | Principal + `ToolCall` + `signal` opcional                                                              |
@@ -57,13 +57,10 @@ interface HostIntegration {
 
 Garantias registradas no contrato:
 
-- A identidade vem do JWT OIDC validado pelo Core; o navegador nunca constrói
-  `HostPrincipal`.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - `tool_call.id` é a chave de idempotência da execução.
 - O Host revalida a autorização no instante da execução; grants do contexto não
-  substituem essa checagem.
 - Falha nunca resolve como sucesso vazio: sempre rejeita com
-  `HostIntegrationError`.
 - `AbortSignal` propaga cancelamento; cancelar não desfaz efeito já aplicado.
 
 ### 2.2 Adaptador em memória para testes

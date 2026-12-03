@@ -95,5 +95,5 @@ aparece, para não quebrar a janela de 320 px.
   seleção implementada.
 - Botão de rotação (`POST /api/conversations/rotate`) fica de fora: a task não
   autoriza mexer no fluxo de conversa.
-- Cliente REST e OIDC (outra trilha).
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - Testes de Interface.

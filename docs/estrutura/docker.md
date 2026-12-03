@@ -33,7 +33,7 @@ A stack usa um volume local do Docker e fixa o serviço Postgres no nó `compute
 
 ## Segurança
 
-O backend valida JWT Bearer com `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`, e deriva a identidade do `sub`. Configure estes valores e integre a interface ao provedor antes de liberar usuários reais.
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 
 ## Verificação de configuração
 

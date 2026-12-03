@@ -34,7 +34,7 @@ A fonte é `GET /api/suggestions`, cujo envelope é:
 ```
 
 Nesta task os dados vêm de um adaptador mock (ver
-[fonte de dados](fonte-de-dados.md)); não há cliente REST nem OIDC no frontend.
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 
 ## Props
 
@@ -78,7 +78,7 @@ chamada a `DELETE /api/suggestions`: isso depende do transporte REST.
 
 ## Pendências
 
-- Cliente REST, OIDC e token (outra trilha).
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - `POST`/`DELETE /api/suggestions` não são chamados por esta task.
 - Integração dos estados `thinking`/`error` com o Core.
 - Testes de Interface (o projeto ainda não tem framework configurado).

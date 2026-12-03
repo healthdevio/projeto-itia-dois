@@ -25,7 +25,7 @@ catálogo em task posterior; nesta task nada é conectado ao fluxo de mensagens.
 ## Fluxo
 
 ```text
-JWT OIDC -> IdentityGuard -> RequestIdentity (userId, tenantId?)
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
                                    |
                                    v
 HostToolCatalogService.getAvailableTools(identity, conversationId, signal?)
@@ -58,8 +58,7 @@ Ajv: schema compilável? -> authorizeToolCall: grants suficientes?
 
 ## Identidade
 
-O parâmetro é `RequestIdentity`, preenchido pelo `IdentityGuard` a partir do JWT
-OIDC validado. O serviço converte internamente para `HostPrincipal` via
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 `HostContextService`, exatamente como no recebimento de contexto. Nenhum dado do
 cliente — corpo, headers, `chat_context` ou texto da IA — pode construir o
 principal nem acrescentar grants.
@@ -181,7 +180,7 @@ Nada disso está ligado nesta task: `POST /api/messages`, `AIContext`,
 
 - executar ferramentas no Host ou ligar chamadas ao provider de IA;
 - escolher transporte, protocolo ou autenticação serviço-a-serviço;
-- alterar endpoints públicos, OIDC, Docker, workflows ou frontend;
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - persistir auditoria/cache em banco;
 - adicionar dependências (Ajv já existia).
 

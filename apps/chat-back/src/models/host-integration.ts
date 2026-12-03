@@ -12,7 +12,7 @@ import type { ToolCall } from './tool-call.js';
 export const HOST_INTEGRATION_CONTRACT_VERSION = '1.0.0';
 
 /**
- * Identidade verificada pelo Core a partir do JWT OIDC.
+ * Identidade temporária atribuída pelo Core enquanto a autenticação está desativada.
  *
  * Nunca é construída pelo navegador, pelo corpo da requisição ou pela IA.
  */

@@ -39,7 +39,7 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 
 ## Status e precisão
 
-A documentação distingue o que está registrado nas tasks anteriores do que foi confirmado no código atual. A Task P1-T08 — sugestões e histórico — teve sua implementação de Interface concluída no working tree, mas **a integração com o Core não está feita**: os dados vêm de fixtures locais, não de REST/OIDC.
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 
 As descrições de props e detalhes de implementação devem ser conferidas nos arquivos `.tsx` atuais antes de serem tratadas como contratos definitivos. Não se deve presumir que uma descrição histórica continua exatamente igual após refatorações.
 

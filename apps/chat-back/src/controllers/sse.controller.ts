@@ -5,16 +5,15 @@ import {
   Body,
   Req,
   Res,
-  UseGuards,
   Inject,
   OnModuleDestroy,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { ApiResponse } from '../models/api-response.js';
 import type { ChatRequest } from '../models/chat-request.js';
 import type { ChatResponse } from '../models/chat-response.js';
-import { IdentityGuard, type IdentityRequest } from '../middleware/identity.js';
+import { ANONYMOUS_IDENTITY } from '../middleware/identity.js';
 import { SseService } from '../services/sse/sse.service.js';
 import { SseBroadcaster } from '../services/sse/broadcaster.js';
 import { SseResponseChannel } from '../services/sse/channel.js';
@@ -38,7 +37,6 @@ import { SseResponseChannel } from '../services/sse/channel.js';
  * `ai.delta`, `ai.complete`, `ai.error`, `connection.closed`.
  */
 @Controller('api/chat/stream')
-@UseGuards(IdentityGuard)
 export class SseController implements OnModuleDestroy {
   private readonly logger = new Logger(SseController.name);
 
@@ -55,11 +53,8 @@ export class SseController implements OnModuleDestroy {
    * conexão aberta para receber os eventos do processamento da mensagem.
    */
   @Get()
-  async open(
-    @Req() request: IdentityRequest,
-    @Res() response: Response,
-  ): Promise<void> {
-    const { userId } = request.identity!;
+  async open(@Res() response: Response): Promise<void> {
+    const { userId } = ANONYMOUS_IDENTITY;
     const channel = new SseResponseChannel(response);
     const connectionId = this.sseService.openConnection(channel, userId);
 
@@ -86,11 +81,11 @@ export class SseController implements OnModuleDestroy {
    */
   @Post(':connectionId/message')
   async sendMessage(
-    @Req() request: IdentityRequest,
+    @Req() request: Request,
     @Body() parsed: unknown,
     @Res() response: Response,
   ): Promise<Response> {
-    const { userId } = request.identity!;
+    const { userId } = ANONYMOUS_IDENTITY;
     const { connectionId } = request.params as { connectionId: string };
 
     if (!this.broadcaster.has(connectionId)) {
