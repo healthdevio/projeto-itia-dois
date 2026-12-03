@@ -17,17 +17,9 @@ Diferente da `message`, que é enviada para a AI, a `conversation` é **lida** p
 
 Toda conversa pertence a um usuário. Cada um tem a sua própria conversa ativa e o seu próprio histórico; um usuário nunca vê nem afeta a conversa de outro.
 
-### JWT Bearer e identidade
-
-A identidade é resolvida pelo middleware em `src/middleware/identity.ts` a partir do claim `sub` de um JWT assinado. Todos os endpoints de conversa e mensagem exigem `Authorization: Bearer <token>` válido — sem token válido ou configuração OIDC respondem `401`.
-
 ```bash
 curl -H 'Authorization: Bearer <access-token>' http://localhost:3001/api/conversations/current
 ```
-
-Configure `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`; produção exige URL JWKS HTTPS. A aplicação verifica a assinatura com algoritmos RS256/ES256 e valida issuer, audience e expiração. O `sub` precisa ter de 1 a 64 caracteres aceitos pelo middleware. Os headers de identidade enviados pelo cliente são ignorados.
-
-O JWT precisa ser emitido por um provedor de identidade confiável e estar destinado a esta API (`aud`). A configuração genérica está implementada, mas ainda depende dos valores reais do provedor. O tenant opcional vem do claim `OIDC_TENANT_CLAIM` (padrão `tenant_id`), nunca do header controlado pelo cliente.
 
 ### O que o Backend garante hoje
 
@@ -407,3 +399,5 @@ meio da digitação. Ver
 - [ ] Circuit breaker para o provider (hoje só há timeout)
 - [ ] Resumo automático de conversas longas em vez de truncamento
 - [ ] Autenticação de verdade: validar token e derivar `user_id` de um subject, em vez de confiar no header
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
