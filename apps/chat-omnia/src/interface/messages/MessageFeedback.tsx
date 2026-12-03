@@ -16,7 +16,7 @@ function MessageFeedback({ state, onSelect }: MessageFeedbackProps) {
   const isLocked = isSubmitting || state.status === 'submitted';
 
   const classeBotao = (selecionado: boolean) =>
-    'inline-flex size-11 items-center justify-center rounded outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ' +
+    'inline-flex size-11 items-center justify-center rounded outline-none transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ' +
     (selecionado
       ? 'bg-accent text-accent-foreground'
       : 'text-muted-foreground hover:bg-accent hover:text-foreground');
@@ -26,7 +26,7 @@ function MessageFeedback({ state, onSelect }: MessageFeedbackProps) {
       <button
         type="button"
         onClick={() => onSelect('positive')}
-        disabled={isLocked}
+        aria-disabled={isLocked}
         aria-label="Avaliar resposta como positiva"
         aria-pressed={state.rating === 'positive'}
         className={classeBotao(state.rating === 'positive')}
@@ -36,7 +36,7 @@ function MessageFeedback({ state, onSelect }: MessageFeedbackProps) {
       <button
         type="button"
         onClick={() => onSelect('negative')}
-        disabled={isLocked}
+        aria-disabled={isLocked}
         aria-label="Avaliar resposta como negativa"
         aria-pressed={state.rating === 'negative'}
         className={classeBotao(state.rating === 'negative')}

@@ -1,4 +1,12 @@
-export type ConversationState = 'idle' | 'streaming' | 'success' | 'error';
+export const CONVERSATION_STATES = [
+  'idle',
+  'streaming',
+  'success',
+  'error',
+] as const;
+
+export type ConversationState = (typeof CONVERSATION_STATES)[number];
+export type ChatViewState = ConversationState | 'greeting';
 
 export const CHAT_CONFIG_LANGUAGES = ['pt-BR', 'en-US'] as const;
 

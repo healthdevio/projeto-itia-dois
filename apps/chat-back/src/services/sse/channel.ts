@@ -1,26 +1,63 @@
-import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
-import { SseEvent, SseChannel } from './broadcaster.js';
+import type { SseChannel, SseEvent } from './broadcaster.js';
+
+export interface SseResponseChannelOptions {
+  requestId?: string;
+  heartbeatIntervalMs?: number;
+}
+
+const DEFAULT_HEARTBEAT_INTERVAL_MS = 25_000;
+
+function sanitizeSingleLine(value: string): string {
+  return value.replace(/[\r\n]+/g, '');
+}
+
 export class SseResponseChannel implements SseChannel {
-  private readonly id: string;
   private readonly response: Response;
   private closed = false;
   private readonly controller = new AbortController();
   private userId: string | undefined;
+  private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(response: Response) {
-    this.id = randomUUID();
+  private readonly handleClose = () => {
+    this.close();
+  };
+
+  private readonly handleError = () => {
+    this.close();
+  };
+
+  constructor(response: Response, options: SseResponseChannelOptions = {}) {
     this.response = response;
 
-    this.response.writeHead(200, {
-      'Content-Type': 'text/event-stream',
+    const headers: Record<string, string> = {
+      'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
-    });
+    };
 
-    this.response.on('close', () => this.close());
-    this.response.on('error', () => this.close());
+    const requestId = options.requestId
+      ? sanitizeSingleLine(options.requestId.trim()).slice(0, 128)
+      : '';
+    if (requestId) {
+      headers['X-Request-Id'] = requestId;
+    }
+
+    this.response.writeHead(200, headers);
+    this.response.flushHeaders?.();
+
+    this.response.on('close', this.handleClose);
+    this.response.on('error', this.handleError);
+
+    const heartbeatIntervalMs =
+      options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+    if (heartbeatIntervalMs > 0) {
+      this.heartbeatTimer = setInterval(() => {
+        this.writeComment('keep-alive');
+      }, heartbeatIntervalMs);
+      this.heartbeatTimer.unref?.();
+    }
   }
 
   get abortSignal(): AbortSignal {
@@ -39,10 +76,16 @@ export class SseResponseChannel implements SseChannel {
     if (this.closed || this.controller.signal.aborted) return false;
 
     const chunks: string[] = [];
-    if (event.id) chunks.push(`id: ${event.id}\n`);
-    chunks.push(`event: ${event.type}\n`);
-    const data = JSON.stringify(event.data);
-    for (const line of data.split('\n')) {
+    if (event.id) {
+      const safeId = sanitizeSingleLine(event.id);
+      if (safeId) chunks.push(`id: ${safeId}\n`);
+    }
+
+    const safeType = sanitizeSingleLine(event.type);
+    chunks.push(`event: ${safeType}\n`);
+
+    const serialized = JSON.stringify(event.data) ?? 'null';
+    for (const line of serialized.split(/\r\n|\r|\n/)) {
       chunks.push(`data: ${line}\n`);
     }
     chunks.push('\n');
@@ -56,12 +99,36 @@ export class SseResponseChannel implements SseChannel {
     }
   }
 
+  writeComment(comment: string): boolean {
+    if (this.closed || this.controller.signal.aborted) return false;
+    const safeComment = comment.replace(/[\r\n]+/g, ' ');
+    try {
+      this.response.write(`: ${safeComment}\n\n`);
+      return true;
+    } catch {
+      this.close();
+      return false;
+    }
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
+
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = undefined;
+    }
+
+    this.response.off?.('close', this.handleClose);
+    this.response.off?.('error', this.handleError);
+
     this.controller.abort();
+
     try {
-      this.response.end();
+      if (!this.response.writableEnded) {
+        this.response.end();
+      }
     } catch {}
   }
 

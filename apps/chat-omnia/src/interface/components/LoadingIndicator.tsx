@@ -1,6 +1,6 @@
 function LoadingIndicator() {
   return (
-    <div className="flex items-center gap-1" aria-label="Carregando">
+    <div className="flex items-center gap-1" aria-hidden="true">
       <span className="size-2 animate-bounce rounded-full bg-current [animation-delay: -0.2s]" />
       <span className="size-2 animate-bounce rounded-full bg-current [animation-delay: -0.1s]" />
       <span className="size-2 animate-bounce rounded-full bg-current" />

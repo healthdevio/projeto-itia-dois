@@ -1,7 +1,8 @@
 import LoadingIndicator from '../components/LoadingIndicator';
+import type { ChatViewState } from '../../types/chat-contracts';
 
 interface ChatStateViewProps {
-  state: 'greeting' | 'idle' | 'thinking' | 'error';
+  state: ChatViewState;
   /** Quantidade de mensagens já presentes no histórico da conversa. */
   mensagensCount: number;
 }
@@ -14,7 +15,7 @@ function ChatStateView({ state, mensagensCount }: ChatStateViewProps) {
   if (state === 'greeting' && comHistorico) {
     return null;
   }
-  if (state === 'idle') {
+  if (state === 'idle' || state === 'success') {
     return null;
   }
 
@@ -32,9 +33,15 @@ function ChatStateView({ state, mensagensCount }: ChatStateViewProps) {
     );
   }
 
-  if (state === 'thinking') {
+  if (state === 'streaming') {
     return (
-      <div className={classes}>
+      <div
+        className={classes}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <span className="sr-only">Omnia está respondendo.</span>
         <LoadingIndicator />
       </div>
     );
@@ -42,7 +49,7 @@ function ChatStateView({ state, mensagensCount }: ChatStateViewProps) {
 
   return (
     <div className={classes}>
-      <p className="text-center text-sm text-destructive">
+      <p role="alert" className="text-center text-sm text-destructive">
         Não foi possível enviar sua mensagem. Tente novamente.
       </p>
     </div>

@@ -2,16 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Response as ExpressResponse } from 'express';
 
-import { SseBroadcaster } from '../../../src/services/sse/broadcaster.js';
-import type { MessageProcessingService } from '../../../src/services/message-processing/index.js';
+import {
+  SseBroadcaster,
+  type SseChannel,
+} from '../../../src/services/sse/broadcaster.js';
 import { SseResponseChannel } from '../../../src/services/sse/channel.js';
 import { SseService } from '../../../src/services/sse/sse.service.js';
-import type { SseChannel } from '../../../src/services/sse/broadcaster.js';
+import type { MessageProcessingService } from '../../../src/services/message-processing/index.js';
 
-/**
- * Canal SSE falso para testes de unidade. Registra os eventos escritos e
- * permite simular a desconexão do cliente.
- */
 class FakeChannel implements SseChannel {
   readonly events: { type: string; data: unknown }[] = [];
   closed = false;
@@ -46,11 +44,61 @@ class FakeChannel implements SseChannel {
 
 function buildService(): { service: SseService; broadcaster: SseBroadcaster } {
   const broadcaster = new SseBroadcaster();
-  // Estes testes cobrem apenas o transporte; o processamento compartilhado
-  // é exercitado nos testes de MessageProcessingService.
   const processing = {} as unknown as MessageProcessingService;
   const service = new SseService(broadcaster, processing);
   return { service, broadcaster };
+}
+
+function createFakeResponse() {
+  const listeners = new Map<string, Set<() => void>>();
+  let statusCode = 0;
+  let headers: Record<string, string> = {};
+  let flushed = false;
+  let endCount = 0;
+  let body = '';
+
+  const response = {
+    writableEnded: false,
+    writeHead(code: number, hdrs: Record<string, string>) {
+      statusCode = code;
+      headers = hdrs;
+    },
+    flushHeaders() {
+      flushed = true;
+    },
+    write(chunk: string) {
+      body += chunk;
+      return true;
+    },
+    end() {
+      endCount += 1;
+      this.writableEnded = true;
+    },
+    on(event: string, handler: () => void) {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event)!.add(handler);
+    },
+    off(event: string, handler: () => void) {
+      listeners.get(event)?.delete(handler);
+    },
+    emit(event: string) {
+      for (const handler of listeners.get(event) ?? []) {
+        handler();
+      }
+    },
+    listenerCount(event: string) {
+      return listeners.get(event)?.size ?? 0;
+    },
+  };
+
+  return {
+    response,
+    getStatus: () => statusCode,
+    getHeaders: () => headers,
+    isFlushed: () => flushed,
+    getEndCount: () => endCount,
+    getBody: () => body,
+  };
 }
 
 void describe('SseBroadcaster', () => {
@@ -85,80 +133,121 @@ void describe('SseBroadcaster', () => {
 });
 
 void describe('SseResponseChannel', () => {
-  void it('escreve eventos SSE no formato texto/event-stream', () => {
-    const response = {
-      writeHead: () => {},
-      write: (chunk: string) => {
-        response.body += chunk;
-        return true;
-      },
-      end: () => {},
-      on: () => {},
-      body: '',
-    };
-
+  void it('configura headers SSE, faz flush e escreve eventos no formato text/event-stream', () => {
+    const fake = createFakeResponse();
     const channel = new SseResponseChannel(
-      response as unknown as ExpressResponse,
+      fake.response as unknown as ExpressResponse,
+      { requestId: 'req-sse-1\r\nX-Injected: 1', heartbeatIntervalMs: 0 },
     );
+
+    assert.equal(fake.getStatus(), 200);
+    assert.equal(fake.isFlushed(), true);
+    assert.equal(
+      fake.getHeaders()['Content-Type'],
+      'text/event-stream; charset=utf-8',
+    );
+    assert.equal(fake.getHeaders()['Cache-Control'], 'no-cache, no-transform');
+    assert.equal(fake.getHeaders().Connection, 'keep-alive');
+    assert.equal(fake.getHeaders()['X-Accel-Buffering'], 'no');
+    assert.equal(fake.getHeaders()['X-Request-Id'], 'req-sse-1X-Injected: 1');
+
     const ok = channel.write({
-      type: 'message.delta',
+      id: 'evt-1\ninjected',
+      type: 'message.delta\r\nfake',
       data: { conversationId: 'c1', delta: 'olá' },
     });
 
     assert.equal(ok, true);
-    assert.match(response.body, /event: message\.delta/);
-    assert.match(response.body, /data: \{/);
-    assert.match(response.body, /olá/);
-    assert.match(response.body, /\n\n$/);
+    assert.match(fake.getBody(), /^id: evt-1injected\n/);
+    assert.match(fake.getBody(), /event: message\.deltafake\n/);
+    assert.match(fake.getBody(), /data: \{.*"olá".*\}\n\n$/);
+
+    channel.close();
   });
 
-  void it('fecha ao detectar erro ou close da resposta', () => {
-    const endCalls: unknown[] = [];
-    const response: {
-      writeHead: () => void;
-      write: () => boolean;
-      end: () => void;
-      on: (event: string, handler: () => void) => void;
-      _onClose?: () => void;
-      _onError?: () => void;
-    } = {
-      writeHead: () => {},
-      write: () => true,
-      end: () => {
-        endCalls.push('end');
-      },
-      on: (event: string, handler: () => void) => {
-        if (event === 'close') response._onClose = handler;
-        if (event === 'error') response._onError = handler;
-      },
-    };
-
+  void it('fecha de forma idempotente, remove listeners e dispara abortSignal ao encerrar', () => {
+    const fake = createFakeResponse();
     const channel = new SseResponseChannel(
-      response as unknown as ExpressResponse,
+      fake.response as unknown as ExpressResponse,
+      { heartbeatIntervalMs: 0 },
     );
-    channel.close();
-    assert.equal(endCalls.length, 1);
 
-    // Chamar close novamente não dispara end duas vezes.
+    assert.equal(fake.response.listenerCount('close'), 1);
+    assert.equal(fake.response.listenerCount('error'), 1);
+
+    fake.response.emit('close');
+    assert.equal(channel.abortSignal.aborted, true);
+    assert.equal(fake.getEndCount(), 1);
+    assert.equal(fake.response.listenerCount('close'), 0);
+    assert.equal(fake.response.listenerCount('error'), 0);
+
     channel.close();
-    assert.equal(endCalls.length, 1);
+    assert.equal(fake.getEndCount(), 1);
+    assert.equal(
+      channel.write({ type: 'message.delta', data: { delta: 'tarde' } }),
+      false,
+    );
+  });
+
+  void it('emite heartbeat SSE como comentário e interrompe após close', async () => {
+    const fake = createFakeResponse();
+    const channel = new SseResponseChannel(
+      fake.response as unknown as ExpressResponse,
+      { heartbeatIntervalMs: 15 },
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.match(fake.getBody(), /: keep-alive\n\n/);
+
+    channel.close();
+    const lengthAfterClose = fake.getBody().length;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(fake.getBody().length, lengthAfterClose);
   });
 });
 
 void describe('SseService', () => {
-  void it('abre uma conexão e notifica connection.opened no próprio canal', () => {
+  void it('abre uma conexão com correlação e notifica connection.opened no próprio canal', () => {
     const { service, broadcaster } = buildService();
     const channel = new FakeChannel();
-    const connectionId = service.openConnection(channel, 'user-1');
+    const connectionId = service.openConnection(channel, 'user-1', {
+      tenantId: 'tenant-a',
+      requestId: 'req-123',
+    });
 
     assert.equal(connectionId.startsWith('sse-'), true);
     assert.equal(broadcaster.has(connectionId), true);
     assert.equal(channel.events.length, 1);
     assert.equal(channel.events[0].type, 'connection.opened');
-    assert.equal(
-      (channel.events[0].data as { connectionId: string }).connectionId,
+    assert.deepEqual(channel.events[0].data, {
       connectionId,
+      requestId: 'req-123',
+    });
+  });
+
+  void it('valida propriedade de usuário e tenant antes de liberar acesso à conexão', () => {
+    const { service } = buildService();
+    const channel = new FakeChannel();
+    const connectionId = service.openConnection(channel, 'user-1', {
+      tenantId: 'tenant-a',
+    });
+
+    assert.equal(
+      service.assertConnectionAccess(connectionId, 'user-1', 'tenant-a').ok,
+      true,
     );
+    assert.deepEqual(
+      service.assertConnectionAccess(connectionId, 'user-2', 'tenant-a'),
+      { ok: false, error: { code: 'CONNECTION_NOT_OWNER' } },
+    );
+    assert.deepEqual(
+      service.assertConnectionAccess(connectionId, 'user-1', 'tenant-b'),
+      { ok: false, error: { code: 'CONNECTION_NOT_OWNER' } },
+    );
+    assert.deepEqual(service.assertConnectionAccess('inexistente', 'user-1'), {
+      ok: false,
+      error: { code: 'CONNECTION_NOT_FOUND' },
+    });
   });
 
   void it('escreve evento em conexão aberta e retorna false se inexistente', () => {
@@ -170,14 +259,29 @@ void describe('SseService', () => {
     assert.equal(ok, false);
   });
 
-  void it('fecha uma conexão aberta e escreve connection.closed', () => {
-    const { service } = buildService();
+  void it('fecha uma conexão aberta, escreve connection.closed e libera no broadcaster', () => {
+    const { service, broadcaster } = buildService();
     const channel = new FakeChannel();
     const connectionId = service.openConnection(channel, 'user-1');
 
-    service.closeConnection(connectionId);
+    const closed = service.closeConnection(connectionId);
+    assert.equal(closed, true);
     assert.equal(channel.closed, true);
+    assert.equal(broadcaster.has(connectionId), false);
     const last = channel.events[channel.events.length - 1];
     assert.equal(last.type, 'connection.closed');
+
+    assert.equal(service.closeConnection(connectionId), false);
+  });
+
+  void it('onModuleDestroy encerra todas as conexões ativas', () => {
+    const { service, broadcaster } = buildService();
+    const channel = new FakeChannel();
+    service.openConnection(channel, 'user-1');
+
+    service.onModuleDestroy();
+
+    assert.equal(broadcaster.size, 0);
+    assert.equal(channel.closed, true);
   });
 });

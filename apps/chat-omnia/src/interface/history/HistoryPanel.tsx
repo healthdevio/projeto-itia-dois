@@ -14,7 +14,17 @@ interface HistoryPanelProps {
 function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
   const panelId = useId();
 
-  if (data.status === 'ready' && data.items.length === 0) return null;
+  if (data.status === 'ready' && data.items.length === 0) {
+    return (
+      <section
+        aria-label="Histórico de conversas"
+        role="status"
+        aria-live="polite"
+      >
+        <p className="sr-only">Nenhuma conversa anterior.</p>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -23,7 +33,7 @@ function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={onToggle}
-        className="flex min-h-9 w-full shrink-0 items-center justify-between border-t px-3 py-1 text-left text-xs font-medium xl:hidden"
+        className="flex min-h-9 w-full shrink-0 items-center justify-between border-t px-3 py-1 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground xl:hidden"
       >
         <span>
           {isOpen
@@ -37,11 +47,7 @@ function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
       </button>
       <aside
         id={panelId}
-        aria-label={
-          data.status === 'loading'
-            ? 'Carregando histórico'
-            : 'Histórico de conversas'
-        }
+        aria-label="Histórico de conversas"
         role={
           data.status === 'loading'
             ? 'status'
@@ -53,6 +59,7 @@ function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
       >
         {data.status === 'loading' ? (
           <div className="flex items-center justify-center">
+            <span className="sr-only">Carregando histórico.</span>
             <LoadingIndicator />
           </div>
         ) : data.status === 'error' ? (
@@ -61,7 +68,7 @@ function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
           </p>
         ) : (
           <>
-            <h3 className="mb-1 text-xs font-semibold xl:mb-2">Histórico</h3>
+            <h2 className="mb-1 text-xs font-semibold xl:mb-2">Histórico</h2>
             <ol className="flex flex-col gap-2">
               {data.items.map((conversation) => (
                 <HistoryItem

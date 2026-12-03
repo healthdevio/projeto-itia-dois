@@ -14,13 +14,12 @@ import { useNewConversation } from './hooks/useNewConversation';
 import { createChatDataSource } from './transport/createChatDataSource';
 import type {
   ChatRequest,
+  ChatViewState,
   Conversation,
   ConversationMessage,
   ConversationState,
   Suggestion,
 } from './types/chat-contracts';
-
-type ChatViewState = 'greeting' | 'idle' | 'thinking' | 'error';
 
 const chatDataSource = createChatDataSource();
 
@@ -29,9 +28,9 @@ function stateFromConversation(state: ConversationState): ChatViewState {
     case 'idle':
       return 'greeting';
     case 'streaming':
-      return 'thinking';
+      return 'streaming';
     case 'success':
-      return 'idle';
+      return 'success';
     case 'error':
       return 'error';
   }
@@ -42,6 +41,7 @@ function toChatMessage(message: ConversationMessage): ChatMessage {
     message_id: message.message_id,
     content: message.message,
     author: message.role === 'user' ? 'user' : 'omnia',
+    date: message.date,
   };
 }
 
@@ -63,6 +63,9 @@ function App() {
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
+  const wasOpenRef = useRef(false);
 
   const chatData = useChatData(chatDataSource);
   const newConversation = useNewConversation(chatDataSource);
@@ -85,6 +88,15 @@ function App() {
       activeRequestRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      chatInputRef.current?.focus();
+    } else if (wasOpenRef.current) {
+      launcherRef.current?.focus();
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, isExpanded]);
 
   const toggleChat = () => {
     setIsOpen((prev) => !prev);
@@ -191,42 +203,53 @@ function App() {
 
   return (
     <div>
-      {isOpen ? (
-        isExpanded ? (
-          <ExpandedChat
-            key={currentConversation?.id ?? 'conversa-inicial'}
-            isExpanded={isExpanded}
-            onToggleExpanded={onToggleExpanded}
-            onClose={closeChat}
-            messages={currentMessages}
-            onSendMessage={onSendMessage}
-            state={currentState}
-            suggestions={chatData.suggestions}
-            onSelectSuggestion={handleSelectSuggestion}
-            history={chatData.history}
-            newConversation={newConversationControl}
-            feedbackStates={messageFeedback.states}
-            onFeedback={messageFeedback.select}
-          />
-        ) : (
-          <MiniChat
-            key={currentConversation?.id ?? 'conversa-inicial'}
-            isExpanded={isExpanded}
-            onToggleExpanded={onToggleExpanded}
-            onClose={closeChat}
-            messages={currentMessages}
-            onSendMessage={onSendMessage}
-            state={currentState}
-            suggestions={chatData.suggestions}
-            onSelectSuggestion={handleSelectSuggestion}
-            history={chatData.history}
-            newConversation={newConversationControl}
-            feedbackStates={messageFeedback.states}
-            onFeedback={messageFeedback.select}
-          />
-        )
-      ) : null}
-      <FloatingChatButton isOpen={isOpen} onClick={toggleChat} />
+      <div id="chat-panel" hidden={!isOpen}>
+        {isOpen ? (
+          isExpanded ? (
+            <ExpandedChat
+              key={currentConversation?.id ?? 'conversa-inicial'}
+              isExpanded={isExpanded}
+              onToggleExpanded={onToggleExpanded}
+              onClose={closeChat}
+              panelId="chat-panel"
+              inputRef={chatInputRef}
+              messages={currentMessages}
+              onSendMessage={onSendMessage}
+              state={currentState}
+              suggestions={chatData.suggestions}
+              onSelectSuggestion={handleSelectSuggestion}
+              history={chatData.history}
+              newConversation={newConversationControl}
+              feedbackStates={messageFeedback.states}
+              onFeedback={messageFeedback.select}
+            />
+          ) : (
+            <MiniChat
+              key={currentConversation?.id ?? 'conversa-inicial'}
+              isExpanded={isExpanded}
+              onToggleExpanded={onToggleExpanded}
+              onClose={closeChat}
+              panelId="chat-panel"
+              inputRef={chatInputRef}
+              messages={currentMessages}
+              onSendMessage={onSendMessage}
+              state={currentState}
+              suggestions={chatData.suggestions}
+              onSelectSuggestion={handleSelectSuggestion}
+              history={chatData.history}
+              newConversation={newConversationControl}
+              feedbackStates={messageFeedback.states}
+              onFeedback={messageFeedback.select}
+            />
+          )
+        ) : null}
+      </div>
+      <FloatingChatButton
+        ref={launcherRef}
+        isOpen={isOpen}
+        onClick={toggleChat}
+        panelId="chat-panel"
+      />
     </div>
   );
 }

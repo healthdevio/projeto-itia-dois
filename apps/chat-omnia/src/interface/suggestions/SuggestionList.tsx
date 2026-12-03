@@ -14,11 +14,8 @@ interface SuggestionListProps {
 function SuggestionList({ data, onSelect }: SuggestionListProps) {
   if (data.status === 'loading') {
     return (
-      <section
-        aria-label="Carregando sugestões"
-        role="status"
-        className="shrink-0 border-t px-3 py-2"
-      >
+      <section role="status" className="shrink-0 border-t px-3 py-2">
+        <span className="sr-only">Carregando sugestões.</span>
         <LoadingIndicator />
       </section>
     );
@@ -26,7 +23,11 @@ function SuggestionList({ data, onSelect }: SuggestionListProps) {
 
   if (data.status === 'error') {
     return (
-      <section role="alert" className="shrink-0 border-t px-3 py-2">
+      <section
+        role="alert"
+        aria-live="assertive"
+        className="shrink-0 border-t px-3 py-2"
+      >
         <p className="text-xs text-destructive">
           Não foi possível carregar as sugestões.
         </p>
@@ -48,7 +49,7 @@ function SuggestionList({ data, onSelect }: SuggestionListProps) {
               type="button"
               onClick={() => onSelect(suggestion)}
               aria-label={`Enviar sugestão: ${suggestion.text}`}
-              className="min-h-9 max-w-full break-words [overflow-wrap:anywhere] rounded-full border px-2 py-1 text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring xl:min-h-11 xl:px-3 xl:text-xs"
+              className="min-h-9 max-w-full break-words [overflow-wrap:anywhere] rounded-full border px-2 py-1 text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background xl:min-h-11 xl:px-3 xl:text-xs"
             >
               {suggestion.text}
             </button>
