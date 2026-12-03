@@ -33,13 +33,13 @@ Contrato da API, para quem consome.
 
 ## Identidade
 
-Todos os endpoints de conversa, mensagem e sugestão exigem JWT OIDC válido no header `Authorization: Bearer`.
+Todos os endpoints de conversa, mensagem e sugestão estão temporariamente públicos e usam a identidade compartilhada `anonymous`.
 
 ```bash
 curl -H "Authorization: ******" http://localhost:3001/api/conversations/current
 ```
 
-Sem token válido ou sem configuração OIDC, a resposta é `401`.
+Não há validação de token ou autenticação neste momento. Restrinja o acesso à API até a nova autenticação ser implementada.
 
 > O Core valida assinatura, issuer, audience e expiração do JWT via JWKS. Configure
 > `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`; o claim `sub` determina o
