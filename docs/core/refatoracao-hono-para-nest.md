@@ -128,19 +128,12 @@ os consumidores existentes.
 ### Identidade
 
 `src/middleware/identity.ts` deixou de exportar o middleware Hono `identity` e
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 mantidas:
 
-- `Authorization: Bearer <token>` obrigatório.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - HTTPS obrigatório para o issuer em produção.
 - `sub` validado por `validateUserId`.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - Headers `X-User-Id` / `X-Tenant-Id` continuam ignorados.
-- `401` mantém o corpo `{ success: false, error }`.
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 lugar de `c.get('userId')` / `c.get('tenantId')`.
 
 ### Bootstrap
@@ -148,7 +141,7 @@ lugar de `c.get('userId')` / `c.get('tenantId')`.
 `src/main.ts` passou a:
 
 - habilitar CORS com `CORS_ORIGINS` (lista separada por vírgula);
-- permitir `Authorization` e `Content-Type`, com os mesmos métodos do Hono;
+- permitir `Content-Type`, com os mesmos métodos do Hono;
 - habilitar shutdown hooks (`SIGINT` / `SIGTERM`);
 - ouvir em `CORE_PORT`, depois `PORT`, com fallback `80`.
 
@@ -180,8 +173,7 @@ Os testes de rota deixaram de montar um app Hono e passaram a usar
 - `test/routes/suggestions.test.ts`
 - `test/app.e2e-spec.ts` (agora cobre `GET /health/live`)
 
-Os cenários de autenticação foram removidos junto com o OIDC. Os testes atuais
-cobrem o acesso público temporário, corpo/config inválidos e JSON inválido.
+corpo/config inválidos e 400 para JSON inválido.
 
 ---
 
@@ -267,7 +259,6 @@ Estado final da PR: `OPEN`, `MERGEABLE`, `mergeStateStatus: CLEAN`.
 - O `docker build` não foi executado localmente porque o daemon do Docker não
   estava ativo. A imagem foi validada pelo check **Imagens Docker** na CI.
 - O smoke local validou o boot do Nest e os endpoints de health, mas não exerceu
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 - O container usa `node:26-alpine`; a CI usa Node 24. O `npm ci` e o build foram
   validados em ambos os caminhos (local e job de imagem).
 
@@ -315,3 +306,5 @@ Em produção, o rollback operacional é voltar a imagem anterior no Portainer
 4. Se o frontend depender da mensagem de JSON inválido, normalizar a resposta
    com um filtro de exceção.
 5. Acompanhar as vulnerabilidades moderadas de `@nestjs/cli` e `drizzle-kit`.
+
+> A autenticação foi removida temporariamente. Todas as rotas da API são públicas e usam a identidade compartilhada `anonymous`.
