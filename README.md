@@ -13,7 +13,7 @@ aplicações, infraestrutura Docker e workflows de CI/CD.
 | Caminho                    | Responsabilidade                                                       |
 | -------------------------- | ---------------------------------------------------------------------- |
 | `apps/chat-omnia/`         | Interface React, TypeScript, Vite e Tailwind.                          |
-| `apps/chat-back/`          | API NestJS, autenticação OIDC, conversas, mensagens e sugestões.       |
+| `apps/chat-back/`          | API NestJS pública temporariamente, conversas, mensagens e sugestões.       |
 | `apps/packages/knowledge/` | Schema e migrations preliminares para uma base de conhecimento.        |
 | `apps/docker/`             | Dockerfiles, Compose local, Nginx, stack Swarm e scripts operacionais. |
 | `.github/workflows/`       | CI, publicação de imagens e verificações de segurança.                 |
@@ -63,8 +63,8 @@ npm run start:dev
 
 A API fica em <http://localhost:3001>. O health check público é
 <http://localhost:3001/health/live>. As rotas de conversa, mensagem e sugestão
-exigem autenticação OIDC; configure `OIDC_ISSUER`, `OIDC_AUDIENCE` e
-`OIDC_JWKS_URL` para usar essas rotas.
+estão temporariamente públicas e usam uma identidade anônima compartilhada.
+Não exponha a API à internet até implementar o novo mecanismo de autenticação.
 
 ### 3. Iniciar a interface
 
@@ -96,9 +96,9 @@ As rotas principais do backend incluem:
 | `POST`   | `/api/suggestions`           | Registra sugestões validadas.            |
 | `DELETE` | `/api/suggestions`           | Limpa sugestões ativas.                  |
 
-As rotas protegidas validam JWT OIDC (assinatura, issuer, audience e expiração)
-por meio de JWKS. O identificador do usuário vem do claim `sub`; headers
-arbitrários de identidade enviados pelo cliente não substituem o token.
+As rotas `/api/*` estão temporariamente públicas. Todas as requisições usam a
+identidade `anonymous`, portanto compartilham conversas e sugestões. Restrinja o
+acesso à API até implementar o novo mecanismo de autenticação.
 
 O backend oferece:
 
