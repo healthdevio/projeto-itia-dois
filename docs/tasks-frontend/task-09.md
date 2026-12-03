@@ -10,6 +10,11 @@
 
 ## 1. Diagnóstico
 
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- `rotateConversation()` inativa a conversa anterior (que passa a compor o
+- O front-end não tinha abstração para rotação: `ChatDataSource` só expunha
+- Não há cliente REST, token ou SSE na branch; o único adaptador é o mock.
+
 ## 2. Estratégia
 
 - `ChatDataSource` ganhou `startNewConversation(): Promise<Conversation>`,
@@ -45,8 +50,10 @@
 A operação foi integrada apenas à abstração `ChatDataSource`. Como não há
 cliente REST nem autenticação nesta branch, a implementação ativa continua sendo
 `mockChatDataSource`, cuja rotação é **simulação local** e não deve ser
-interpretada como confirmação do Back-end. A implementação REST chama `POST /api/conversations/rotate` e desembrulha
-`ApiResponse<Conversation>`. O endpoint está temporariamente público.
+interpretada como confirmação do Back-end. A implementação REST ainda deve
+chamar `POST /api/conversations/rotate` com Bearer e desembrulhar
+`ApiResponse<Conversation>`; isso depende de task de transporte/autenticação
+separada e não foi feito aqui.
 
 ## 5. Comportamento
 
@@ -57,5 +64,3 @@ interpretada como confirmação do Back-end. A implementação REST chama `POST 
 - Em falha: mensagem "Não foi possível iniciar uma nova conversa. Tente
   novamente." e conversa anterior preservada.
 - Cliques repetidos durante a operação são ignorados pela guarda do hook.
-
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
