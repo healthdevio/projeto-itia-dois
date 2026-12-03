@@ -79,9 +79,6 @@ opcional.
 
 ## Contrato de identidade
 
-O Core valida o JWT OIDC e constrói `HostPrincipal` a partir da identidade
-verificada:
-
 ```ts
 export interface HostPrincipal {
   user_id: string;
@@ -245,13 +242,6 @@ do Core. Vale a regra já existente de que o modelo não autoriza nada — a dec
 
 ## Fluxo e responsabilidades
 
-```text
-Cliente --JWT OIDC--> Core --principal verificado--> Adaptador do Host
-                                                   <-- contexto + ferramentas
-Core --mensagem e contexto autorizado--> provider de IA
-Core --autorização + validação--> Adaptador do Host --operação--> Sistema Host
-```
-
 | Componente     | Responsabilidade                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Sistema Host   | Fornecer dados e grants no escopo autorizado, declarar ferramentas e executar operações de negócio com nova verificação de acesso. |
@@ -261,31 +251,7 @@ Core --autorização + validação--> Adaptador do Host --operação--> Sistema 
 
 ## Decisões do contrato
 
-- **Independente da IA:** a interface do Host não importa nem depende de
-  interfaces dos providers.
-- **Transporte desacoplado:** `HostIntegration` é uma porta interna; não
-  pressupõe HTTP, chamadas locais ou um SDK específico.
-- **Contexto e catálogo juntos:** grants e ferramentas vêm do mesmo carregamento
-  de contexto e escopo.
-- **Identidade confiável:** o principal é criado pelo Core após validar OIDC,
-  nunca confiado ao cliente ou à IA.
-- **Autorização em duas fronteiras:** o Core bloqueia chamadas sem grants e o
-  Host verifica novamente o acesso real antes de produzir efeitos.
-- **Falhas explícitas e tipadas:** erros de execução não viram sucesso vazio e
-  são traduzidos para a taxonomia de `HostIntegrationError`.
-- **Dados mínimos:** contexto e resultados não devem expor credenciais ou dados
-  fora do escopo autorizado.
-
 ## Fora do escopo desta task
-
-- Implementar ou escolher um protocolo de rede para o adaptador.
-- Registrar um adaptador no módulo NestJS ou configurar credenciais de produção.
-- Alterar endpoints públicos, autenticação OIDC ou variáveis da stack Docker.
-- Carregar `ChatContext` e ferramentas no fluxo atual de mensagens.
-- Conectar chamadas de ferramentas ao provider de IA ou executar ferramentas
-  reais no Host.
-- Definir o formato de erro específico de cada Host.
-- Implementar auditoria, limites de tamanho, cache ou retry.
 
 ## Critérios de aceite
 
@@ -346,3 +312,5 @@ posterior, não uma integração Host funcional.
 A documentação anterior afirmava que o `ToolCall` contém `conversation_id`
 diretamente. O modelo real usa `context.conversation_id`. Os documentos foram
 corrigidos para refletir o código.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
