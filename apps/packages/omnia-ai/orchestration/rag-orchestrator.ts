@@ -1,4 +1,7 @@
-import type { KnowledgeRequest, KnowledgeResponse } from '../../sdk/contracts/index.js';
+import type {
+  KnowledgeRequest,
+  KnowledgeResponse,
+} from '../../sdk/contracts/index.js';
 
 import { retrieveRagContext } from '../../knowledge/rag/index.js';
 

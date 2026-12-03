@@ -53,7 +53,10 @@ void describe('resolverKnowledgeBaseId', () => {
   void it('restaura a variável de ambiente original ao final', () => {
     const antes = process.env.KNOWLEDGE_BASE_ID_DEFAULT;
     env('123e4567-e89b-12d3-a456-426614174000');
-    assert.equal(resolverKnowledgeBaseId(), '123e4567-e89b-12d3-a456-426614174000');
+    assert.equal(
+      resolverKnowledgeBaseId(),
+      '123e4567-e89b-12d3-a456-426614174000',
+    );
     env(antes);
     assert.equal(
       process.env.KNOWLEDGE_BASE_ID_DEFAULT,

@@ -32,7 +32,8 @@ import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration
 
 type OnDelta = (delta: string) => void;
 
-const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const UUID_PATTERN =
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /**
  * Resolve o identificador da base de conhecimento a ser utilizada pelo
@@ -106,9 +107,8 @@ export class MessageProcessingService {
 
   private async getOrchestrator(): Promise<IAOrchestrator> {
     if (!this.orchestratorPromise) {
-      const module = await import(
-        '../../../../packages/omnia-ai/orchestration/index.js'
-      );
+      const module =
+        await import('../../../../packages/omnia-ai/orchestration/index.js');
       this.orchestratorPromise = Promise.resolve(new module.IAOrchestrator());
     }
     return this.orchestratorPromise;

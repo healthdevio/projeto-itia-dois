@@ -1,4 +1,7 @@
-import type { AIProviderRequest, AIProviderResponse } from '../../../chat-back/src/services/ai/provider.js';
+import type {
+  AIProviderRequest,
+  AIProviderResponse,
+} from '../../../chat-back/src/services/ai/provider.js';
 import { IAProvider } from './ia-provider.js';
 
 /**

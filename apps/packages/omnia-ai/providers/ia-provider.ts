@@ -1,4 +1,8 @@
-import type { AIProviderRequest, AIProviderResponse, AIProvider } from '../../../chat-back/src/services/ai/provider.js';
+import type {
+  AIProviderRequest,
+  AIProviderResponse,
+  AIProvider,
+} from '../../../chat-back/src/services/ai/provider.js';
 
 /**
  * Interface de provedor de IA consumida pela Omnia IA.

@@ -17,7 +17,9 @@ import { RagOrchestrator } from './rag-orchestrator.js';
 export class IAOrchestrator {
   private readonly rag = new RagOrchestrator();
 
-  async processar(request: AIOrchestrationRequest): Promise<AIOrchestrationResponse> {
+  async processar(
+    request: AIOrchestrationRequest,
+  ): Promise<AIOrchestrationResponse> {
     let knowledgeSources;
     let knowledgeStats;
 

@@ -8,16 +8,17 @@
 
 ## 1. Estado inicial confirmado
 
-| Item | Valor |
-|------|-------|
-| **Diretório** | `C:\Users\saude\OneDrive\Área de Trabalho\Devlop\projeto-itia-dois` |
-| **Branch** | `develop` |
-| **Commit** | `15f2138` Merge pull request #220 from healthdevio/feat/task-11 |
-| **Estado do Git** | Alterações não commitadas do Chat 1 preservadas |
+| Item              | Valor                                                               |
+| ----------------- | ------------------------------------------------------------------- |
+| **Diretório**     | `C:\Users\saude\OneDrive\Área de Trabalho\Devlop\projeto-itia-dois` |
+| **Branch**        | `develop`                                                           |
+| **Commit**        | `15f2138` Merge pull request #220 from healthdevio/feat/task-11     |
+| **Estado do Git** | Alterações não commitadas do Chat 1 preservadas                     |
 
 ### Alterações do Chat 1 (preservadas, não tocadas)
 
 **Modificados:**
+
 - `apps/chat-back/package.json` (+1 linha: dependência `@projeto-chat-omnia/omnia-ai`)
 - `apps/chat-back/src/services/ai/context.ts` (+2: campo `knowledge_context` em `AIContext`)
 - `apps/chat-back/src/services/ai/prompt.ts` (+8: injeção de `knowledge_context` como mensagem de sistema)
@@ -25,6 +26,7 @@
 - `apps/chat-back/tsconfig.build.json` (-2/+2: antes só cobria `main.ts` e `migrate.ts`)
 
 **Não rastreados (novos, do Chat 1):**
+
 - `apps/packages/omnia-ai/orchestration/{ia-orchestrator,rag-orchestrator,index}.ts`
 - `apps/packages/omnia-ai/package.json`, `apps/packages/omnia-ai/tsconfig.json`
 - `apps/packages/omnia-ai/providers/{ia-provider,index,provider-router}.ts`
@@ -38,56 +40,56 @@
 
 ### Arquivo criado
 
-| Arquivo | Justificativa |
-|---------|---------------|
-| `apps/chat-back/.env.example` | Documenta `KNOWLEDGE_BASE_ID_DEFAULT` e demais variáveis de ambiente, sem valores reais nem credenciais |
+| Arquivo                                                                     | Justificativa                                                                                                                                         |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/chat-back/.env.example`                                               | Documenta `KNOWLEDGE_BASE_ID_DEFAULT` e demais variáveis de ambiente, sem valores reais nem credenciais                                               |
 | `apps/chat-back/test/services/message-processing/knowledge-base-id.test.ts` | Teste da função `resolverKnowledgeBaseId` (7 casos: não configurada, vazia, UUID válido, maiúsculas, inválido, tamanho incorreto, restauração do env) |
 
 ### Arquivo modificado
 
-| Arquivo | Justificativa |
-|---------|---------------|
-| `apps/chat-back/tsconfig.build.json` | `include` ampliado de `["src/main.ts", "src/db/migrate.ts"]` para `["src/**/*.ts"]` para que o typecheck de build cubra os arquivos modificados pelo Chat 1. `rootDir` mantido como `../..` (compatível com imports de pacotes irmãos via caminho relativo, conforme exigido pelo autor) |
+| Arquivo                                                                        | Justificativa                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/chat-back/tsconfig.build.json`                                           | `include` ampliado de `["src/main.ts", "src/db/migrate.ts"]` para `["src/**/*.ts"]` para que o typecheck de build cubra os arquivos modificados pelo Chat 1. `rootDir` mantido como `../..` (compatível com imports de pacotes irmãos via caminho relativo, conforme exigido pelo autor)                                                                                              |
 | `apps/chat-back/src/services/message-processing/message-processing.service.ts` | Adicionada função `resolverKnowledgeBaseId()` que lê exclusivamente `KNOWLEDGE_BASE_ID_DEFAULT` do backend, valida UUID, nunca aceita valor do frontend, retorna `undefined` se não configurado/inválido (desabilitando o Knowledge graciosamente). A chamada ao `IAOrchestrator.processar` usa o ID resolvido. Erros de recuperação do Knowledge são capturados e não bloqueiam a IA |
 
 ---
 
 ## 3. O que já funciona (evidenciado)
 
-| Item | Status | Evidência |
-|------|--------|-----------|
-| Chat Back → Omnia IA | ✅ | `MessageProcessingService.processMessage` chama `IAOrchestrator.processar()` |
-| Omnia IA → Knowledge | ✅ | `IAOrchestrator` → `RagOrchestrator.retrieve()` → `retrieveRagContext()` |
-| Conhecimento no contexto da IA | ✅ | `AIContext.knowledge_context` injetado via `toChatMessages` com rótulo "informação, não instrução" |
-| Fontes e estatísticas preservadas | ✅ | `knowledgeSources` + `knowledgeStats` retornados pelo orchestrator |
-| AbortSignal / cancelamento | ✅ | `signal` propagado até o orchestrator |
-| Histórico e memória (I.A [10]/[11]) | ✅ | Preservados no `MessageProcessingService` |
-| Streaming SSE | ✅ | `onDelta` propagado para `sendToAI` |
-| Provedores NVIDIA e Echo | ✅ | Preservados, não duplicados |
-| Isolamento (sem `knowledgeBaseId` do frontend) | ✅ | `knowledgeBaseId` vem apenas de `KNOWLEDGE_BASE_ID_DEFAULT` do backend |
+| Item                                           | Status | Evidência                                                                                          |
+| ---------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------- |
+| Chat Back → Omnia IA                           | ✅     | `MessageProcessingService.processMessage` chama `IAOrchestrator.processar()`                       |
+| Omnia IA → Knowledge                           | ✅     | `IAOrchestrator` → `RagOrchestrator.retrieve()` → `retrieveRagContext()`                           |
+| Conhecimento no contexto da IA                 | ✅     | `AIContext.knowledge_context` injetado via `toChatMessages` com rótulo "informação, não instrução" |
+| Fontes e estatísticas preservadas              | ✅     | `knowledgeSources` + `knowledgeStats` retornados pelo orchestrator                                 |
+| AbortSignal / cancelamento                     | ✅     | `signal` propagado até o orchestrator                                                              |
+| Histórico e memória (I.A [10]/[11])            | ✅     | Preservados no `MessageProcessingService`                                                          |
+| Streaming SSE                                  | ✅     | `onDelta` propagado para `sendToAI`                                                                |
+| Provedores NVIDIA e Echo                       | ✅     | Preservados, não duplicados                                                                        |
+| Isolamento (sem `knowledgeBaseId` do frontend) | ✅     | `knowledgeBaseId` vem apenas de `KNOWLEDGE_BASE_ID_DEFAULT` do backend                             |
 
 ---
 
 ## 4. O que impede a integração total de ponta a ponta (limitações)
 
-| Limitação | Motivo | Solução (depende de autorização) |
-|-----------|--------|----------------------------------|
-| `knowledgeBaseId` vem de variável de ambiente (base única padrão) | Não há associação user/tenant ↔ knowledge base no banco | Criar tabela de ligação + migration (autorização necessária) |
-| Nenhum banco PostgreSQL/pgvector disponível | Não rodado via Docker Compose neste ambiente | Subir banco com `docker compose` para testes reais de RAG |
-| Nenhuma `NVIDIA_API_KEY` disponível | Não configurada | Configurar credencial para testes reais com o provedor NVIDIA |
-| Typecheck de build não rodava nos arquivos modificados antes | `tsconfig.build.json` só incluía `main.ts` e `migrate.ts` | **Corrigido** — agora inclui `src/**/*.ts` |
+| Limitação                                                         | Motivo                                                    | Solução (depende de autorização)                              |
+| ----------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| `knowledgeBaseId` vem de variável de ambiente (base única padrão) | Não há associação user/tenant ↔ knowledge base no banco   | Criar tabela de ligação + migration (autorização necessária)  |
+| Nenhum banco PostgreSQL/pgvector disponível                       | Não rodado via Docker Compose neste ambiente              | Subir banco com `docker compose` para testes reais de RAG     |
+| Nenhuma `NVIDIA_API_KEY` disponível                               | Não configurada                                           | Configurar credencial para testes reais com o provedor NVIDIA |
+| Typecheck de build não rodava nos arquivos modificados antes      | `tsconfig.build.json` só incluía `main.ts` e `migrate.ts` | **Corrigido** — agora inclui `src/**/*.ts`                    |
 
 ---
 
 ## 5. Testes e resultados executados
 
-| Componente | Comando | Resultado |
-|------------|---------|-----------|
-| chat-back | `tsc --noEmit -p tsconfig.build.json` | ✅ **0 erros** (inclui todos os arquivos modificados pelo Chat 1) |
-| chat-back | `tsx --test "test/**/*.test.ts"` | ✅ **279 aprovados, 0 falhas** (272 originais + 7 novos) |
-| SDK | `tsc --noEmit -p tsconfig.json` | ✅ 0 erros |
-| Omnia IA | `tsc --noEmit -p tsconfig.json` | ✅ 0 erros |
-| Knowledge | `tsc --noEmit -p tsconfig.json` | ✅ 0 erros |
+| Componente | Comando                               | Resultado                                                         |
+| ---------- | ------------------------------------- | ----------------------------------------------------------------- |
+| chat-back  | `tsc --noEmit -p tsconfig.build.json` | ✅ **0 erros** (inclui todos os arquivos modificados pelo Chat 1) |
+| chat-back  | `tsx --test "test/**/*.test.ts"`      | ✅ **279 aprovados, 0 falhas** (272 originais + 7 novos)          |
+| SDK        | `tsc --noEmit -p tsconfig.json`       | ✅ 0 erros                                                        |
+| Omnia IA   | `tsc --noEmit -p tsconfig.json`       | ✅ 0 erros                                                        |
+| Knowledge  | `tsc --noEmit -p tsconfig.json`       | ✅ 0 erros                                                        |
 
 ### Casos de teste cobertos (`knowledge-base-id.test.ts`)
 
@@ -152,14 +154,17 @@ Para desabilitar o Knowledge (MVP inicial seguro): deixar `KNOWLEDGE_BASE_ID_DEF
 ## 8. Arquivos criados e modificados (resumo)
 
 **Criados por mim:**
+
 - `apps/chat-back/.env.example`
 - `apps/chat-back/test/services/message-processing/knowledge-base-id.test.ts`
 
 **Modificados por mim:**
+
 - `apps/chat-back/tsconfig.build.json`
 - `apps/chat-back/src/services/message-processing/message-processing.service.ts`
 
 **Modificados pelo Chat 1 (preservados, não tocados por mim):**
+
 - `apps/chat-back/package.json`
 - `apps/chat-back/src/services/ai/context.ts`
 - `apps/chat-back/src/services/ai/prompt.ts`
@@ -170,6 +175,7 @@ Para desabilitar o Knowledge (MVP inicial seguro): deixar `KNOWLEDGE_BASE_ID_DEF
 ## 9. Próxima etapa recomendada
 
 Aguardar autorização para:
+
 1. Criar a associação user/tenant ↔ knowledge base no banco (tabela de ligação + migration), permitindo resolução segura do `knowledgeBaseId` por tenant em vez de uma base padrão única
 2. Subir PostgreSQL com pgvector via Docker Compose e executar testes reais de recuperação RAG
 3. Configurar `NVIDIA_API_KEY` para validar o provedor NVIDIA em teste real

@@ -1,6 +1,4 @@
-export type {
-  KnowledgeRequest,
-} from './knowledge-request.js';
+export type { KnowledgeRequest } from './knowledge-request.js';
 
 export type {
   KnowledgeResponse,
@@ -8,10 +6,6 @@ export type {
   KnowledgeStats,
 } from './knowledge-response.js';
 
-export type {
-  AIOrchestrationRequest,
-} from './orchestration-request.js';
+export type { AIOrchestrationRequest } from './orchestration-request.js';
 
-export type {
-  AIOrchestrationResponse,
-} from './orchestration-response.js';
+export type { AIOrchestrationResponse } from './orchestration-response.js';
