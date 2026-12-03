@@ -13,13 +13,6 @@ Este checklist reflete o repositório atual. Ele não confirma a existência ou 
 
 ## Antes de aplicar a stack
 
-- Confirmar os nós e constraints com `docker node ls`.
-- Confirmar que o nó que armazena o volume do Postgres está definido e protegido por backup externo.
-- Configurar as variáveis de ambiente necessárias no Portainer sem versionar valores secretos.
-- Configurar credenciais do registry para que os nós consigam baixar as imagens privadas.
-- Validar as imagens publicadas e os nomes dos serviços antes de atualizar a stack.
-- Configurar `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL` antes de liberar usuários reais; sem isso, endpoints protegidos retornam `401`.
-
 ## Dados persistentes
 
 O Postgres usa volume local no Swarm. A constraint atual aponta para `compute01`; se esse nó mudar ou ficar indisponível, o volume não acompanha automaticamente o serviço. Configure backup fora do nó e teste uma restauração antes de considerar o banco protegido.
@@ -27,3 +20,5 @@ O Postgres usa volume local no Swarm. A constraint atual aponta para `compute01`
 ## Variáveis
 
 O template `apps/docker/pw2c/stack.env.example` contém nomes e valores não secretos, com senha vazia para impedir cópia acidental de uma senha padrão. Nunca inclua valores reais de `POSTGRES_PASSWORD`, tokens do registry, token do Portainer ou `NVIDIA_API_KEY` no Git.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
