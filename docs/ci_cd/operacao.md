@@ -54,7 +54,7 @@ http://<host>:8080
 Prova a cadeia inteira: navegador → nginx → Backend → Postgres.
 
 ```powershell
-curl.exe -H "Authorization: Bearer <access-token>" http://<host>:8080/api/conversations/current
+curl.exe http://<host>:8080/api/conversations/current
 ```
 
 ```json
@@ -65,7 +65,7 @@ Para enviar uma mensagem, o corpo vai num arquivo — aspas em linha de comando 
 PowerShell não sobrevivem:
 
 ```powershell
-curl.exe -H "Authorization: Bearer <access-token>" -H "Content-Type: application/json" `
+curl.exe -H "Content-Type: application/json" `
   --data-binary "@C:\Users\Alec\mensagem.json" `
   http://<host>:8080/api/messages
 ```
