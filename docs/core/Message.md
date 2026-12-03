@@ -48,6 +48,8 @@ POST /api/messages
 
 ### Identidade
 
+A autenticação está desativada temporariamente. Todas as requisições usam a identidade compartilhada `anonymous`.
+
 ### Request Body
 
 O corpo da requisição deve conter o JSON no formato especificado acima, com `config` opcional.
