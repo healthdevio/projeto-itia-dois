@@ -13,24 +13,13 @@ Diferente da `message`, que é enviada para a AI, a `conversation` é **lida** p
 
 ---
 
-## Identidade e multi-usuário
+## Identidade e escopo temporário
 
-Toda conversa pertence a um usuário. Cada um tem a sua própria conversa ativa e o seu próprio histórico; um usuário nunca vê nem afeta a conversa de outro.
+O modelo de dados suporta separar conversas por usuário, mas a autenticação está
+desativada temporariamente. Todas as requisições recebem a identidade
+`anonymous`, portanto todos os clientes compartilham a mesma conversa ativa,
+histórico e sugestões. **Não existe isolamento entre clientes neste estado.**
 
-```bash
-```
-
-### O que o Core garante hoje
-
-Com a identidade resolvida, o isolamento é garantido em três camadas:
-
-| Garantia                                                   | Onde                                                     |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| Nenhum método do repositório pode ser chamado sem `userId` | `conversation-repository.ts`, `suggestion-repository.ts` |
-| Toda query filtra por `user_id`                            | `conversation-repository.ts`                             |
-| No máximo uma conversa ativa **por usuário**               | índice único no Postgres                                 |
-
-Isso cobre os efeitos colaterais: um erro no envio de um usuário muda o `state` da conversa **dele** apenas, e um `rotate` encerra **a sua** conversa, não a de ninguém mais. As sugestões herdam o mesmo escopo pela conversa — ver [Suggestion.md](./Suggestion.md#identidade-e-multi-usuário).
 
 ---
 
@@ -38,7 +27,7 @@ Isso cobre os efeitos colaterais: um erro no envio de um usuário muda o `state`
 
 ### `GET /api/conversations/current`
 
-Entrega a conversa atual **do usuário** para a interface.
+Entrega a conversa atual compartilhada para a interface.
 
 **URL completa:** `http://localhost:3001/api/conversations/current`
 
@@ -132,7 +121,7 @@ Variante enxuta de `/current`: devolve **apenas** a conversa ativa, sem o `histo
 
 ### `POST /api/conversations/rotate`
 
-Encerra a conversa em andamento **do usuário** — que passa a integrar o `history` dele — e cria uma nova conversa ativa, já no estado `idle`. Não afeta a conversa de nenhum outro usuário.
+Encerra a conversa compartilhada atual e cria uma nova conversa ativa, já no estado `idle`. Todos os clientes passam a utilizar essa nova conversa.
 
 | Código | Descrição                        |
 | ------ | -------------------------------- |
@@ -392,6 +381,6 @@ meio da digitação. Ver
 - [ ] Streaming da resposta, para a AI aparecer token a token
 - [ ] Circuit breaker para o provider (hoje só há timeout)
 - [ ] Resumo automático de conversas longas em vez de truncamento
-- [ ] Autenticação de verdade: validar token e derivar `user_id` de um subject, em vez de confiar no header
+- [ ] Implementar o novo mecanismo de autenticação e reativar o isolamento por usuário
 
 > **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.
