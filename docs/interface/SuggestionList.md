@@ -33,6 +33,9 @@ A fonte é `GET /api/suggestions`, cujo envelope é:
 }
 ```
 
+Nesta task os dados vêm de um adaptador mock (ver
+A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+
 ## Props
 
 ```ts
@@ -75,4 +78,7 @@ chamada a `DELETE /api/suggestions`: isso depende do transporte REST.
 
 ## Pendências
 
-> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
+- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- `POST`/`DELETE /api/suggestions` não são chamados por esta task.
+- Integração dos estados `thinking`/`error` com o Core.
+- Testes de Interface (o projeto ainda não tem framework configurado).
