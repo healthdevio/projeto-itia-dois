@@ -110,9 +110,6 @@ location ~ ^/health(?:/ready|/live)?$ {
 }
 ```
 
-O comentário do topo do arquivo também foi corrigido: ele afirmava que o Core
-confiava no header cru `X-User-Id`, quando hoje ele valida JWT OIDC.
-
 > Não foi possível executar `nginx -t` localmente porque o daemon do Docker
 > estava desligado. A sintaxe usa os mesmos recursos já presentes no bloco
 > `/api/` (`resolver`, variável de upstream e `$request_uri`).
@@ -149,9 +146,6 @@ Estava descrevendo um estado antigo:
 | Sem tools nem Host                   | Cobertura de `services/tools/*` e `host-integration`  |
 
 ### 4.3 README do backend
-
-Era o boilerplate do NestJS. Foi reescrito com stack, requisitos, variáveis de
-ambiente, endpoints, identidade OIDC, banco/migrations, scripts e estrutura.
 
 ### 4.4 `fluxo-git-e-contexto.md`
 
@@ -232,3 +226,5 @@ Detalhes em [Lint e Node no CI](../ci_cd/lint-e-node-no-ci.md). Resumo:
 - [Contrato HostIntegration](HostIntegration.md)
 - [Testes automatizados](../estrutura/testes.md)
 - [Integração contínua](../estrutura/ci.md)
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
