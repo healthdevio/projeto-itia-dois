@@ -1,0 +1,15 @@
+{
+  "name": "@projeto-chat-omnia/sdk",
+  "version": "0.0.1",
+  "description": "Contratos compartilhados entre pacotes do Chat Omnia",
+  "private": true,
+  "main": "./index.js",
+  "type": "module",
+  "scripts": {
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}
