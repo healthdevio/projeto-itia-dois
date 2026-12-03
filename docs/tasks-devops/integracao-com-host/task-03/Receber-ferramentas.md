@@ -24,25 +24,6 @@ catálogo em task posterior; nesta task nada é conectado ao fluxo de mensagens.
 
 ## Fluxo
 
-```text
-JWT OIDC -> IdentityGuard -> RequestIdentity (userId, tenantId?)
-                                   |
-                                   v
-HostToolCatalogService.getAvailableTools(identity, conversationId, signal?)
-                                   |
-                                   v
-HostContextService.load -> HostIntegration.loadConversationContext
-                                   |
-                                   v
-parseHostConversationContext (validação, limites, duplicados, permissões)
-                                   |
-                                   v
-Ajv: schema compilável? -> authorizeToolCall: grants suficientes?
-                                   |
-                                   v
-{ tools, chat_context, discarded, identity, conversationId }
-```
-
 ## Componentes
 
 | Arquivo                                          | Papel                                                             |
@@ -57,12 +38,6 @@ Ajv: schema compilável? -> authorizeToolCall: grants suficientes?
 | `src/services/tools/tool-authorization.ts`       | Decisão de autorização reutilizada (`authorizeToolCall`)          |
 
 ## Identidade
-
-O parâmetro é `RequestIdentity`, preenchido pelo `IdentityGuard` a partir do JWT
-OIDC validado. O serviço converte internamente para `HostPrincipal` via
-`HostContextService`, exatamente como no recebimento de contexto. Nenhum dado do
-cliente — corpo, headers, `chat_context` ou texto da IA — pode construir o
-principal nem acrescentar grants.
 
 ## Política de filtragem
 
@@ -179,12 +154,6 @@ Nada disso está ligado nesta task: `POST /api/messages`, `AIContext`,
 
 ## Fora do escopo desta task
 
-- executar ferramentas no Host ou ligar chamadas ao provider de IA;
-- escolher transporte, protocolo ou autenticação serviço-a-serviço;
-- alterar endpoints públicos, OIDC, Docker, workflows ou frontend;
-- persistir auditoria/cache em banco;
-- adicionar dependências (Ajv já existia).
-
 ## Validação realizada
 
 Executada nesta branch, antes de qualquer commit:
@@ -197,3 +166,5 @@ Executada nesta branch, antes de qualquer commit:
 - `npm run format:check` na raiz — passou, após formatar somente os arquivos
   alterados;
 - `git diff --check` — sem erros.
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
