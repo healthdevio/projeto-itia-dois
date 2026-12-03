@@ -1,27 +1,37 @@
 FROM node:26-alpine AS build
 
+# O build espelha o layout do repositorio (apps/chat-back + apps/packages)
+# porque o tsconfig.build.json usa rootDir na raiz e o chat-back importa os
+# pacotes compartilhados por caminho relativo.
 WORKDIR /app
 
-COPY apps/chat-back/package.json apps/chat-back/package-lock.json ./
+COPY apps/chat-back/package.json apps/chat-back/package-lock.json ./apps/chat-back/
+COPY apps/packages/knowledge/package.json apps/packages/knowledge/package-lock.json ./apps/packages/knowledge/
 
-RUN npm ci
+RUN cd apps/chat-back && npm ci
+RUN cd apps/packages/knowledge && npm ci
 
-COPY apps/chat-back/tsconfig.json apps/chat-back/tsconfig.build.json apps/chat-back/nest-cli.json ./
-COPY apps/chat-back/src ./src
+COPY apps/chat-back/tsconfig.json apps/chat-back/tsconfig.build.json apps/chat-back/nest-cli.json ./apps/chat-back/
+COPY apps/chat-back/src ./apps/chat-back/src
+COPY apps/packages ./apps/packages
 
-RUN npm run build
+RUN cd apps/chat-back && npm run build
+
+# ---------------------------------------------------------------------------
 
 FROM node:26-alpine AS deps
 
 WORKDIR /app
 
-COPY apps/chat-back/package.json apps/chat-back/package-lock.json ./
+COPY apps/chat-back/package.json apps/chat-back/package-lock.json ./apps/chat-back/
 
-RUN npm ci --omit=dev && npm cache clean --force
+RUN cd apps/chat-back && npm ci --omit=dev && npm cache clean --force
+
+# ---------------------------------------------------------------------------
 
 FROM node:26-alpine AS runtime
 
-WORKDIR /app
+WORKDIR /app/apps/chat-back
 
 # pg_isready vem do postgresql-client e serve ao entrypoint esperar o banco.
 # Sem isso o entrypoint morre antes de tentar a conexao.
@@ -32,10 +42,10 @@ RUN apk add --no-cache postgresql-client \
 ENV NODE_ENV=production \
     CORE_PORT=80
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
+COPY --from=deps /app/apps/chat-back/node_modules ./node_modules
+COPY --from=build /app/apps/chat-back/dist ./dist
 COPY apps/chat-back/drizzle ./drizzle
-COPY apps/chat-back/package.json ./
+COPY apps/chat-back/package.json ./package.json
 COPY apps/docker/entrypoint.sh /entrypoint.sh
 
 RUN chmod +x /entrypoint.sh
