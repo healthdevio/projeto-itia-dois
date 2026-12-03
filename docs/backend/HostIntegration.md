@@ -34,13 +34,6 @@ Nenhuma das duas operações resolve com sucesso vazio para representar falha.
 
 ## Identidade e confiança
 
-O Core constrói `HostPrincipal` somente após validar o JWT OIDC. `user_id`
-corresponde ao subject verificado e `tenant_id`, quando presente, vem do claim
-configurado. O adaptador mapeia esses valores da identidade verificada do Core;
-o navegador nunca constrói o `HostPrincipal`. Valores enviados pelo navegador
-em headers, corpo, contexto ou argumentos de ferramenta não substituem essa
-identidade.
-
 O adaptador encaminha ao Host a identidade verificada usando autenticação
 serviço-a-serviço apropriada ao ambiente. Segredos e tokens de serviço ficam no
 backend. O Host deve verificar novamente a autorização no momento da execução
@@ -308,13 +301,6 @@ versão implementa.
 
 ## Fluxo e responsabilidades
 
-```text
-Cliente --JWT OIDC--> Core --identidade verificada--> Adaptador do Host
-                                                    <-- contexto + ferramentas
-Core --mensagem, contexto e ferramentas--> provider de IA
-Core --validação/autorização--> Adaptador do Host --execução--> Sistema Host
-```
-
 - **Host:** fonte de contexto e permissões; declara ferramentas e executa as
   operações de negócio, revalidando a autorização.
 - **Core:** valida identidade, limita o escopo, valida argumentos e permissões,
@@ -356,3 +342,5 @@ persistente. O registro do adaptador concreto é o ponto de substituição em
 - [Task 08 — Permitir execução autorizada](../tasks-devops/tools-e-seguranca/task-08/Permitir-execucao-autorizada.md)
 - [Task 03 — Receber ferramentas](../tasks-devops/integracao-com-host/task-03/Receber-ferramentas.md)
 - [Task 04 — Executar ferramenta](../tasks-devops/integracao-com-host/task-04/Executar-ferramenta.md)
+
+> **Estado temporário de autenticação:** as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até a nova autenticação ser implementada.
