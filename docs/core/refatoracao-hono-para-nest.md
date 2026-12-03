@@ -20,7 +20,7 @@ mudou foi a camada HTTP.
 | --------------------------------- | -------------------------------------- |
 | `src/index.ts` com `new Hono()`   | `src/main.ts` com `NestFactory.create` |
 | Rotas em `src/routes/*.ts`        | Controllers em `src/controllers/*.ts`  |
-| `c.get('userId')`                 | `request.identity` populado pelo guard |
+| `c.get('userId')`                 | `ANONYMOUS_IDENTITY` temporária        |
 | `app.route('/api/...', rotas)`    | `@Controller('api/...')`               |
 | `serve({ fetch: app.fetch })`     | `app.listen(port)`                     |
 | `entrypoint.sh` → `dist/index.js` | `entrypoint.sh` → `dist/main.js`       |
@@ -127,13 +127,11 @@ os consumidores existentes.
 
 ### Identidade
 
-`src/middleware/identity.ts` deixou de exportar o middleware Hono `identity` e
-mantidas:
-
-- HTTPS obrigatório para o issuer em produção.
-- Headers `X-User-Id` / `X-Tenant-Id` continuam ignorados.
-
-lugar de `c.get('userId')` / `c.get('tenantId')`.
+A autenticação foi removida. Os controllers não usam mais guards; o decorator
+`@Identity()` fornece a identidade temporária `ANONYMOUS_IDENTITY` com
+`userId: 'anonymous'`. Todas as chamadas são públicas e compartilham os mesmos
+dados de conversa e sugestões. O novo mecanismo de autenticação deverá restaurar
+o isolamento por usuário.
 
 ### Bootstrap
 
