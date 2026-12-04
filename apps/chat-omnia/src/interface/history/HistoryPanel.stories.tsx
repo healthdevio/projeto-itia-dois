@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
 import HistoryPanel from './HistoryPanel';
 import {
   historicoCarregando,
@@ -20,22 +21,32 @@ const meta = {
     },
   },
   argTypes: {
-    data: { control: false },
-    isOpen: { control: 'boolean' },
-    onToggle: { control: false },
+    data: {
+      control: false,
+      description: 'Fixture definida pela story.',
+    },
+    isOpen: {
+      control: 'boolean',
+      description: 'Exibe ou recolhe a lista do histórico.',
+      table: { defaultValue: { summary: 'true' } },
+    },
+    onToggle: {
+      control: false,
+      description: 'Ação registrada na aba Actions.',
+    },
   },
 } satisfies Meta<typeof HistoryPanel>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const ComItens: Story = {
-  args: { data: historicoExemplo, isOpen: true, onToggle: () => {} },
+  args: { data: historicoExemplo, isOpen: true, onToggle: fn() },
 };
 export const Vazio: Story = {
-  args: { data: historicoVazio, isOpen: true, onToggle: () => {} },
+  args: { data: historicoVazio, isOpen: true, onToggle: fn() },
 };
 export const Carregando: Story = {
-  args: { data: historicoCarregando, isOpen: true, onToggle: () => {} },
+  args: { data: historicoCarregando, isOpen: true, onToggle: fn() },
 };
 export const Erro: Story = {
-  args: { data: historicoErro, isOpen: true, onToggle: () => {} },
+  args: { data: historicoErro, isOpen: true, onToggle: fn() },
 };

@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useRef } from 'react';
+import { fn } from 'storybook/test';
+import { useRef, type ComponentProps } from 'react';
 import MiniChat from './MiniChat';
+import { CONVERSATION_STATES } from '../../types/chat-contracts';
 import {
   feedbackVazio,
   historicoExemplo,
@@ -11,7 +13,6 @@ import {
   sugestoesExemplo,
   sugestoesVazias,
 } from '../fixtures/chatFixtures';
-import type { ChatViewState } from '../../types/chat-contracts';
 
 const meta = {
   title: 'Chat/Painel compacto',
@@ -29,71 +30,85 @@ const meta = {
   argTypes: {
     state: {
       control: 'select',
-      options: ['greeting', 'idle', 'streaming', 'success', 'error'],
+      options: [...CONVERSATION_STATES, 'greeting'],
+      description: 'Estado real da conversa ou saudação visual.',
+      table: { defaultValue: { summary: 'greeting' } },
     },
-    messages: { control: false },
-    suggestions: { control: false },
-    history: { control: false },
+    isExpanded: { control: false, description: 'Mantém este painel compacto.' },
+    onToggleExpanded: {
+      control: false,
+      description: 'Ação registrada na aba Actions.',
+    },
+    onClose: { control: false, description: 'Ação registrada na aba Actions.' },
+    panelId: { control: false, description: 'ID do painel de demonstração.' },
+    inputRef: { control: false, description: 'Referência interna do campo.' },
+    messages: {
+      control: false,
+      description: 'Fixture definida pela story.',
+    },
+    onSendMessage: {
+      control: false,
+      description: 'Ação registrada na aba Actions, sem envio real.',
+    },
+    suggestions: {
+      control: false,
+      description: 'Fixture definida pela story.',
+    },
+    onSelectSuggestion: {
+      control: false,
+      description: 'Ação registrada na aba Actions, sem envio real.',
+    },
+    history: {
+      control: false,
+      description: 'Fixture sintética de histórico.',
+    },
+    newConversation: {
+      control: false,
+      description: 'Callbacks de demonstração, sem criar conversa.',
+    },
+    feedbackStates: {
+      control: false,
+      description: 'Estados sintéticos de feedback das mensagens.',
+    },
+    onFeedback: {
+      control: false,
+      description: 'Ação registrada na aba Actions, sem persistir feedback.',
+    },
   },
 } satisfies Meta<typeof MiniChat>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Preview({
-  state = 'greeting',
-  messages = [],
-  suggestions = sugestoesVazias,
-}: {
-  state?: ChatViewState;
-  messages?: typeof mensagensExemplo;
-  suggestions?: typeof sugestoesExemplo;
-}) {
+function Preview(args: ComponentProps<typeof MiniChat>) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   return (
     <div
-      id="mini-story-panel"
+      id={args.panelId}
       className="relative h-[384px] w-[320px] overflow-hidden border bg-background"
     >
-      <MiniChat
-        isExpanded={false}
-        onToggleExpanded={() => {}}
-        onClose={() => {}}
-        panelId="mini-story-panel"
-        inputRef={inputRef}
-        messages={messages}
-        onSendMessage={() => {}}
-        state={state}
-        suggestions={suggestions}
-        onSelectSuggestion={() => {}}
-        history={historicoExemplo}
-        newConversation={{ onStart: () => {}, isStarting: false }}
-        feedbackStates={feedbackVazio}
-        onFeedback={() => {}}
-      />
+      <MiniChat {...args} inputRef={inputRef} />
     </div>
   );
 }
 const baseArgs = {
   isExpanded: false,
-  onToggleExpanded: () => {},
-  onClose: () => {},
+  onToggleExpanded: fn(),
+  onClose: fn(),
   panelId: 'mini-story-panel',
   inputRef: { current: null },
   messages: [],
-  onSendMessage: () => {},
-  state: 'greeting' as ChatViewState,
+  onSendMessage: fn(),
+  state: 'greeting',
   suggestions: sugestoesVazias,
-  onSelectSuggestion: () => {},
+  onSelectSuggestion: fn(),
   history: historicoExemplo,
-  newConversation: { onStart: () => {}, isStarting: false },
+  newConversation: { onStart: fn(), isStarting: false },
   feedbackStates: feedbackVazio,
-  onFeedback: () => {},
-};
+  onFeedback: fn(),
+} satisfies ComponentProps<typeof MiniChat>;
 export const VazioESaudacao: Story = {
   args: baseArgs,
-  render: ({ state, messages, suggestions }) => (
-    <Preview state={state} messages={messages} suggestions={suggestions} />
-  ),
+  render: (args) => <Preview {...args} />,
 };
 export const ConversaCurta: Story = {
   args: {
@@ -102,9 +117,7 @@ export const ConversaCurta: Story = {
     messages: mensagensExemplo,
     suggestions: sugestoesExemplo,
   },
-  render: ({ state, messages, suggestions }) => (
-    <Preview state={state} messages={messages} suggestions={suggestions} />
-  ),
+  render: (args) => <Preview {...args} />,
 };
 export const ConversaLongaComRolagem: Story = {
   args: {
@@ -113,9 +126,7 @@ export const ConversaLongaComRolagem: Story = {
     messages: mensagensLongas,
     suggestions: sugestoesExemplo,
   },
-  render: ({ state, messages, suggestions }) => (
-    <Preview state={state} messages={messages} suggestions={suggestions} />
-  ),
+  render: (args) => <Preview {...args} />,
 };
 export const Carregando: Story = {
   args: {
@@ -124,9 +135,7 @@ export const Carregando: Story = {
     messages: mensagensExemplo,
     suggestions: sugestoesCarregando,
   },
-  render: ({ state, messages, suggestions }) => (
-    <Preview state={state} messages={messages} suggestions={suggestions} />
-  ),
+  render: (args) => <Preview {...args} />,
 };
 export const Erro: Story = {
   args: {
@@ -135,7 +144,5 @@ export const Erro: Story = {
     messages: mensagensExemplo,
     suggestions: sugestoesErro,
   },
-  render: ({ state, messages, suggestions }) => (
-    <Preview state={state} messages={messages} suggestions={suggestions} />
-  ),
+  render: (args) => <Preview {...args} />,
 };

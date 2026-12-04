@@ -14,7 +14,12 @@ const meta = {
       },
     },
   },
-  argTypes: { conversation: { control: false } },
+  argTypes: {
+    conversation: {
+      control: false,
+      description: 'Fixture de conversa sintética definida pela story.',
+    },
+  },
 } satisfies Meta<typeof HistoryItem>;
 export default meta;
 type Story = StoryObj<typeof meta>;

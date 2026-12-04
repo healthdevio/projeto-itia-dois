@@ -13,7 +13,6 @@ const meta = {
       },
     },
   },
-  argTypes: {},
 } satisfies Meta<typeof LoadingIndicator>;
 export default meta;
 type Story = StoryObj<typeof meta>;

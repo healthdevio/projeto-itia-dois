@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect, useRef, useState } from 'react';
+import { fn } from 'storybook/test';
+import { useEffect, useRef } from 'react';
 import FloatingChatButton from './FloatingChatButton';
 
 const meta = {
@@ -18,16 +19,23 @@ const meta = {
     isOpen: {
       control: 'boolean',
       description: 'Indica se o painel está aberto.',
+      table: { defaultValue: { summary: 'false' } },
     },
-    onClick: { control: false },
-    panelId: { control: 'text' },
+    onClick: {
+      control: false,
+      description: 'Ação registrada na aba Actions, sem abrir o app.',
+    },
+    panelId: {
+      control: false,
+      description: 'ID do elemento associado ao botão.',
+    },
   },
 } satisfies Meta<typeof FloatingChatButton>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Fechado: Story = {
-  args: { isOpen: false, panelId: 'chat-story', onClick: () => {} },
+  args: { isOpen: false, panelId: 'chat-story', onClick: fn() },
   render: (args) => (
     <div id="chat-story">
       <FloatingChatButton {...args} />
@@ -35,7 +43,7 @@ export const Fechado: Story = {
   ),
 };
 export const Aberto: Story = {
-  args: { isOpen: true, panelId: 'chat-story', onClick: () => {} },
+  args: { isOpen: true, panelId: 'chat-story', onClick: fn() },
   render: (args) => (
     <div id="chat-story">
       <FloatingChatButton {...args} />
@@ -44,7 +52,7 @@ export const Aberto: Story = {
   parameters: { viewport: { defaultViewport: 'desktop' } },
 };
 export const FocoVisivel: Story = {
-  args: { isOpen: false, panelId: 'chat-story', onClick: () => {} },
+  args: { isOpen: false, panelId: 'chat-story', onClick: fn() },
   render: () => <FocusButton />,
   parameters: {
     docs: {
@@ -57,17 +65,16 @@ export const FocoVisivel: Story = {
 };
 
 function FocusButton() {
-  const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => buttonRef.current?.focus(), []);
   return (
     <div>
-      <div id="chat-story" hidden={!isOpen} />
+      <div id="chat-story" />
       <FloatingChatButton
         ref={buttonRef}
-        isOpen={isOpen}
+        isOpen={false}
         panelId="chat-story"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={fn()}
       />
     </div>
   );

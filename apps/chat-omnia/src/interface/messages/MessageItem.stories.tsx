@@ -14,12 +14,33 @@ const meta = {
     },
   },
   argTypes: {
-    author: { control: 'inline-radio', options: ['user', 'omnia'] },
-    content: { control: 'text' },
-    date: { control: 'text' },
-    message_id: { control: 'text' },
-    feedback: { control: false },
-    onFeedback: { control: false },
+    author: {
+      control: 'inline-radio',
+      options: ['user', 'omnia'],
+      description: 'Autor da mensagem.',
+      table: { defaultValue: { summary: 'user' } },
+    },
+    content: {
+      control: 'text',
+      description:
+        'Conteúdo renderizado como texto, inclusive caracteres especiais.',
+    },
+    date: {
+      control: 'text',
+      description: 'Data opcional em formato ISO.',
+    },
+    message_id: {
+      control: 'text',
+      description: 'Identificador da mensagem.',
+    },
+    feedback: {
+      control: false,
+      description: 'Estado de avaliação omitido neste exemplo.',
+    },
+    onFeedback: {
+      control: false,
+      description: 'Callback opcional de avaliação.',
+    },
   },
 } satisfies Meta<typeof MessageItem>;
 export default meta;
