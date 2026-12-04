@@ -9,6 +9,7 @@ const meta = {
   title: 'Chat/Estados',
   component: ChatStateView,
   tags: ['autodocs'],
+  args: { state: 'greeting', mensagensCount: 0 },
   parameters: {
     docs: {
       description: {
@@ -18,8 +19,17 @@ const meta = {
     },
   },
   argTypes: {
-    state: { control: 'select', options: [...CONVERSATION_STATES, 'greeting'] },
-    mensagensCount: { control: { type: 'number', min: 0 } },
+    state: {
+      control: 'select',
+      options: [...CONVERSATION_STATES, 'greeting'],
+      description: 'Estado real da conversa ou saudação visual.',
+      table: { defaultValue: { summary: 'greeting' } },
+    },
+    mensagensCount: {
+      control: { type: 'number', min: 0 },
+      description: 'Quantidade de mensagens já exibidas.',
+      table: { defaultValue: { summary: '0' } },
+    },
   },
 } satisfies Meta<typeof ChatStateView>;
 export default meta;

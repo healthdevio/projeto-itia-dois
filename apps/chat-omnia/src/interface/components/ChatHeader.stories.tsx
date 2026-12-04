@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
+import { fn } from 'storybook/test';
 import ChatHeader from './ChatHeader';
 
 const meta = {
@@ -15,20 +16,33 @@ const meta = {
     },
   },
   argTypes: {
-    isExpanded: { control: 'boolean' },
-    onToggleExpanded: { control: false },
-    onClose: { control: false },
-    panelId: { control: 'text' },
-    newConversation: { control: false },
+    isExpanded: {
+      control: 'boolean',
+      description: 'Alterna entre o painel compacto e o expandido.',
+      table: { defaultValue: { summary: 'false' } },
+    },
+    onToggleExpanded: {
+      control: false,
+      description: 'Ação registrada na aba Actions.',
+    },
+    onClose: { control: false, description: 'Ação registrada na aba Actions.' },
+    panelId: {
+      control: false,
+      description: 'ID do painel associado ao controle de expansão.',
+    },
+    newConversation: {
+      control: false,
+      description: 'Callbacks de demonstração; não iniciam uma conversa real.',
+    },
   },
 } satisfies Meta<typeof ChatHeader>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 const base = {
-  onToggleExpanded: () => {},
-  onClose: () => {},
+  onToggleExpanded: fn(),
+  onClose: fn(),
   panelId: 'chat-header-story-panel',
-  newConversation: { onStart: () => {}, isStarting: false },
+  newConversation: { onStart: fn(), isStarting: false },
 };
 const Preview = (args: ComponentProps<typeof ChatHeader>) => (
   <div id="chat-header-story-panel">
