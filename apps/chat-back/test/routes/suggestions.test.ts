@@ -6,8 +6,7 @@ import request from 'supertest';
 
 import { createTestApp } from '../helpers/nest-app.js';
 
-// Identidade e validação de corpo, sem tocar o banco. O caminho de sucesso
-// fica para o smoke test (`npm run smoke`).
+// Identidade e validação de corpo, sem tocar o banco.
 let app: INestApplication;
 
 before(async () => {

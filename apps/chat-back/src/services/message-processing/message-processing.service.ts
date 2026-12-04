@@ -27,7 +27,6 @@ import {
 import { isHostContextEnabled } from '../host/host-context.config.js';
 import { HostContextService } from '../host/host-context.service.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
-import type { AIOrchestrationRequest } from '../../../../packages/sdk/contracts/index.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 
 type OnDelta = (delta: string) => void;
