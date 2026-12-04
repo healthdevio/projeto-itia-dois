@@ -236,29 +236,18 @@ export class MessageProcessingService {
       aiResponse = {
         response: '',
         suggestions: [],
+        knowledgeContext: undefined,
         knowledgeSources: undefined,
         knowledgeStats: undefined,
       };
     }
 
-    const knowledgeSources = aiResponse.knowledgeSources ?? [];
+    // O Knowledge já devolve o contexto montado (cabeçalho, numeração,
+    // orçamento de caracteres e truncamento). Repassamos esse texto
+    // diretamente ao prompt, sem remontá-lo a partir das fontes.
     const contextoComConhecimento: typeof contextoComMemoria = {
       ...contextoComMemoria,
-      knowledge_context:
-        knowledgeSources.length > 0
-          ? knowledgeSources
-              .map((s: unknown) => {
-                const src = s as {
-                  rank: number;
-                  documentTitle: string;
-                  documentSource: string | null;
-                  similarity: number;
-                  content: string;
-                };
-                return `[${src.rank}] ${src.documentTitle}: ${src.content}`;
-              })
-              .join('\n\n')
-          : '',
+      knowledge_context: aiResponse.knowledgeContext ?? '',
     };
 
     const provedorResposta = await sendToAI({
