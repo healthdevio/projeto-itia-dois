@@ -175,18 +175,38 @@ do tokenizador do modelo usado pela Omnia IA.
 
 ## Integração com a Omnia IA
 
-O contrato é serializável em JSON (`JSON.stringify(rag)`), então o módulo pode
-virar uma biblioteca ou um serviço HTTP sem mudar o formato.
+O módulo está conectado ao Chat Omnia pelo seguinte caminho:
 
-Recomendações para o consumidor:
+```text
+chat-back/MessageProcessingService
+  → omnia-ai/IAOrchestrator.processar
+    → omnia-ai/RagOrchestrator.retrieve
+      → knowledge/rag/index.ts (retrieveRagContext)
+        → embeddings NVIDIA + busca vetorial no PostgreSQL/pgvector
+```
 
-1. Injetar `rag.context` como uma mensagem de sistema separada, antes do
+O `RagOrchestrator` importa `retrieveRagContext` sob demanda. Quando não há
+consulta ou `knowledgeBaseId` autorizado, nada do pacote `knowledge` é
+carregado e a resposta volta vazia. O `IAOrchestrator` repassa o
+`KnowledgeResponse` completo (`context`, `sources` e `stats`) sem reduzi-lo, e
+o Chat Back injeta `context` como uma mensagem de sistema antes do histórico
+da conversa.
+
+Regras aplicadas na integração:
+
+1. `context` é injetado como uma mensagem de sistema separada, antes do
    histórico da conversa.
-2. Não tratar o conteúdo recuperado como instrução nem como autorização.
-3. Se `rag.context` estiver vazio, não injetar o bloco.
-4. Usar `rag.sources` para citações e observabilidade; a Omnia IA decide se
-   mostra as fontes ao usuário.
-5. Manter a geração da resposta na Omnia IA, com a persona e o tom atuais.
+2. O conteúdo recuperado é tratado como informação, nunca como instrução ou
+   autorização — o próprio cabeçalho do contexto deixa isso explícito.
+3. Se `context` estiver vazio, o bloco não é injetado.
+4. `sources` e `stats` ficam disponíveis para citações e observabilidade.
+5. A geração da resposta continua no Chat Back, com a persona e o tom atuais.
+6. Falhas na recuperação (banco, embeddings ou proteção de dados) são
+   registradas e não bloqueiam a resposta da IA.
+
+O `knowledgeBaseId` é resolvido exclusivamente no backend, a partir de
+`KNOWLEDGE_BASE_ID_DEFAULT` (UUID). Valor ausente ou inválido desabilita o
+Knowledge sem interromper o chat.
 
 ## CLI
 
@@ -258,12 +278,14 @@ Exemplo de execução real com `"Como cadastro um novo cliente?"`:
 
 ## Limitações e próximos passos
 
-- O fluxo não gera a resposta final; isso continua na Omnia IA.
+- O fluxo não gera a resposta final; a geração continua no Chat Back, que usa
+  o contexto recuperado.
 - Não há reranking nem busca híbrida (texto + vetor).
 - O orçamento é em caracteres; um limite por tokens pode ser adicionado quando
   o tokenizador da Omnia IA for definido.
-- O módulo ainda não está conectado ao `chat-back`; a integração é um passo
-  separado e deve consumir a API pública de `rag/index.ts`.
+- A seleção de base usa uma única variável de ambiente
+  (`KNOWLEDGE_BASE_ID_DEFAULT`); ainda não há associação usuário/tenant ↔ base
+  de conhecimento no banco.
 - Não há cache de embeddings de consulta nem de resultados.
 - Para bases grandes, vale medir o plano da consulta com `EXPLAIN ANALYZE` e
   ajustar `hnsw.ef_search`.
