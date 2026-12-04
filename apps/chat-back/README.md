@@ -101,13 +101,13 @@ npm run db:studio    # abre o Drizzle Studio
 | `npm run build`      | Compila com `tsconfig.build.json`                   |
 | `npm run typecheck`  | `tsc --noEmit -p tsconfig.build.json` (só produção) |
 | `npm run lint`       | Oxlint com análise de tipos em `src/` e `test/`     |
-| `npm test`           | 122 testes com `node:test` via `tsx`                |
+| `npm test`           | 279 testes com `node:test` via `tsx`                |
 | `npm run test:e2e`   | 1 teste e2e com Vitest + supertest                  |
 | `npm run format`     | Prettier em `src/` e `test/`                        |
 
-O CI de backend roda `typecheck`, `test` e `build`; o `lint` ainda é local. Para
-checar também os testes, use `npx tsc --noEmit -p tsconfig.test.json`
-(veja [`docs/estrutura/testes.md`](../../docs/estrutura/testes.md)).
+O CI de backend roda `typecheck`, `lint`, `test` e `build`. Para checar os tipos
+dos testes, use `npx tsc --noEmit -p tsconfig.test.json` (veja
+[`docs/estrutura/testes.md`](../../docs/estrutura/testes.md)).
 
 ## Estrutura
 

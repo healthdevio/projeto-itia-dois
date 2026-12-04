@@ -23,6 +23,7 @@ export const chatRequestSchema = messageSchema.extend({
     .transform((value) =>
       value
         .replace(/\r\n|\r|\n/g, ' ')
+        // eslint-disable-next-line no-control-regex -- remove controles de request_id não confiáveis
         .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
         .trim(),
     )

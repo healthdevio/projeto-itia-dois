@@ -6,8 +6,7 @@ import request from 'supertest';
 
 import { createTestApp } from '../helpers/nest-app.js';
 
-// Cobre o que a rota decide antes de gravar e chamar a AI. O resto depende do
-// Postgres e fica para o smoke test (`npm run smoke`).
+// Cobre o que a rota decide antes de gravar e chamar a AI.
 let app: INestApplication;
 
 before(async () => {

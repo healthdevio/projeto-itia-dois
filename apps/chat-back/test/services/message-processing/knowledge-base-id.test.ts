@@ -3,8 +3,6 @@ import { describe, it } from 'node:test';
 
 import { resolverKnowledgeBaseId } from '../../../src/services/message-processing/message-processing.service.js';
 
-const ORIGINAL_ENV = process.env.KNOWLEDGE_BASE_ID_DEFAULT;
-
 function env(valor: string | undefined): void {
   if (valor === undefined) {
     delete process.env.KNOWLEDGE_BASE_ID_DEFAULT;

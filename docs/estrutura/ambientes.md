@@ -70,8 +70,9 @@ O mesmo `:?` está no `docker-stack.yml`, e tem o mesmo efeito: **sem
 ### A porta 5433
 
 O compose de dev publica `5433:5432`, para não colidir com um Postgres que já
-exista na máquina. O `.env.example` do `chat-back` aponta para `localhost:5432`,
-então para usar o banco local:
+exista na máquina. O arquivo `apps/chat-back/.env.example` foi removido para evitar manter um
+segundo template de configuração desatualizado. Para usar o banco local, defina
+`DATABASE_URL` no ambiente da aplicação:
 
 ```bash
 DATABASE_URL=postgresql://omnia_user:<senha>@localhost:5433/omnia

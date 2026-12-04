@@ -1,14 +1,19 @@
 # Testes automatizados
 
-Suíte do Backend: `apps/chat-back/test/`, **122 testes**, rodar com `node --test`
+Suíte do Backend: `apps/chat-back/test/`, **279 testes**, rodar com `node --test`
 via `tsx`. Sem framework novo — `node:test` e `node:assert` já vêm no Node.
 Há ainda **1 teste e2e** (`test/app.e2e-spec.ts`) rodado pelo Vitest com
 `supertest`, em processo separado.
 
 ```bash
+# Na raiz do repositório
+npm test          # suíte unitária/de integração do backend
+npm run test:e2e  # teste e2e do backend
+
+# Ou diretamente no backend
 cd apps/chat-back
-npm test        # 122 testes unitários/de integração sem banco
-npm run test:e2e  # 1 teste e2e (Sobe o Nest com um app de teste)
+npm test          # 279 testes unitários/de integração sem banco
+npm run test:e2e  # 1 teste e2e (sobe o Nest com um app de teste)
 ```
 
 ## Configuração
@@ -69,20 +74,14 @@ gravação.
 ## O que NÃO está coberto
 
 **Nada que toque o Postgres.** Os testes de rota exercitam só o que a rota decide
-antes de gravar: identidade e validação de corpo. Os 122 testes rodam sem banco.
+antes de gravar: identidade e validação de corpo. Os 279 testes rodam sem banco.
 
-O caminho com banco continua no harness local:
+Não há atualmente um script de smoke test com banco no `package.json` do backend.
+O teste e2e existente cria um app Nest de teste e cobre `/health/live`; não valida
+persistência PostgreSQL nem chamadas a um provider externo.
 
-```bash
-npm run smoke
-```
-
-Ele sobe o Backend contra um Postgres de verdade e exercita o fluxo ponta a ponta.
-É git-ignored (regras locais de ignore do backend), porque guarda a `NVIDIA_API_KEY` de
-quem roda.
-
-Se a CI precisar cobrir o caminho com banco, o caminho é um serviço Postgres
-(`pgvector/pgvector:pg16`) no runner e rodar o smoke contra ele.
+Para cobrir esse fluxo na CI, será necessário criar um teste de integração que
+inicie um serviço PostgreSQL (`pgvector/pgvector:pg16`) no runner.
 
 ## Bug encontrado pelos testes
 
