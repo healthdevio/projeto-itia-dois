@@ -109,16 +109,16 @@ Detalhamento em [`docs/ci_cd/deploy.md`](../../docs/ci_cd/deploy.md).
 
 ## Documentação
 
-| Documento                                                                   | Assunto                            |
-| --------------------------------------------------------------------------- | ---------------------------------- |
-| [estrutura_componentes.md](../../docs/interface/estrutura_componentes.md) | Os componentes e o que cada um faz |
-| [ExpandedChat.md](../../docs/interface/ExpandedChat.md) | A janela expandida |
-| [MiniChat.md](../../docs/interface/MiniChat.md) | A janela compacta |
-| [FloatingChatButton.md](../../docs/interface/FloatingChatButton.md) | O botão que abre o chat |
-| [MessageList.md](../../docs/interface/MessageList.md), [MessageItem.md](../../docs/interface/MessageItem.md), [ChatInput.md](../../docs/interface/ChatInput.md) | Mensagens, itens e envio |
-| [ChatStateView.md](../../docs/interface/ChatStateView.md), [LoadingIndicator.md](../../docs/interface/LoadingIndicator.md) | Os quatro estados e o carregamento |
-| [SuggestionList.md](../../docs/interface/SuggestionList.md), [HistoryPanel.md](../../docs/interface/HistoryPanel.md), [HistoryItem.md](../../docs/interface/HistoryItem.md) | Sugestões e histórico |
-| [configuracao_ambiente.md](../../docs/interface/configuracao_ambiente.md) | Configuração da interface |
+| Documento                                                                                                                                                                   | Assunto                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| [estrutura_componentes.md](../../docs/interface/estrutura_componentes.md)                                                                                                   | Os componentes e o que cada um faz |
+| [ExpandedChat.md](../../docs/interface/ExpandedChat.md)                                                                                                                     | A janela expandida                 |
+| [MiniChat.md](../../docs/interface/MiniChat.md)                                                                                                                             | A janela compacta                  |
+| [FloatingChatButton.md](../../docs/interface/FloatingChatButton.md)                                                                                                         | O botão que abre o chat            |
+| [MessageList.md](../../docs/interface/MessageList.md), [MessageItem.md](../../docs/interface/MessageItem.md), [ChatInput.md](../../docs/interface/ChatInput.md)             | Mensagens, itens e envio           |
+| [ChatStateView.md](../../docs/interface/ChatStateView.md), [LoadingIndicator.md](../../docs/interface/LoadingIndicator.md)                                                  | Os quatro estados e o carregamento |
+| [SuggestionList.md](../../docs/interface/SuggestionList.md), [HistoryPanel.md](../../docs/interface/HistoryPanel.md), [HistoryItem.md](../../docs/interface/HistoryItem.md) | Sugestões e histórico              |
+| [configuracao_ambiente.md](../../docs/interface/configuracao_ambiente.md)                                                                                                   | Configuração da interface          |
 
 O contrato do backend está em [`docs/backend/`](../../docs/backend/README.md), e a
 pipeline em [`docs/ci_cd/`](../../docs/ci_cd/README.md).

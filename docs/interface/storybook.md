@@ -14,9 +14,20 @@ Referências oficiais: [React + Vite](https://storybook.js.org/docs/get-started/
 
 ## Organização das stories
 
-As stories CSF3 ficam ao lado dos componentes em `src/interface/`, com título `Chat/...`, `tags: ['autodocs']`, controles tipados e textos em pt-BR. `.storybook/preview.tsx` importa o CSS global, define tema claro/escuro, `lang="pt-BR"` no preview, viewports 320 px/celular/tablet/desktop e dimensões compacta/expandida. `.storybook/main.ts` liga Tailwind e alias `@/`. Fixtures sintéticas estão centralizadas em `src/interface/fixtures/chatFixtures.ts`; callbacks são vazios e não há dependência de OIDC, backend, variáveis de ambiente ou rede.
+As stories CSF3 ficam ao lado dos componentes em `src/interface/`, com título `Chat/...`, `tags: ['autodocs']`, args tipados e textos em pt-BR. `.storybook/preview.tsx` importa o CSS global, define tema claro/escuro, `lang="pt-BR"` no preview, viewports 320 px/celular/tablet/desktop e dimensões compacta/expandida. `.storybook/main.ts` liga Tailwind e alias `@/`. Fixtures sintéticas estão centralizadas em `src/interface/fixtures/chatFixtures.ts`; callbacks `fn()` são spies da aba Actions e não iniciam lógica de negócio. Não há dependência de OIDC, backend, variáveis de ambiente ou rede.
 
-Os controles são os integrados do Storybook 11; não há dependência separada de `@storybook/addon-controls`. Nas stories de `MiniChat` e `ExpandedChat`, o seletor `state` encaminha o argumento ao preview, e mudar esse valor altera o estado apresentado. A escolha de mensagens e sugestões continua fixa em cada exemplo para manter suas fixtures previsíveis.
+Os controles são os integrados do Storybook 11; não há dependência separada de `@storybook/addon-controls`. A story `Chat/Estados/Saudacao` oferece um seletor `state` com os nomes de estado do contrato e saudação visual. `Chat/Campo de mensagem/ComTexto` permite editar `initialValue`; o wrapper remonta o componente quando esse valor muda, sem alterar o componente de produção. Nos painéis compacto e expandido, o seletor `state` é encaminhado ao preview. Mensagens, sugestões e histórico permanecem como fixtures fixas para manter os exemplos previsíveis.
+
+## Checklist integrado do Storybook
+
+O painel **Level up** é o checklist do core do Storybook 11.0.1, não o addon opcional `@storybook/addon-onboarding`; este addon não aparece no `package.json`, lockfile nem em `.storybook/main.ts`. O checklist reconhece a primeira story renderizada com sucesso por `STORY_FINISHED` e a alteração de args por `STORY_ARGS_UPDATED`. Seu progresso é salvo nas configurações globais do usuário em `~/.storybook/settings.json` ou `$XDG_CONFIG_HOME/storybook/settings.json`, fora do repositório e do armazenamento do navegador. Isso é confirmado pelo código oficial de [`globalSettings`](https://github.com/storybookjs/storybook/blob/v11.0.1/code/core/src/cli/globalSettings.ts) e do [checklist store](https://github.com/storybookjs/storybook/blob/v11.0.1/code/core/src/shared/checklist-store/index.ts). O store interno tem um sinalizador `checklist.widget.disable`, mas não há opção documentada em `.storybook/main.ts`; não editar manualmente o arquivo global.
+
+Para continuar os dois passos iniciais do guia:
+
+1. Abra `Chat / Botão flutuante / Fechado` para ver uma story renderizada no canvas.
+2. Abra `Chat / Estados / Saudacao`, selecione **Controls** e mude `state` de `greeting` para `streaming` ou `error`.
+
+O addon de onboarding pode ser removido após o tutorial quando estiver instalado, como descreve o [README oficial da versão 11.0.1](https://github.com/storybookjs/storybook/tree/v11.0.1/code/addons/onboarding#uninstalling). Como não está instalado aqui, não há dependência a remover. Não alterar nem resetar o progresso global ao trabalhar nas stories.
 
 ### Componentes encontrados e cobertura
 
@@ -53,6 +64,10 @@ Fonte única frontend: `CONVERSATION_STATES` em `src/types/chat-contracts.ts`. O
 
 Os estados `loading`, `ready` e `error` de histórico/sugestões são de carregamento local e independem do estado da conversa. O transporte mock da Task 08 existe, mas as stories usam fixtures de forma direta para não executar hooks nem carregar dados ao montar.
 
+## Itens fora do escopo (Skipped)
+
+Permanecem intencionalmente **Skipped**: publicação/compartilhamento, instalação do addon Vitest, testes de interação, execução automatizada de acessibilidade, addon e execução de testes visuais, relatório de cobertura e automação em CI. Não foram instalados Vitest, MSW, Playwright, Chromatic ou addons de teste; nenhuma story foi publicada.
+
 ## Segurança e produção
 
 As strings das fixtures são renderizadas como texto (inclusive a amostra que parece HTML); não há `dangerouslySetInnerHTML`. O Storybook não lê `.env` nem URLs/segredos. O build de produção do Vite continua gerando apenas `dist/`; inspeção após `npm run build` mostrou `index.html` e bundles/fontes em `dist/assets`, sem catálogo do Storybook, stories ou `storybook-static`. `apps/docker/Dockerfile.web` instala devDependencies na etapa de build, executa somente `npm run build` e copia apenas `/app/dist` para a etapa Nginx final. A imagem Docker não foi construída nesta sessão, mas a cópia explícita confirma que `storybook-static` não entra no runtime.
@@ -63,7 +78,22 @@ As strings das fixtures são renderizadas como texto (inclusive a amostra que pa
 
 ### Proposta de CI (não aplicada)
 
-Adicionar um job `storybook-build` ao workflow existente: checkout por SHA fixo, setup Node 26 por action fixada em SHA, `working-directory: apps/chat-omnia`, `npm ci` e `npm run build-storybook`. Permissões mínimas `contents: read`, sem secrets, upload de artefato ou publicação. Não alterei workflows; a equipe deve decidir se quer incorporar esse job.
+Adicionar um job `storybook-build` ao workflow existente: `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683`, `actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020`, Node 26, `working-directory: apps/chat-omnia`, `npm ci` e `npm run build-storybook`. Permissões mínimas `contents: read`, sem secrets, upload de artefato ou publicação. Não alterei workflows; a equipe deve decidir se quer incorporar esse job.
+
+### Opções de teste (não aplicadas)
+
+- **Vitest addon:** adicionar `@storybook/addon-vitest` e a configuração de browser/Vite correspondente para executar stories como testes de componentes. Custo médio de configuração e manutenção; adiciona dependências de teste e pode exigir alinhamento de versões com Vite/Storybook.
+- **Interações:** adicionar funções `play` com `storybook/test` e assertions para fluxos determinísticos. O pacote `storybook/test` já está disponível pela dependência Storybook; não foi instalado um addon nem escrito teste. Custo baixo a médio, mas interações podem ficar frágeis se dependerem de temporização, rede ou detalhes visuais.
+- **Acessibilidade automatizada:** manter o addon a11y existente para inspeção manual e, se aprovado, executar axe em browser/CI. A automação requer integração de testes e browser; custo médio, com possibilidade de falsos positivos e necessidade de revisão humana.
+- **Visual:** comparar screenshots de stories em tamanhos e temas fixos. Uma solução local exige browser e manutenção de baselines; serviços hospedados como Chromatic são mais simples, mas enviam código/imagens a terceiros e estão fora do escopo autorizado.
+
+### Opções de hospedagem interna (não aplicadas)
+
+- Servir `storybook-static/` por Nginx interno, protegido pela rede corporativa ou autenticação existente.
+- Publicar o diretório como site estático em infraestrutura interna compatível, como S3/MinIO privado, com acesso restrito e retenção controlada.
+- Hospedar como artefato interno de CI para revisão temporária, sem URL pública nem secrets de produção.
+
+Cada opção requer decidir autenticação, retenção e quem pode acessar o catálogo. Nenhum destino foi configurado.
 
 ### Verificação parcial na interface
 

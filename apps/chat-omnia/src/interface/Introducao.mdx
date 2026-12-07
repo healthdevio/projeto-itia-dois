@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Componentes do Chat Omnia
 
-Este Storybook reúne estados dos componentes de `apps/chat-omnia` com dados sintéticos. As stories usam callbacks vazios e não iniciam o fluxo da aplicação nem fazem chamadas de rede.
+Este Storybook reúne estados dos componentes de `apps/chat-omnia` com dados sintéticos. Os callbacks usam spies `fn()` visíveis na aba Actions; não iniciam o fluxo da aplicação nem fazem chamadas de rede.
 
 ## Como executar
 
@@ -13,6 +13,15 @@ Na pasta `apps/chat-omnia`, execute `npm run storybook` para abrir a interface e
 ## Organização
 
 As stories ficam ao lado dos componentes e usam CSF3, o prefixo hierárquico `Chat/` e `tags: ['autodocs']`. A aba Docs apresenta o propósito, props e notas de acessibilidade. Os controles de tema, viewport e acessibilidade ficam na barra de ferramentas/painel do Storybook.
+
+## Primeiros passos no guia Level up
+
+O guia integrado do Storybook identifica ações pela renderização de stories e por alterações nos args; a conclusão é automática e não deve ser simulada manualmente. Para localizar rapidamente os exemplos:
+
+1. Abra `Chat / Botão flutuante / Fechado` na barra lateral. Esta story simples renderiza o botão no canvas.
+2. Abra `Chat / Estados / Saudacao`, selecione a aba **Controls** e altere `state` de `greeting` para `streaming` ou `error`. O canvas deve mostrar, respectivamente, o status de resposta ou o alerta.
+
+O progresso do checklist é mantido pelo Storybook em configurações globais do usuário (`~/.storybook/settings.json` ou `$XDG_CONFIG_HOME/storybook/settings.json`), não no repositório nem no armazenamento do navegador. O checklist `Level up` é parte do core; não há configuração de projeto documentada para removê-lo. O addon opcional `@storybook/addon-onboarding` é separado e não está instalado neste projeto.
 
 ## Mapeamento de estados
 
@@ -65,4 +74,6 @@ Hooks de transporte/contexto e `App` não têm stories, pois a proposta document
 
 `src/interface/fixtures/chatFixtures.ts` centraliza exemplos sintéticos nos formatos de mensagem, sugestão e conversa. As mensagens especiais incluem texto parecido com HTML para conferir que continua sendo texto.
 
-O build estático comprova compilação das stories, não a exatidão visual. Conferência de renderização, comparação com o app, foco/interações, seletor de tema e viewport, e painel a11y permanecem pendentes de verificação na interface. Testes automatizados das stories, job de CI e hospedagem permanecem fora desta entrega. Proposta de CI: adicionar job isolado executando `npm ci` em `apps/chat-omnia` e `npm run build-storybook`, com `contents: read`, sem secrets e actions fixadas por SHA; manter hospedagem fora do job.
+O build estático comprova compilação das stories, não a exatidão visual. Inspecione as stories no navegador, incluindo foco, tema, viewports e painel Accessibility.
+
+As etapas de publicar/compartilhar, instalar Vitest, testes de interação, testes de acessibilidade automatizados, testes visuais, relatório de cobertura e automação em CI permanecem **Skipped de propósito**. Esta task não instala ferramentas, publica o catálogo, nem altera workflows.

@@ -4,29 +4,31 @@
 
 ## Por onde começar
 
-| Objetivo                                     | Documento                                                                                                                               |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Entender arquitetura e limitações conhecidas | [Contexto do projeto](contexto/CONTEXTO_MODELO.md)                                                                                      |
-| Preparar e operar CI/CD                      | [Guia de CI/CD](ci_cd/README.md) e [ativação e operação](ci_cd/ativacao-e-operacao.md)                                                  |
-| Investigar falhas de operação                | [Operação](ci_cd/operacao.md) e [problemas conhecidos](ci_cd/problemas/README.md)                                                       |
-| Entender a API e seus contratos              | [README do backend](../apps/chat-back/README.md) e [contratos do Backend](backend/README.md)                                            |
-| Entender a busca por similaridade            | [Busca por similaridade na camada Knowledge](backend/knowledge-similarity-search.md)                                                    |
-| Entender o fluxo RAG                         | [Fluxo RAG na camada Knowledge](backend/knowledge-rag-flow.md)                                                                          |
-| Entender a interface                         | [Documentação da interface](interface/README.md)                                                                                        |
-| Configurar Docker e ambientes                | [Docker](estrutura/docker.md) e [ambientes](estrutura/ambientes.md)                                                                     |
-| Verificar workflows de segurança             | [Estado de segurança dos workflows](seguranca-workflows/README.md)                                                                      |
-| Consultar a correção de uma vulnerabilidade  | [01 - Vulnerabilidade em deepmerge via CLI shadcn](seguranca-vulnerabilidades/01-vulnerabilidade-deepmerge-shadcn.md)                   |
-| Entender dependências e auto-merge           | [Guia do Dependabot](dependabot/README.md) e [operação do CI/CD](ci_cd/ativacao-e-operacao.md#como-funciona-o-auto-merge-do-dependabot) |
+| Objetivo                                                           | Documento                                                                                                                               |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Entender arquitetura e limitações conhecidas                       | [Contexto do projeto](contexto/CONTEXTO_MODELO.md)                                                                                      |
+| Preparar e operar CI/CD                                            | [Guia de CI/CD](ci_cd/README.md) e [ativação e operação](ci_cd/ativacao-e-operacao.md)                                                  |
+| Investigar falhas de operação                                      | [Operação](ci_cd/operacao.md) e [problemas conhecidos](ci_cd/problemas/README.md)                                                       |
+| Entender a API e seus contratos                                    | [README do backend](../apps/chat-back/README.md) e [contratos do Backend](backend/README.md)                                            |
+| Entender a busca por similaridade                                  | [Busca por similaridade na camada Knowledge](backend/knowledge-similarity-search.md)                                                    |
+| Entender o fluxo RAG                                               | [Fluxo RAG na camada Knowledge](backend/knowledge-rag-flow.md)                                                                          |
+| Entender a interface                                               | [Documentação da interface](interface/README.md)                                                                                        |
+| Entender a integração local com IA NVIDIA                          | [Integração local da IA](ia-frankstein/README.md)                                                                                       |
+| Configurar Docker e ambientes                                      | [Docker](estrutura/docker.md) e [ambientes](estrutura/ambientes.md)                                                                     |
+| Consultar as correções do projeto e arquivos de ambiente removidos | [Correções do projeto e remoção de arquivos de exemplo](chore-correcoes-projeto-env-examples/README.md)                                 |
+| Verificar workflows de segurança                                   | [Estado de segurança dos workflows](seguranca-workflows/README.md)                                                                      |
+| Consultar a correção de uma vulnerabilidade                        | [01 - Vulnerabilidade em deepmerge via CLI shadcn](seguranca-vulnerabilidades/01-vulnerabilidade-deepmerge-shadcn.md)                   |
+| Entender dependências e auto-merge                                 | [Guia do Dependabot](dependabot/README.md) e [operação do CI/CD](ci_cd/ativacao-e-operacao.md#como-funciona-o-auto-merge-do-dependabot) |
 
 ## Componentes
 
-| Caminho                    | Conteúdo                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| `apps/chat-omnia/`         | Interface React/Vite; ainda apresenta resposta local de demonstração e não está conectada à API.  |
-| `apps/chat-back/`          | API NestJS, persistência PostgreSQL, migrations e testes.                                         |
-| `apps/packages/knowledge/` | Schema e migrations preliminares da base de conhecimento; ainda não integrada ao fluxo principal. |
-| `apps/docker/`             | Dockerfiles, Nginx, Compose local, stack Swarm e scripts operacionais.                            |
-| `.github/workflows/`       | CI, CD, CodeQL, Dependency Review, Gitleaks, auditoria dos workflows e auto-merge do Dependabot.  |
+| Caminho                    | Conteúdo                                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/chat-omnia/`         | Interface React/Vite; a conexão local com a API depende de `VITE_API_BASE_URL` no ambiente. Consulte [a integração local de IA](ia-frankstein/README.md). |
+| `apps/chat-back/`          | API NestJS, persistência PostgreSQL, migrations e testes.                                                                                                 |
+| `apps/packages/knowledge/` | Schema e migrations preliminares da base de conhecimento; ainda não integrada ao fluxo principal.                                                         |
+| `apps/docker/`             | Dockerfiles, Nginx, Compose local, stack Swarm e scripts operacionais.                                                                                    |
+| `.github/workflows/`       | CI, CD, CodeQL, Dependency Review, Gitleaks, auditoria dos workflows e auto-merge do Dependabot.                                                          |
 
 ## Estado atual de CI/CD e segurança
 

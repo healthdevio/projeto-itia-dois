@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
 import SuggestionList from './SuggestionList';
 import {
   sugestoesCarregando,
@@ -19,19 +20,28 @@ const meta = {
       },
     },
   },
-  argTypes: { data: { control: false }, onSelect: { control: false } },
+  argTypes: {
+    data: {
+      control: false,
+      description: 'Fixture de itens, carregamento, vazio ou erro.',
+    },
+    onSelect: {
+      control: false,
+      description: 'Ação registrada na aba Actions, sem envio real.',
+    },
+  },
 } satisfies Meta<typeof SuggestionList>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const ComItens: Story = {
-  args: { data: sugestoesExemplo, onSelect: () => {} },
+  args: { data: sugestoesExemplo, onSelect: fn() },
 };
 export const Carregando: Story = {
-  args: { data: sugestoesCarregando, onSelect: () => {} },
+  args: { data: sugestoesCarregando, onSelect: fn() },
 };
 export const Vazia: Story = {
-  args: { data: sugestoesVazias, onSelect: () => {} },
+  args: { data: sugestoesVazias, onSelect: fn() },
 };
 export const Erro: Story = {
-  args: { data: sugestoesErro, onSelect: () => {} },
+  args: { data: sugestoesErro, onSelect: fn() },
 };
