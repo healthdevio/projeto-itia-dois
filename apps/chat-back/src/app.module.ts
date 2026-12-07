@@ -9,6 +9,7 @@ import { SuggestionsController } from './controllers/suggestions.controller.js';
 import { CoreLifecycleService } from './core-lifecycle.service.js';
 import { SseBroadcaster } from './services/sse/broadcaster.js';
 import { SseService } from './services/sse/sse.service.js';
+import { SseEventValidatorService } from './services/sse-event-validator.service.js';
 import { MessageProcessingService } from './services/message-processing/index.js';
 import { HostModule } from './services/host/host.module.js';
 
@@ -28,6 +29,7 @@ import { HostModule } from './services/host/host.module.js';
       useClass: ApiExceptionFilter,
     },
     SseBroadcaster,
+    SseEventValidatorService,
     SseService,
     MessageProcessingService,
   ],

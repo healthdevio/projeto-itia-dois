@@ -104,4 +104,25 @@ void describe('buildSafeSseErrorEvent e SseEventValidatorService', () => {
       assert.doesNotMatch(failureDecision.event.data.error, /detalhe sensível/);
     }
   });
+
+  void it('registra apenas metadados seguros para falhas de stream', () => {
+    const service = new SseEventValidatorService();
+    const logEntries: string[] = [];
+    (
+      service as unknown as {
+        logger: { error: (message: string) => void };
+      }
+    ).logger = {
+      error: (message: string) => logEntries.push(message),
+    };
+
+    const decision = service.handleStreamFailure(
+      new Error('token=secret stack at internal.ts:42'),
+      meta,
+    );
+
+    assert.equal(decision.action, 'error');
+    assert.doesNotMatch(logEntries.join('\n'), /secret|internal\.ts|stack/);
+    assert.match(logEntries.join('\n'), /"errorName":"Error"/);
+  });
 });

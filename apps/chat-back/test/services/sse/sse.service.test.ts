@@ -8,9 +8,13 @@ import {
 } from '../../../src/services/sse/broadcaster.js';
 import { SseResponseChannel } from '../../../src/services/sse/channel.js';
 import { SseService } from '../../../src/services/sse/sse.service.js';
+import { SseEventValidatorService } from '../../../src/services/sse-event-validator.service.js';
 import type { MessageProcessingService } from '../../../src/services/message-processing/index.js';
 import { DEFAULT_CHAT_CONFIG } from '../../../src/models/chat-config.js';
-import type { ChatRequest } from '../../../src/models/chat-request.js';
+import {
+  validateChatRequest,
+  type ChatRequest,
+} from '../../../src/models/chat-request.js';
 
 class FakeChannel implements SseChannel {
   readonly events: { type: string; data: unknown }[] = [];
@@ -52,6 +56,7 @@ function buildService(processing?: MessageProcessingService): {
   const service = new SseService(
     broadcaster,
     processing ?? ({} as unknown as MessageProcessingService),
+    new SseEventValidatorService(),
   );
   return { service, broadcaster };
 }
@@ -284,6 +289,36 @@ void describe('SseService', () => {
     service.closeConnection(connectionId);
   });
 
+  void it('não usa conversation_id do request como correlação quando a resolução autoritativa falha', async () => {
+    const { service } = buildService();
+    const channel = new FakeChannel();
+    const connectionId = service.openConnection(channel, 'user-1');
+    service.setGetConversationId(async () => {
+      throw new Error('database password=private');
+    });
+    const request = validateChatRequest({
+      request_id: 'req-resolution',
+      conversation_id: 'client-conversation',
+      message_id: 'msg-resolution',
+      message: 'pergunta',
+      origin: 'frontend',
+    });
+    assert.equal(request.ok, true);
+    if (!request.ok) return;
+
+    await assert.rejects(
+      service.streamMessage('user-1', request.data, connectionId),
+    );
+
+    assert.deepEqual(
+      channel.events.map((event) => event.type),
+      ['connection.opened'],
+    );
+    assert.doesNotMatch(JSON.stringify(channel.events), /client-conversation/);
+    assert.doesNotMatch(JSON.stringify(channel.events), /private|database/);
+    service.closeConnection(connectionId);
+  });
+
   void it('emite início, múltiplos deltas e conclusão validados na ordem e com a mesma correlação', async () => {
     const processing = {
       async processMessage(
@@ -392,6 +427,172 @@ void describe('SseService', () => {
     assert.match(serialized, /Erro ao processar mensagem/);
     assert.doesNotMatch(serialized, /secret|internal\.ts|stack/);
     service.closeConnection(connectionId);
+  });
+
+  void it('serializa operações FIFO por conexão e preserva a correlação de cada uma', async () => {
+    let releaseFirst: (() => void) | undefined;
+    let markFirstStarted: (() => void) | undefined;
+    const firstStarted = new Promise<void>((resolve) => {
+      markFirstStarted = resolve;
+    });
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const calls: string[] = [];
+    const processing = {
+      async processMessage(
+        _userId: string,
+        request: ChatRequest,
+        _tenantId: string | undefined,
+        onDelta: (delta: string) => void,
+      ) {
+        calls.push(request.request_id);
+        onDelta(`${request.message_id}-delta-1`);
+        if (request.request_id === 'req-first') {
+          markFirstStarted?.();
+          await firstGate;
+          onDelta(`${request.message_id}-delta-2`);
+        }
+        return {
+          request_id: request.request_id,
+          conversation_id: 'conv-queue',
+          message_id: request.message_id,
+          ai_response: 'resposta',
+          state: 'success' as const,
+          suggestions: [],
+          config: DEFAULT_CHAT_CONFIG,
+        };
+      },
+    } as unknown as MessageProcessingService;
+    const { service } = buildService(processing);
+    const channel = new FakeChannel();
+    const connectionId = service.openConnection(channel, 'user-1');
+    service.setGetConversationId(async () => 'conv-queue');
+
+    const first = service.streamMessage(
+      'user-1',
+      {
+        request_id: 'req-first',
+        message_id: 'msg-first',
+        message: 'primeira',
+        origin: 'frontend',
+      },
+      connectionId,
+    );
+    await firstStarted;
+    const second = service.streamMessage(
+      'user-1',
+      {
+        request_id: 'req-second',
+        message_id: 'msg-second',
+        message: 'segunda',
+        origin: 'frontend',
+      },
+      connectionId,
+    );
+
+    assert.deepEqual(calls, ['req-first']);
+    releaseFirst?.();
+    await Promise.all([first, second]);
+
+    const messageEvents = channel.events.filter((event) =>
+      event.type.startsWith('message.'),
+    );
+    const eventGroups = messageEvents.map((event) => ({
+      type: event.type,
+      request_id: (event.data as { request_id: string }).request_id,
+      message_id: (event.data as { message_id: string }).message_id,
+    }));
+    assert.deepEqual(
+      eventGroups.map(({ type, request_id }) => `${request_id}:${type}`),
+      [
+        'req-first:message.started',
+        'req-first:message.delta',
+        'req-first:message.delta',
+        'req-first:message.completed',
+        'req-second:message.started',
+        'req-second:message.delta',
+        'req-second:message.completed',
+      ],
+    );
+    assert.equal(
+      eventGroups.every(({ request_id, message_id }) =>
+        request_id === 'req-first'
+          ? message_id === 'msg-first'
+          : message_id === 'msg-second',
+      ),
+      true,
+    );
+    service.closeConnection(connectionId);
+  });
+
+  void it('interrompe o stream sem evento terminal quando a conexão fecha durante o processamento', async () => {
+    let markProcessingStarted: (() => void) | undefined;
+    const processingStarted = new Promise<void>((resolve) => {
+      markProcessingStarted = resolve;
+    });
+    let transitionsToError = 0;
+    let processCalls = 0;
+    const processing = {
+      async processMessage(
+        _userId: string,
+        _request: ChatRequest,
+        _tenantId: string | undefined,
+        onDelta: (delta: string) => void,
+        signal: AbortSignal,
+      ) {
+        processCalls += 1;
+        onDelta('parcial');
+        markProcessingStarted?.();
+        await new Promise<void>((resolve) => {
+          signal.addEventListener('abort', () => resolve(), { once: true });
+        });
+        const error = new Error('cancelado');
+        error.name = 'AbortError';
+        throw error;
+      },
+      async transitionToError() {
+        transitionsToError += 1;
+      },
+    } as unknown as MessageProcessingService;
+    const { service } = buildService(processing);
+    const channel = new FakeChannel();
+    const connectionId = service.openConnection(channel, 'user-1');
+    service.setGetConversationId(async () => 'conv-abort');
+
+    const operation = service.streamMessage(
+      'user-1',
+      {
+        request_id: 'req-abort',
+        message_id: 'msg-abort',
+        message: 'pergunta',
+        origin: 'frontend',
+      },
+      connectionId,
+    );
+    await processingStarted;
+    const queuedOperation = service.streamMessage(
+      'user-1',
+      {
+        request_id: 'req-queued-after-close',
+        message_id: 'msg-queued-after-close',
+        message: 'na fila',
+        origin: 'frontend',
+      },
+      connectionId,
+    );
+    service.closeConnection(connectionId);
+    await assert.rejects(operation, { name: 'AbortError' });
+    await assert.rejects(queuedOperation);
+
+    assert.deepEqual(
+      channel.events
+        .filter((event) => event.type.startsWith('message.'))
+        .map((event) => event.type),
+      ['message.started', 'message.delta'],
+    );
+    assert.equal(transitionsToError, 1);
+    assert.equal(processCalls, 1);
   });
 
   void it('fecha uma conexão aberta, escreve connection.closed e libera no broadcaster', () => {

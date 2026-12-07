@@ -34,11 +34,14 @@ Se a resposta do processamento vier com estado ou identificadores incompatíveis
 - A escrita genérica não permite emissão direta de eventos `message.*`.
 - Sem `conversation_id` resolvido, o backend não emite um evento de mensagem malformado. O erro de resolução permanece no backend, pois o contrato exige esse identificador inclusive em `message.error`.
 
+Chamadas simultaneas na mesma conexao SSE sao processadas em FIFO por `connectionId`. Cada operacao revalida a conexao ao iniciar, e conexoes diferentes nao compartilham a fila. O `conversation_id` do request e validado sintaticamente, mas nao e confirmado como conversa ativa; por isso nao substitui o identificador autoritativo quando a resolucao falha.
+
 ## Arquivos relacionados
 
 - [sse-events.md](sse-events.md): contrato oficial.
 - `apps/chat-back/src/models/sse-events.ts`: tipos e schemas dos eventos.
-- `apps/chat-back/src/services/sse/sse.service.ts`: validação, correlação, sequência e emissão.
+- `apps/chat-back/src/services/sse/sse.service.ts`: validacao, correlacao, sequencia, fila e emissao.
+- `apps/chat-back/src/services/sse-event-validator.service.ts`: validador integrado e logs seguros.
 - `apps/chat-back/src/services/sse/channel.ts`: enquadramento e transporte SSE.
 - `apps/chat-back/test/services/sse/sse.service.test.ts`: cobertura do emissor e integração com o canal.
 - `apps/chat-back/test/models/sse-events-validation.test.ts`: validação dos payloads.
@@ -47,7 +50,7 @@ Se a resposta do processamento vier com estado ou identificadores incompatíveis
 
 Verificações executadas no backend:
 
-- Suíte completa Node: 282 testes passaram.
+- Suíte completa Node: 288 testes passaram.
 - Testes e2e: 1 teste passou.
 - Typecheck, lint, build e `git diff --check`: passaram.
 

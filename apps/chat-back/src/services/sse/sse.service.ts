@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { ChatRequest } from '../../models/chat-request.js';
 import type { ChatResponse } from '../../models/chat-response.js';
-import { validateSseEvent, type SSEEvent } from '../../models/sse-events.js';
 import type { ConversationState } from '../../models/conversation.js';
 import { transitionConversationState } from '../../repositories/conversation-repository.js';
 import { sanitizeForLog } from '../../utils/sanitize-for-log.js';
 import { MessageProcessingService } from '../message-processing/index.js';
+import { SseEventValidatorService } from '../sse-event-validator.service.js';
 import { SseBroadcaster, type SseChannel } from './broadcaster.js';
 
 export type SseEventType =
@@ -89,12 +89,15 @@ export interface MessageErrorEvent {
 export class SseService implements OnModuleDestroy {
   private readonly logger = new Logger(SseService.name);
   private readonly connections = new Map<string, ConnectionMetadata>();
+  private readonly streamQueues = new Map<string, Promise<void>>();
   private getConversationId?: GetConversationId;
 
   constructor(
     @Inject(SseBroadcaster) private readonly broadcaster: SseBroadcaster,
     @Inject(MessageProcessingService)
     private readonly processing: MessageProcessingService,
+    @Inject(SseEventValidatorService)
+    private readonly eventValidator: SseEventValidatorService,
   ) {}
 
   setGetConversationId(fn: GetConversationId): void {
@@ -237,7 +240,30 @@ export class SseService implements OnModuleDestroy {
     }
   }
 
-  async streamMessage(
+  streamMessage(
+    userId: string,
+    request: ChatRequest,
+    connectionId: string,
+    tenantId?: string,
+  ): Promise<ChatResponse> {
+    const previous = this.streamQueues.get(connectionId) ?? Promise.resolve();
+    const operation = previous.then(() =>
+      this.processStreamMessage(userId, request, connectionId, tenantId),
+    );
+    const queueTail = operation.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.streamQueues.set(connectionId, queueTail);
+    void queueTail.then(() => {
+      if (this.streamQueues.get(connectionId) === queueTail) {
+        this.streamQueues.delete(connectionId);
+      }
+    });
+    return operation;
+  }
+
+  private async processStreamMessage(
     userId: string,
     request: ChatRequest,
     connectionId: string,
@@ -271,19 +297,14 @@ export class SseService implements OnModuleDestroy {
     };
     let started = false;
     let terminal = false;
-    const emit = (candidate: SSEEvent): boolean => {
+    const emit = (candidate: unknown): boolean => {
       if (terminal || signal.aborted) return false;
-      const checked = validateSseEvent(candidate);
-      if (!checked.ok) {
-        this.logger.warn(
-          JSON.stringify({
-            event: 'sse.service.invalid_event_blocked',
-            requestId: sanitizeForLog(correlation.request_id),
-          }),
-        );
-        return false;
-      }
-      const event = checked.data;
+      const decision = this.eventValidator.validateOutgoing(
+        candidate,
+        correlation,
+      );
+      if (decision.action !== 'emit') return false;
+      const event = decision.event;
       const data = event.data;
       if (
         data.request_id !== correlation.request_id ||
@@ -416,21 +437,16 @@ export class SseService implements OnModuleDestroy {
           }),
         );
         try {
-          await transitionConversationState(userId, 'error');
+          await this.processing.transitionToError(userId);
         } catch {}
         throw error;
       }
 
-      emit({
-        event: 'message.error',
-        data: {
-          request_id: request.request_id,
-          conversation_id: conversationId,
-          message_id: request.message_id,
-          state: 'error',
-          error: 'Erro ao processar mensagem',
-        },
-      });
+      const failure = this.eventValidator.handleStreamFailure(
+        error,
+        correlation,
+      );
+      emit(failure.event);
 
       try {
         await this.processing.transitionToError(userId);
@@ -451,6 +467,7 @@ export class SseService implements OnModuleDestroy {
 
   onModuleDestroy(): void {
     this.connections.clear();
+    this.streamQueues.clear();
     this.broadcaster?.closeAll();
   }
 
