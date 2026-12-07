@@ -37,7 +37,7 @@ export interface AIRequest {
   context: AIContext;
   config: ChatConfig;
   tenant?: string;
-  onDelta?: (delta: string) => void;
+  onDelta?: (delta: string) => void | Promise<void>;
   signal?: AbortSignal;
 }
 export interface AIResponse {

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { ContractValidationIssue } from '../models/contract-validation.js';
 import {
   buildSafeSseErrorEvent,
@@ -6,6 +6,7 @@ import {
   type SSEEvent,
   type SseErrorMetadata,
 } from '../models/sse-events.js';
+import { sanitizeForLog } from '../utils/sanitize-for-log.js';
 
 export type StreamEventDecision =
   | { action: 'emit'; event: SSEEvent }
@@ -18,6 +19,8 @@ export type StreamEventDecision =
 
 @Injectable()
 export class SseEventValidatorService {
+  private readonly logger = new Logger(SseEventValidatorService.name);
+
   validateOutgoing(
     candidate: unknown,
     meta: SseErrorMetadata,
@@ -27,9 +30,12 @@ export class SseEventValidatorService {
       return { action: 'emit', event: result.data };
     }
 
-    console.error(
-      `[Core] Evento SSE inválido bloqueado (request_id=${meta.request_id}):`,
-      result.issues,
+    this.logger.warn(
+      JSON.stringify({
+        event: 'sse.validator.invalid_event_blocked',
+        requestId: sanitizeForLog(meta.request_id),
+        issueCount: result.issues.length,
+      }),
     );
 
     return {
@@ -43,16 +49,18 @@ export class SseEventValidatorService {
   handleStreamFailure(
     error: unknown,
     meta: SseErrorMetadata,
-    safeMessage = 'Falha durante o streaming da resposta',
   ): StreamEventDecision {
-    console.error(
-      `[Core] Falha no fluxo SSE (request_id=${meta.request_id}):`,
-      error,
+    this.logger.error(
+      JSON.stringify({
+        event: 'sse.validator.stream_failure',
+        requestId: sanitizeForLog(meta.request_id),
+        errorName: error instanceof Error ? 'Error' : 'UnknownError',
+      }),
     );
 
     return {
       action: 'error',
-      event: buildSafeSseErrorEvent(meta, safeMessage),
+      event: buildSafeSseErrorEvent(meta, 'Erro ao processar mensagem'),
       reason: 'stream_interrupted',
     };
   }

@@ -161,7 +161,7 @@ export function createNvidiaProvider(
   async function completeStream(
     messages: ChatMessage[],
     maxTokens: number,
-    onDelta: (delta: string) => void,
+    onDelta?: (delta: string) => void | Promise<void>,
     signal?: AbortSignal,
   ): Promise<string> {
     const combinedSignal = combineAbortSignals(config.timeoutMs, signal);
@@ -216,53 +216,56 @@ export function createNvidiaProvider(
     const decoder = new TextDecoder();
     let buffer = '';
     let fullContent = '';
+    let streamDone = false;
+    let readerDone = false;
+
+    const processLine = async (line: string): Promise<void> => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) return;
+      const payload = trimmed.slice(5).trim();
+      if (payload === '[DONE]') {
+        streamDone = true;
+        return;
+      }
+      let chunk: ChatCompletionStreamChunk;
+      try {
+        chunk = JSON.parse(payload) as ChatCompletionStreamChunk;
+      } catch {
+        // Linhas de dados malformadas do stream são ignoradas.
+        return;
+      }
+      const deltaContent = chunk.choices?.[0]?.delta?.content;
+      if (typeof deltaContent !== 'string' || deltaContent === '') return;
+      fullContent += deltaContent;
+      if (!signal?.aborted) await onDelta?.(deltaContent);
+    };
 
     try {
-      while (true) {
+      while (!streamDone && !readerDone) {
         if (signal?.aborted) {
-          const abortError = new Error('Operação cancelada pelo cliente');
-          abortError.name = 'AbortError';
-          throw abortError;
+          await reader.cancel().catch(() => undefined);
+          const error = new Error('Operação cancelada pelo cliente');
+          error.name = 'AbortError';
+          throw error;
         }
-
         const { value, done } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-
-        for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line || !line.startsWith('data:')) continue;
-          const payload = line.slice(5).trim();
-          if (!payload || payload === '[DONE]') continue;
-
-          let parsed: ChatCompletionStreamChunk | null = null;
-          try {
-            parsed = JSON.parse(payload) as ChatCompletionStreamChunk;
-          } catch {
-            continue;
-          }
-
-          const delta =
-            parsed?.choices?.[0]?.delta?.content ??
-            parsed?.choices?.[0]?.message?.content;
-          if (typeof delta === 'string' && delta.length > 0) {
-            fullContent += delta;
-            onDelta(delta);
+        readerDone = done;
+        if (value) {
+          buffer += decoder.decode(value, { stream: true });
+          // Processa linhas completas terminadas por newline.
+          let newlineIndex: number;
+          while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
+            const line = buffer.slice(0, newlineIndex);
+            buffer = buffer.slice(newlineIndex + 1);
+            await processLine(line);
+            if (streamDone) break;
           }
         }
       }
+      buffer += decoder.decode();
+      if (!streamDone && buffer.length > 0) await processLine(buffer);
     } catch (error) {
-      if (
-        signal?.aborted ||
-        (error instanceof Error && error.name === 'AbortError')
-      ) {
-        const abortError = new Error('Operação cancelada pelo cliente');
-        abortError.name = 'AbortError';
-        throw abortError;
-      }
+      await reader.cancel().catch(() => undefined);
       throw error;
     } finally {
       reader.releaseLock();
@@ -272,7 +275,7 @@ export function createNvidiaProvider(
       throw new Error('Nvidia retornou stream vazio');
     }
 
-    return fullContent.trim();
+    return fullContent;
   }
 
   async function generateSuggestions(
