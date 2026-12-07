@@ -1,13 +1,9 @@
 import { z } from 'zod';
+import { CONVERSATION_STATES } from '../../../packages/sdk/src/contracts.js';
+import type { ConversationState } from '../../../packages/sdk/src/contracts.js';
 
-export const CONVERSATION_STATES = [
-  'idle',
-  'streaming',
-  'success',
-  'error',
-] as const;
-
-export type ConversationState = (typeof CONVERSATION_STATES)[number];
+export { CONVERSATION_STATES };
+export type { ConversationState };
 
 export const conversationStateSchema = z.enum(CONVERSATION_STATES, {
   message: `state deve ser um de: ${CONVERSATION_STATES.join(', ')}`,

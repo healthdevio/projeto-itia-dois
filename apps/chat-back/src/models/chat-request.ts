@@ -1,21 +1,17 @@
 import { z } from 'zod';
+import type { ChatRequest } from '../../../packages/sdk/src/contracts.js';
 import {
   chatConfigInputSchema,
   DEFAULT_CHAT_CONFIG,
   type ChatConfig,
-  type ChatConfigInput,
 } from './chat-config.js';
 import {
   validateContract,
   type ContractValidationIssue,
 } from './contract-validation.js';
-import { messageSchema, type Message } from './message.js';
+import { messageSchema } from './message.js';
 
-export interface ChatRequest extends Message {
-  request_id: string;
-  conversation_id?: string;
-  config?: ChatConfigInput;
-}
+export type { ChatRequest } from '../../../packages/sdk/src/contracts.js';
 
 export const chatRequestSchema = messageSchema.extend({
   request_id: z

@@ -1,24 +1,14 @@
 import { z } from 'zod';
-import { chatConfigSchema, type ChatConfig } from './chat-config.js';
+import type { ChatResponse } from '../../../packages/sdk/src/contracts.js';
+import { chatConfigSchema } from './chat-config.js';
 import {
   validateContract,
   type ContractValidationIssue,
 } from './contract-validation.js';
-import {
-  conversationStateSchema,
-  type ConversationState,
-} from './conversation.js';
-import { suggestionsListSchema, type Suggestion } from './suggestion.js';
+import { conversationStateSchema } from './conversation.js';
+import { suggestionsListSchema } from './suggestion.js';
 
-export interface ChatResponse {
-  request_id: string;
-  conversation_id: string;
-  message_id: string;
-  ai_response: string;
-  state: ConversationState;
-  suggestions: Suggestion[];
-  config: ChatConfig;
-}
+export type { ChatResponse } from '../../../packages/sdk/src/contracts.js';
 
 export const chatResponseSchema = z.object({
   request_id: z.string().trim().min(1, 'request_id é obrigatório'),
