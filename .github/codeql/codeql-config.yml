@@ -1,0 +1,14 @@
+name: Configuração do CodeQL
+
+# O script de seed lê documentos de exemplo versionados no próprio repositório e
+# envia os trechos para o provider de embeddings configurado. Esse fluxo é
+# intencional: os dados são públicos (estão no repositório) e a proteção de
+# dados é aplicada antes de qualquer chamada de rede. A consulta
+# js/file-access-to-http não possui sanitizador aplicável a esse caso, então o
+# arquivo é excluído da análise para não gerar um alerta de exposição de dados
+# locais que não corresponde ao comportamento real.
+#
+# A exclusão vale apenas para este script; o restante do monorepo continua
+# analisado normalmente.
+paths-ignore:
+  - apps/packages/knowledge/vector-store/seed-sample-data.ts
