@@ -6,6 +6,7 @@ import type { ConversationState } from '../../models/conversation.js';
 import { transitionConversationState } from '../../repositories/conversation-repository.js';
 import { sanitizeForLog } from '../../utils/sanitize-for-log.js';
 import { MessageProcessingService } from '../message-processing/index.js';
+import { SseEventValidatorService } from '../sse-event-validator.service.js';
 import { SseBroadcaster, type SseChannel } from './broadcaster.js';
 
 export type SseEventType =
@@ -16,6 +17,12 @@ export type SseEventType =
   | 'message.error'
   | 'connection.closed'
   | 'conversation.state';
+
+const NON_MESSAGE_EVENT_TYPES = new Set<SseEventType>([
+  'connection.opened',
+  'connection.closed',
+  'conversation.state',
+]);
 
 export interface SseConnectionOpened {
   connectionId: string;
@@ -82,12 +89,15 @@ export interface MessageErrorEvent {
 export class SseService implements OnModuleDestroy {
   private readonly logger = new Logger(SseService.name);
   private readonly connections = new Map<string, ConnectionMetadata>();
+  private readonly streamQueues = new Map<string, Promise<void>>();
   private getConversationId?: GetConversationId;
 
   constructor(
     @Inject(SseBroadcaster) private readonly broadcaster: SseBroadcaster,
     @Inject(MessageProcessingService)
     private readonly processing: MessageProcessingService,
+    @Inject(SseEventValidatorService)
+    private readonly eventValidator: SseEventValidatorService,
   ) {}
 
   setGetConversationId(fn: GetConversationId): void {
@@ -200,6 +210,8 @@ export class SseService implements OnModuleDestroy {
     userId: string,
     event: { type: SseEventType; data: unknown },
   ): boolean {
+    // Message events must go through streamMessage's contract and sequence guard.
+    if (!NON_MESSAGE_EVENT_TYPES.has(event.type)) return false;
     const validation = this.assertOwner(connectionId, userId);
     if (!validation.ok) {
       return false;
@@ -228,7 +240,30 @@ export class SseService implements OnModuleDestroy {
     }
   }
 
-  async streamMessage(
+  streamMessage(
+    userId: string,
+    request: ChatRequest,
+    connectionId: string,
+    tenantId?: string,
+  ): Promise<ChatResponse> {
+    const previous = this.streamQueues.get(connectionId) ?? Promise.resolve();
+    const operation = previous.then(() =>
+      this.processStreamMessage(userId, request, connectionId, tenantId),
+    );
+    const queueTail = operation.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.streamQueues.set(connectionId, queueTail);
+    void queueTail.then(() => {
+      if (this.streamQueues.get(connectionId) === queueTail) {
+        this.streamQueues.delete(connectionId);
+      }
+    });
+    return operation;
+  }
+
+  private async processStreamMessage(
     userId: string,
     request: ChatRequest,
     connectionId: string,
@@ -255,36 +290,83 @@ export class SseService implements OnModuleDestroy {
     const { channel } = validation;
     const signal = channel.abortSignal;
 
+    const correlation = {
+      request_id: request.request_id,
+      conversation_id: '',
+      message_id: request.message_id,
+    };
+    let started = false;
+    let terminal = false;
+    const emit = (candidate: unknown): boolean => {
+      if (terminal || signal.aborted) return false;
+      const decision = this.eventValidator.validateOutgoing(
+        candidate,
+        correlation,
+      );
+      if (decision.action !== 'emit') return false;
+      const event = decision.event;
+      const data = event.data;
+      if (
+        data.request_id !== correlation.request_id ||
+        data.message_id !== correlation.message_id ||
+        (correlation.conversation_id !== '' &&
+          data.conversation_id !== correlation.conversation_id) ||
+        (event.event === 'message.started' && started) ||
+        (event.event === 'message.delta' && !started) ||
+        ((event.event === 'message.completed' ||
+          event.event === 'message.error') &&
+          !started)
+      ) {
+        return false;
+      }
+      if (event.event === 'message.started') {
+        correlation.conversation_id = event.data.conversation_id;
+        started = true;
+      }
+      const written = channel.write({ type: event.event, data });
+      if (!written) {
+        this.connections.delete(connectionId);
+        this.broadcaster.unregister(connectionId);
+        return false;
+      }
+      if (
+        event.event === 'message.completed' ||
+        event.event === 'message.error'
+      ) {
+        terminal = true;
+      }
+      return true;
+    };
+
     let conversationId: string;
     try {
       conversationId = await this.resolveConversationId(userId);
     } catch (error) {
-      const providerFailure =
-        error instanceof Error && error.name === 'AIError';
-      this.writeEvent(connectionId, userId, {
-        type: 'message.error',
-        data: {
-          request_id: request.request_id,
-          conversation_id: '',
-          message_id: request.message_id,
-          state: 'error',
-          error: providerFailure
-            ? error.message
-            : 'Erro ao recuperar conversa ativa',
-        },
-      });
+      // The contract requires a conversation_id; without one, no valid public
+      // error event can be formed. Keep the internal cause on the server only.
+      this.logger.error(
+        JSON.stringify({
+          event: 'sse.service.conversation_resolution_failed',
+          requestId: sanitizeForLog(request.request_id),
+        }),
+      );
       throw error;
     }
 
-    this.writeEvent(connectionId, userId, {
-      type: 'message.started',
-      data: {
-        request_id: request.request_id,
-        conversation_id: conversationId,
-        message_id: request.message_id,
-        state: 'streaming',
-      },
-    });
+    correlation.conversation_id = conversationId;
+
+    if (
+      !emit({
+        event: 'message.started',
+        data: {
+          request_id: request.request_id,
+          conversation_id: conversationId,
+          message_id: request.message_id,
+          state: 'streaming',
+        },
+      })
+    )
+      throw new Error('Não foi possível iniciar o stream SSE');
 
     let fullResponse = '';
     let suggestions: ChatResponse['suggestions'] = [];
@@ -297,15 +379,19 @@ export class SseService implements OnModuleDestroy {
         tenantId,
         (delta: string) => {
           fullResponse += delta;
-          this.writeEvent(connectionId, userId, {
-            type: 'message.delta',
-            data: {
-              request_id: request.request_id,
-              conversation_id: conversationId,
-              message_id: request.message_id,
-              delta,
-            },
-          });
+          if (
+            !emit({
+              event: 'message.delta',
+              data: {
+                request_id: request.request_id,
+                conversation_id: conversationId,
+                message_id: request.message_id,
+                delta,
+              },
+            })
+          ) {
+            throw new Error('Não foi possível transmitir atualização SSE');
+          }
         },
         signal,
       );
@@ -314,23 +400,30 @@ export class SseService implements OnModuleDestroy {
       suggestions = response.suggestions;
       config = response.config;
 
+      if (response.state !== 'success') {
+        throw new Error('Estado final inválido para conclusão SSE');
+      }
+
       if (signal.aborted) {
         const error = new Error('Operação cancelada pelo cliente');
         error.name = 'AbortError';
         throw error;
       }
 
-      this.writeEvent(connectionId, userId, {
-        type: 'message.completed',
-        data: {
-          request_id: response.request_id,
-          conversation_id: response.conversation_id,
-          message_id: response.message_id,
-          state: response.state,
-          suggestions,
-          config,
-        },
-      });
+      if (
+        !emit({
+          event: 'message.completed',
+          data: {
+            request_id: response.request_id,
+            conversation_id: response.conversation_id,
+            message_id: response.message_id,
+            state: response.state,
+            suggestions,
+            config,
+          },
+        })
+      )
+        throw new Error('Não foi possível concluir o stream SSE');
 
       return response;
     } catch (error) {
@@ -344,27 +437,16 @@ export class SseService implements OnModuleDestroy {
           }),
         );
         try {
-          await transitionConversationState(userId, 'error');
+          await this.processing.transitionToError(userId);
         } catch {}
         throw error;
       }
 
-      const providerFailure =
-        error instanceof Error && error.name === 'AIError';
-      const messageError = providerFailure
-        ? error.message
-        : 'Erro interno ao processar mensagem via SSE';
-
-      this.writeEvent(connectionId, userId, {
-        type: 'message.error',
-        data: {
-          request_id: request.request_id,
-          conversation_id: conversationId,
-          message_id: request.message_id,
-          state: 'error',
-          error: messageError,
-        },
-      });
+      const failure = this.eventValidator.handleStreamFailure(
+        error,
+        correlation,
+      );
+      emit(failure.event);
 
       try {
         await this.processing.transitionToError(userId);
@@ -385,6 +467,7 @@ export class SseService implements OnModuleDestroy {
 
   onModuleDestroy(): void {
     this.connections.clear();
+    this.streamQueues.clear();
     this.broadcaster?.closeAll();
   }
 
