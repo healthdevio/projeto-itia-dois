@@ -26,12 +26,12 @@ export function valoresLogMensagemRecebida(
   dados: DadosLogMensagemRecebida,
 ): string[] {
   return [
-    sanitizeForLog(dados.origin).replace(/\r\n|\r|\n/g, ' '),
-    sanitizeForLog(dados.userId).replace(/\r\n|\r|\n/g, ' '),
-    sanitizeForLog(dados.messageId).replace(/\r\n|\r|\n/g, ' '),
-    sanitizeForLog(dados.language).replace(/\r\n|\r|\n/g, ' '),
-    sanitizeForLog(dados.tone).replace(/\r\n|\r|\n/g, ' '),
-    sanitizeForLog(dados.responseLength).replace(/\r\n|\r|\n/g, ' '),
+    sanitizeForLog(dados.origin).replace(/\r\n|\r|\n/g, ''),
+    sanitizeForLog(dados.userId).replace(/\r\n|\r|\n/g, ''),
+    sanitizeForLog(dados.messageId).replace(/\r\n|\r|\n/g, ''),
+    sanitizeForLog(dados.language).replace(/\r\n|\r|\n/g, ''),
+    sanitizeForLog(dados.tone).replace(/\r\n|\r|\n/g, ''),
+    sanitizeForLog(dados.responseLength).replace(/\r\n|\r|\n/g, ''),
   ];
 }
 

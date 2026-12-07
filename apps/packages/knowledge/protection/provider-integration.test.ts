@@ -1,4 +1,4 @@
-import { describe, it, assert } from 'node:test';
+import { describe, it } from 'node:test';
 import { strict as assertStrict } from 'node:assert';
 import { generateEmbedding } from '../embeddings/nvidia-embeddings.js';
 
