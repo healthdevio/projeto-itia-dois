@@ -2,19 +2,20 @@
 
 Contrato da API, para quem consome.
 
-| Documento                                                          | Assunto                                                               |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| [Conversation.md](Conversation.md)                                 | Conversa, estados, persistência e contexto da AI                      |
-| [Message.md](Message.md)                                           | Modelo de mensagem e endpoint de envio                                |
-| [Suggestion.md](Suggestion.md)                                     | Sugestões, endpoints e limites                                        |
-| [ChatConfig.md](ChatConfig.md)                                     | Configuração e o repasse para a AI                                    |
-| [ChatContext.md](ChatContext.md)                                   | Estrutura de contexto adicional para a Omnia IA e integrações         |
-| [HostIntegration.md](HostIntegration.md)                           | Contrato independente de provider para contexto e ferramentas do Host |
-| [ChatRequest](./ChatRequest.md)                                    | Contrato de entrada de uma solicitação de chat.                       |
-| [ChatResponse](./ChatResponse.md)                                  | Contrato de saída de uma resposta do chat.                            |
-| [sse-events.md](sse-events.md)                                     | Contrato dos eventos SSE e seus respectivos payloads.                 |
-| [task-22-sse-emissao.md](task-22-sse-emissao.md)                   | Implementação de validação, sequência e emissão SSE da Task 22.       |
-| [task-23-resposta-progressiva.md](task-23-resposta-progressiva.md) | Gerenciamento e contrapressão da resposta progressiva da Task 23.     |
+| Documento                                                                | Assunto                                                               |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| [Conversation.md](Conversation.md)                                       | Conversa, estados, persistência e contexto da AI                      |
+| [Message.md](Message.md)                                                 | Modelo de mensagem e endpoint de envio                                |
+| [Suggestion.md](Suggestion.md)                                           | Sugestões, endpoints e limites                                        |
+| [ChatConfig.md](ChatConfig.md)                                           | Configuração e o repasse para a AI                                    |
+| [ChatContext.md](ChatContext.md)                                         | Estrutura de contexto adicional para a Omnia IA e integrações         |
+| [HostIntegration.md](HostIntegration.md)                                 | Contrato independente de provider para contexto e ferramentas do Host |
+| [ChatRequest](./ChatRequest.md)                                          | Contrato de entrada de uma solicitação de chat.                       |
+| [ChatResponse](./ChatResponse.md)                                        | Contrato de saída de uma resposta do chat.                            |
+| [sse-events.md](sse-events.md)                                           | Contrato dos eventos SSE e seus respectivos payloads.                 |
+| [task-22-sse-emissao.md](task-22-sse-emissao.md)                         | Implementação de validação, sequência e emissão SSE da Task 22.       |
+| [task-23-resposta-progressiva.md](task-23-resposta-progressiva.md)       | Gerenciamento e contrapressão da resposta progressiva da Task 23.     |
+| [task-24-ciclo-processamento-sse.md](task-24-ciclo-processamento-sse.md) | Integração do SSE ao ciclo de estado e processamento da Task 24.      |
 
 ## Camada Knowledge
 
@@ -45,18 +46,21 @@ Contrato da API, para quem consome.
 
 ## Resumo dos endpoints
 
-| Método   | Rota                         | Quem chama   |
-| -------- | ---------------------------- | ------------ |
-| `GET`    | `/health`                    | health check |
-| `GET`    | `/health/ready`              | readiness    |
-| `GET`    | `/health/live`               | liveness     |
-| `GET`    | `/api/conversations/current` | interface    |
-| `GET`    | `/api/conversations/active`  | interface    |
-| `POST`   | `/api/conversations/rotate`  | interface    |
-| `POST`   | `/api/messages`              | interface    |
-| `GET`    | `/api/suggestions`           | interface    |
-| `POST`   | `/api/suggestions`           | interface    |
-| `DELETE` | `/api/suggestions`           | interface    |
+| Método   | Rota                                     | Quem chama   |
+| -------- | ---------------------------------------- | ------------ |
+| `GET`    | `/health`                                | health check |
+| `GET`    | `/health/ready`                          | readiness    |
+| `GET`    | `/health/live`                           | liveness     |
+| `GET`    | `/api/conversations/current`             | interface    |
+| `GET`    | `/api/conversations/active`              | interface    |
+| `POST`   | `/api/conversations/rotate`              | interface    |
+| `POST`   | `/api/messages`                          | interface    |
+| `GET`    | `/api/chat/stream`                       | interface    |
+| `POST`   | `/api/chat/stream/:connectionId/message` | interface    |
+| `DELETE` | `/api/chat/stream/:connectionId`         | interface    |
+| `GET`    | `/api/suggestions`                       | interface    |
+| `POST`   | `/api/suggestions`                       | interface    |
+| `DELETE` | `/api/suggestions`                       | interface    |
 
 ## Identidade
 

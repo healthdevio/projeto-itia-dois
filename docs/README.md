@@ -54,6 +54,7 @@ Consulte [visão geral da CI/CD](ci_cd/visao-geral.md), [operação](ci_cd/ativa
 | [Task 01 — Contrato com o Sistema Host](tasks-devops/integracao-com-host/task-01/Definir-contrato.md)      | Processo e contrato da integração com o Host                            |
 | [Task 02 — Receber contexto do Host](tasks-devops/integracao-com-host/task-02/Receber-contexto.md)         | Recebimento validado, limites e uso do contexto no prompt               |
 | [interface/](interface/README.md)                                                                          | Componentes e configuração da interface                                 |
+| [Task 25 — Integração do Front-end com SSE](tasks-frontend/task-25.md)                                     | Consumo progressivo do endpoint SSE pelo Chat Omnia                     |
 | [contexto/](contexto/CONTEXTO_MODELO.md)                                                                   | Contexto de manutenção, arquitetura e limitações                        |
 | [changelog/](changelog/CHANGELOG.md)                                                                       | Registros históricos de alterações                                      |
 | [Comparação de CI/CD](ci_cd/diferencas-ci-cd-main-develop.md)                                              | Diferenças entre branches e workflows                                   |
