@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { ChatConfig } from '../../models/chat-config.js';
 import type { ChatRequest } from '../../models/chat-request.js';
 import type { ConversationState } from '../../models/conversation.js';
@@ -120,6 +120,7 @@ export class MessageProcessingService {
 
   constructor(
     private readonly hostContext: HostContextService,
+    @Optional()
     deps?: MessageProcessingDependencies,
   ) {
     this.injectedOrchestrator = deps?.orchestrator;

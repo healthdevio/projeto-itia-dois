@@ -216,38 +216,40 @@ export function createNvidiaProvider(
     const decoder = new TextDecoder();
     let buffer = '';
     let fullContent = '';
+    let streamDone = false;
+    let readerDone = false;
 
     const processLine = async (line: string): Promise<void> => {
       const trimmed = line.trim();
       if (!trimmed.startsWith('data:')) return;
       const payload = trimmed.slice(5).trim();
       if (payload === '[DONE]') {
-        done = true;
+        streamDone = true;
         return;
       }
-      let chunk: Completion;
+      let chunk: ChatCompletionStreamChunk;
       try {
-        chunk = JSON.parse(payload) as Completion;
+        chunk = JSON.parse(payload) as ChatCompletionStreamChunk;
       } catch {
         // Linhas de dados malformadas do stream são ignoradas.
         return;
       }
       const deltaContent = chunk.choices?.[0]?.delta?.content;
       if (typeof deltaContent !== 'string' || deltaContent === '') return;
-      fullResponse += deltaContent;
+      fullContent += deltaContent;
       if (!signal?.aborted) await onDelta?.(deltaContent);
     };
 
     try {
-      while (true) {
+      while (!streamDone && !readerDone) {
         if (signal?.aborted) {
           await reader.cancel().catch(() => undefined);
           const error = new Error('Operação cancelada pelo cliente');
           error.name = 'AbortError';
           throw error;
         }
-        const { value, done: readerDone } = await reader.read();
-        done = readerDone;
+        const { value, done } = await reader.read();
+        readerDone = done;
         if (value) {
           buffer += decoder.decode(value, { stream: true });
           // Processa linhas completas terminadas por newline.
@@ -256,12 +258,12 @@ export function createNvidiaProvider(
             const line = buffer.slice(0, newlineIndex);
             buffer = buffer.slice(newlineIndex + 1);
             await processLine(line);
-            if (done) break;
+            if (streamDone) break;
           }
         }
       }
       buffer += decoder.decode();
-      if (!done && buffer.length > 0) await processLine(buffer);
+      if (!streamDone && buffer.length > 0) await processLine(buffer);
     } catch (error) {
       await reader.cancel().catch(() => undefined);
       throw error;
@@ -273,7 +275,7 @@ export function createNvidiaProvider(
       throw new Error('Nvidia retornou stream vazio');
     }
 
-    return fullResponse;
+    return fullContent;
   }
 
   async function generateSuggestions(
