@@ -310,9 +310,7 @@ export function createNvidiaProvider(
   return {
     name: 'nvidia',
     describe: () => `modelo ${config.model} em ${config.baseUrl}`,
-    async respond(
-      input: AIProviderRequest,
-    ): Promise<AIProviderResponse> {
+    async respond(input: AIProviderRequest): Promise<AIProviderResponse> {
       if (!config.apiKey) {
         throw new AIError('NVIDIA_API_KEY não configurada');
       }

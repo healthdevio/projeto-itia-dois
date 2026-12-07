@@ -132,9 +132,10 @@ export class MessageProcessingService {
       return this.injectedOrchestrator;
     }
     if (!this.orchestratorPromise) {
-      this.orchestratorPromise = import(
-        '../../../../packages/omnia-ai/orchestration/index.js'
-      ).then((module) => new module.IAOrchestrator());
+      this.orchestratorPromise =
+        import('../../../../packages/omnia-ai/orchestration/index.js').then(
+          (module) => new module.IAOrchestrator(),
+        );
     }
     return this.orchestratorPromise;
   }

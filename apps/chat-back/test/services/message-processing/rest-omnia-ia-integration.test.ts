@@ -91,10 +91,8 @@ function createFakeRepositories(
       conv.state = to;
     },
     getActiveSuggestions: async () => [],
-    replaceActiveSuggestions: async (
-      _userId: string,
-      incoming: Suggestion[],
-    ) => incoming,
+    replaceActiveSuggestions: async (_userId: string, incoming: Suggestion[]) =>
+      incoming,
   };
 }
 
