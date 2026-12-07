@@ -11,6 +11,7 @@ export interface SseEvent {
 
 export interface SseChannel {
   write(event: SseEvent): boolean;
+  waitForDrain?(): Promise<void>;
   writeComment?(comment: string): boolean;
   close(): void;
   abort(): void;

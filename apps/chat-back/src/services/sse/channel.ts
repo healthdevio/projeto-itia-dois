@@ -15,6 +15,7 @@ function sanitizeSingleLine(value: string): string {
 export class SseResponseChannel implements SseChannel {
   private readonly response: Response;
   private closed = false;
+  private needsDrain = false;
   private readonly controller = new AbortController();
   private userId: string | undefined;
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
@@ -91,7 +92,8 @@ export class SseResponseChannel implements SseChannel {
     chunks.push('\n');
 
     try {
-      this.response.write(chunks.join(''));
+      this.needsDrain =
+        this.needsDrain || !this.response.write(chunks.join(''));
       return true;
     } catch {
       this.close();
@@ -99,11 +101,42 @@ export class SseResponseChannel implements SseChannel {
     }
   }
 
+  waitForDrain(): Promise<void> {
+    if (!this.needsDrain || this.closed) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        this.response.off?.('drain', handleDrain);
+        this.response.off?.('close', handleClose);
+        this.controller.signal.removeEventListener('abort', handleAbort);
+      };
+      const handleDrain = () => {
+        this.needsDrain = false;
+        cleanup();
+        resolve();
+      };
+      const handleClose = () => {
+        cleanup();
+        reject(new Error('Conexão SSE encerrada durante a transmissão'));
+      };
+      const handleAbort = () => {
+        cleanup();
+        reject(new Error('Conexão SSE cancelada durante a transmissão'));
+      };
+      this.response.once('drain', handleDrain);
+      this.response.once('close', handleClose);
+      this.controller.signal.addEventListener('abort', handleAbort, {
+        once: true,
+      });
+      if (this.closed || this.controller.signal.aborted) handleAbort();
+    });
+  }
+
   writeComment(comment: string): boolean {
     if (this.closed || this.controller.signal.aborted) return false;
     const safeComment = comment.replace(/[\r\n]+/g, ' ');
     try {
-      this.response.write(`: ${safeComment}\n\n`);
+      this.needsDrain =
+        this.needsDrain || !this.response.write(`: ${safeComment}\n\n`);
       return true;
     } catch {
       this.close();

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { ChatConfig } from '../../models/chat-config.js';
 import type { ChatRequest } from '../../models/chat-request.js';
 import type { ConversationState } from '../../models/conversation.js';
@@ -29,7 +29,7 @@ import { HostContextService } from '../host/host-context.service.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 
-type OnDelta = (delta: string) => void;
+type OnDelta = (delta: string) => void | Promise<void>;
 
 const UUID_PATTERN =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -120,6 +120,7 @@ export class MessageProcessingService {
 
   constructor(
     private readonly hostContext: HostContextService,
+    @Optional()
     deps?: MessageProcessingDependencies,
   ) {
     this.injectedOrchestrator = deps?.orchestrator;
