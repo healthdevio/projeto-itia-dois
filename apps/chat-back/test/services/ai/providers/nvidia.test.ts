@@ -26,15 +26,19 @@ void describe('provider nvidia', () => {
   void it('solicita JSON não streaming para a chamada REST', async (t) => {
     let requestBody: Record<string, unknown> | undefined;
 
-    t.mock.method(globalThis, 'fetch', async (_input, init) => {
-      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      return new Response(
-        JSON.stringify({
-          choices: [{ message: { content: 'Resposta local' } }],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    });
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'Resposta local' } }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      },
+    );
 
     const provider = createNvidiaProvider({
       NVIDIA_API_KEY: 'test-key',
