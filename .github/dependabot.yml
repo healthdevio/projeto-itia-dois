@@ -37,6 +37,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /apps/docker
+    target-branch: develop
     schedule:
       interval: cron
       cronjob: '0 9 * * 1'

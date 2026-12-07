@@ -1,4 +1,4 @@
-import { describe, it, assert } from 'node:test';
+import { describe, it } from 'node:test';
 import { strict as assertStrict } from 'node:assert';
 import type { Detection } from './types.js';
 import type { ExternalSendConfig } from './external-send-policy.js';

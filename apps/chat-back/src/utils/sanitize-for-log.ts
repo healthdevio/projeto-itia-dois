@@ -22,8 +22,7 @@ export function sanitizeForLog(value: unknown, maxLength = 200): string {
     texto = '[valor não conversível]';
   }
 
-  // Barreira explícita: remoção global de \r e \n diretamente sobre a string
-  // de origem, no formato reconhecido pela análise do CodeQL.
+  // As quebras viram espaço para manter a legibilidade do registro.
   const semQuebras = texto.replace(/\r\n|\r|\n/g, ' ');
   const semControle = semQuebras.replace(CARACTERES_PROBLEMATICOS, ' ');
   const limite =
@@ -32,9 +31,17 @@ export function sanitizeForLog(value: unknown, maxLength = 200): string {
       : TAMANHO_PADRAO;
 
   if (limite === 0) return '';
-  if (semControle.length <= limite) return semControle;
 
-  return (
-    semControle.slice(0, limite - RETICENCIAS.length) + RETICENCIAS
-  ).slice(0, limite);
+  const resultado =
+    semControle.length <= limite
+      ? semControle
+      : (semControle.slice(0, limite - RETICENCIAS.length) + RETICENCIAS).slice(
+          0,
+          limite,
+        );
+
+  // Barreira final no formato reconhecido pela análise do CodeQL: substituição
+  // global de quebras por string vazia. Como `semControle` já não tem quebras,
+  // isto é uma defesa em profundidade após o truncamento e não altera a saída.
+  return resultado.replace(/\r\n|\r|\n/g, '');
 }

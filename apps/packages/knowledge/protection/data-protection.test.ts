@@ -1,9 +1,8 @@
-import { describe, it, assert } from 'node:test';
+import { describe, it } from 'node:test';
 import { strict as assertStrict } from 'node:assert';
 import {
   detectSensitiveData,
   normalizeValue,
-  maskValue,
   maskText,
 } from './data-protection.js';
 import { computeHmac } from './hmac.js';
