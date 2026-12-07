@@ -2,17 +2,18 @@
 
 Contrato da API, para quem consome.
 
-| Documento                                | Assunto                                                               |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| [Conversation.md](Conversation.md)       | Conversa, estados, persistência e contexto da AI                      |
-| [Message.md](Message.md)                 | Modelo de mensagem e endpoint de envio                                |
-| [Suggestion.md](Suggestion.md)           | Sugestões, endpoints e limites                                        |
-| [ChatConfig.md](ChatConfig.md)           | Configuração e o repasse para a AI                                    |
-| [ChatContext.md](ChatContext.md)         | Estrutura de contexto adicional para a Omnia IA e integrações         |
-| [HostIntegration.md](HostIntegration.md) | Contrato independente de provider para contexto e ferramentas do Host |
-| [ChatRequest](./ChatRequest.md)          | Contrato de entrada de uma solicitação de chat.                       |
-| [ChatResponse](./ChatResponse.md)        | Contrato de saída de uma resposta do chat.                            |
-| [sse-events.md](sse-events.md)           | Contrato dos eventos SSE e seus respectivos payloads.                 |
+| Documento                                        | Assunto                                                               |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| [Conversation.md](Conversation.md)               | Conversa, estados, persistência e contexto da AI                      |
+| [Message.md](Message.md)                         | Modelo de mensagem e endpoint de envio                                |
+| [Suggestion.md](Suggestion.md)                   | Sugestões, endpoints e limites                                        |
+| [ChatConfig.md](ChatConfig.md)                   | Configuração e o repasse para a AI                                    |
+| [ChatContext.md](ChatContext.md)                 | Estrutura de contexto adicional para a Omnia IA e integrações         |
+| [HostIntegration.md](HostIntegration.md)         | Contrato independente de provider para contexto e ferramentas do Host |
+| [ChatRequest](./ChatRequest.md)                  | Contrato de entrada de uma solicitação de chat.                       |
+| [ChatResponse](./ChatResponse.md)                | Contrato de saída de uma resposta do chat.                            |
+| [sse-events.md](sse-events.md)                   | Contrato dos eventos SSE e seus respectivos payloads.                 |
+| [task-22-sse-emissao.md](task-22-sse-emissao.md) | Implementação de validação, sequência e emissão SSE da Task 22.       |
 
 ## Camada Knowledge
 
