@@ -81,6 +81,20 @@ export interface MessageProcessingResult {
   conversation_id: string;
 }
 
+export interface MessageProcessingRepositories {
+  getOrCreateActiveConversation?: typeof getOrCreateActiveConversation;
+  getHistoryIds?: typeof getHistoryIds;
+  appendMessage?: typeof appendMessage;
+  transitionConversationState?: typeof transitionConversationState;
+  getActiveSuggestions?: typeof getActiveSuggestions;
+  replaceActiveSuggestions?: typeof replaceActiveSuggestions;
+}
+
+export interface MessageProcessingDependencies {
+  orchestrator?: IAOrchestrator;
+  repositories?: MessageProcessingRepositories;
+}
+
 /**
  * Serviço centralizado de processamento de mensagens de chat.
  *
@@ -102,14 +116,25 @@ export interface MessageProcessingResult {
 @Injectable()
 export class MessageProcessingService {
   private orchestratorPromise: Promise<IAOrchestrator> | null = null;
+  private readonly injectedOrchestrator?: IAOrchestrator;
+  private readonly repositories?: MessageProcessingRepositories;
 
-  constructor(private readonly hostContext: HostContextService) {}
+  constructor(
+    private readonly hostContext: HostContextService,
+    deps?: MessageProcessingDependencies,
+  ) {
+    this.injectedOrchestrator = deps?.orchestrator;
+    this.repositories = deps?.repositories;
+  }
 
   private async getOrchestrator(): Promise<IAOrchestrator> {
+    if (this.injectedOrchestrator) {
+      return this.injectedOrchestrator;
+    }
     if (!this.orchestratorPromise) {
-      const module =
-        await import('../../../../packages/omnia-ai/orchestration/index.js');
-      this.orchestratorPromise = Promise.resolve(new module.IAOrchestrator());
+      this.orchestratorPromise = import(
+        '../../../../packages/omnia-ai/orchestration/index.js'
+      ).then((module) => new module.IAOrchestrator());
     }
     return this.orchestratorPromise;
   }
@@ -167,7 +192,20 @@ export class MessageProcessingService {
       responseLength: chatConfig.response_length,
     });
 
-    const conversation = await getOrCreateActiveConversation(userId);
+    const getActiveConv =
+      this.repositories?.getOrCreateActiveConversation ??
+      getOrCreateActiveConversation;
+    const loadHistoryIds = this.repositories?.getHistoryIds ?? getHistoryIds;
+    const saveMessage = this.repositories?.appendMessage ?? appendMessage;
+    const setConvState =
+      this.repositories?.transitionConversationState ??
+      transitionConversationState;
+    const loadSuggestions =
+      this.repositories?.getActiveSuggestions ?? getActiveSuggestions;
+    const saveSuggestions =
+      this.repositories?.replaceActiveSuggestions ?? replaceActiveSuggestions;
+
+    const conversation = await getActiveConv(userId);
 
     this.throwIfAborted(signal);
 
@@ -182,15 +220,15 @@ export class MessageProcessingService {
 
     this.throwIfAborted(signal);
 
-    // I.A [10] — Recuperar memória relevante antes de montar o contexto da IA.
     const memórias = await recuperarMemoriaRelevante(userId, request.message);
 
+    const historyIds = await loadHistoryIds(userId);
     const contextoBase = withHostContext(
       buildContext(
         conversation.id,
         conversation.state,
         conversation.messages,
-        await getHistoryIds(userId),
+        historyIds,
       ),
       hostContext?.chat_context,
     );
@@ -199,8 +237,8 @@ export class MessageProcessingService {
       memórias,
     );
 
-    await appendMessage(message, 'user', conversation.id);
-    await transitionConversationState(userId, 'streaming');
+    await saveMessage(message, 'user', conversation.id);
+    await setConvState(userId, 'streaming');
 
     const knowledgeBaseId = resolverKnowledgeBaseId();
 
@@ -208,16 +246,16 @@ export class MessageProcessingService {
     let aiResponse;
     try {
       aiResponse = await orchestrator.processar({
+        historyIds,
+        config: chatConfig,
+        hostContext: hostContext?.chat_context,
+        relevantMemories: memórias,
         message,
         conversationId: conversation.id,
         previousMessages: conversation.messages.map((m) => ({
           role: m.role,
           content: m.message,
         })),
-        historyIds: await getHistoryIds(userId),
-        config: chatConfig,
-        hostContext: hostContext?.chat_context,
-        relevantMemories: memórias,
         knowledgeRequest: {
           query: request.message,
           knowledgeBaseId,
@@ -227,8 +265,15 @@ export class MessageProcessingService {
         userId,
         tenantId: tenant,
         signal,
-      });
+      } satisfies AIOrchestrationRequest);
     } catch (error) {
+      if (
+        signal?.aborted ||
+        (error instanceof Error && error.name === 'AbortError') ||
+        error instanceof AIError
+      ) {
+        throw error;
+      }
       // Knowledge indisponível ou erro na recuperação: não bloqueia a IA.
       console.warn(
         '[Knowledge] Recuperação ignorada devido a erro: %s',
@@ -277,14 +322,14 @@ export class MessageProcessingService {
       date: new Date().toISOString(),
       origin: 'ai',
     };
-    await appendMessage(aiMessage, 'assistant', conversation.id);
+    await saveMessage(aiMessage, 'assistant', conversation.id);
 
     const suggestions =
       provedorResposta.suggestions === null
-        ? await getActiveSuggestions(userId)
-        : await replaceActiveSuggestions(userId, provedorResposta.suggestions);
+        ? await loadSuggestions(userId)
+        : await saveSuggestions(userId, provedorResposta.suggestions);
 
-    await transitionConversationState(userId, 'success');
+    await setConvState(userId, 'success');
 
     // I.A [11] — Avaliar e atualizar memória permanente após a resposta da IA.
     await avaliarEAtualizarMemoria(
@@ -312,7 +357,10 @@ export class MessageProcessingService {
    * Não lança exceção: usado para tratamento centralizado de falhas.
    */
   async transitionToError(userId: string): Promise<void> {
-    await transitionConversationState(userId, 'error').catch(() => {
+    const setConvState =
+      this.repositories?.transitionConversationState ??
+      transitionConversationState;
+    await setConvState(userId, 'error').catch(() => {
       // Estado já pode estar em error; não propaga.
     });
   }
