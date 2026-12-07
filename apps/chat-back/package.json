@@ -58,7 +58,8 @@
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
-    }
+    },
+    "minimatch": "11.0.10"
   },
   "allowScripts": {
     "esbuild": true
