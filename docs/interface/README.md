@@ -37,6 +37,7 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 - [`configuracao_ambiente.md`](configuracao_ambiente.md) — configuração do ambiente de desenvolvimento.
 - [`storybook.md`](storybook.md) — execução, stories, controles e verificação do catálogo.
 - [`estrutura_componentes.md`](estrutura_componentes.md) — organização das pastas e responsabilidades.
+- [Task 25 — Integração do Chat Omnia ao SSE](../tasks-frontend/task-25.md) — cliente SSE, parser incremental e ciclo visual da resposta progressiva.
 
 ## Status e precisão
 

@@ -118,8 +118,13 @@ function App() {
       content: trimmedContent,
       author: 'user',
     };
+    const assistantMessageId = `${messageId}-ai`;
 
-    setMessages((prev) => [...(prev ?? currentMessages), userMessage]);
+    setMessages((prev) => [
+      ...(prev ?? currentMessages),
+      userMessage,
+      { message_id: assistantMessageId, content: '', author: 'omnia' },
+    ]);
     setState(stateFromConversation('streaming'));
 
     const payload: ChatRequest = {
@@ -131,20 +136,51 @@ function App() {
     };
 
     try {
-      const response = await chatDataSource.sendMessage(
+      const response = await chatDataSource.sendMessageStreaming(
         payload,
+        (event) => {
+          if (
+            abortController.signal.aborted ||
+            activeRequestRef.current !== abortController
+          ) {
+            return;
+          }
+
+          if (event.event === 'message.started') {
+            setActiveConversation((prev) => {
+              const base = prev ?? chatData.activeConversation;
+              return base
+                ? {
+                    ...base,
+                    id: event.data.conversation_id,
+                    state: 'streaming',
+                  }
+                : null;
+            });
+          } else if (event.event === 'message.delta') {
+            setMessages((prev) =>
+              (prev ?? []).map((item) =>
+                item.message_id === assistantMessageId
+                  ? { ...item, content: item.content + event.data.delta }
+                  : item,
+              ),
+            );
+          } else if (event.event === 'message.error') {
+            setState(stateFromConversation('error'));
+          }
+        },
         abortController.signal,
       );
 
       if (abortController.signal.aborted) return;
 
-      const aiMessage: ChatMessage = {
-        message_id: `${response.message_id}-ai`,
-        content: response.ai_response,
-        author: 'omnia',
-      };
-
-      setMessages((prev) => [...(prev ?? []), aiMessage]);
+      setMessages((prev) =>
+        (prev ?? []).map((item) =>
+          item.message_id === assistantMessageId
+            ? { ...item, content: response.ai_response }
+            : item,
+        ),
+      );
       setState(stateFromConversation(response.state));
       chatData.updateSuggestions(response.suggestions);
       setActiveConversation((prev) => {
