@@ -8,8 +8,9 @@ import { RagOrchestrator } from './rag-orchestrator.js';
  * Orquestrador principal de inteligência artificial da Omnia IA.
  *
  * Coordena o processamento de mensagens: monta o contexto (histórico,
- * memória, preferências, host e conhecimento), aciona o Knowledge quando
- * necessário e encaminha a solicitação ao provedor de IA selecionado.
+ * memória, preferências, host e conhecimento) e aciona o Knowledge quando
+ * necessário. A geração da resposta continua a cargo do Chat Back, que
+ * encaminha o contexto ao provedor de IA selecionado.
  *
  * Não é um simples encaminhador: decide quais componentes participarão de
  * cada processamento e compõe a resposta padronizada devolvida ao Chat Back.
@@ -20,40 +21,24 @@ export class IAOrchestrator {
   async processar(
     request: AIOrchestrationRequest,
   ): Promise<AIOrchestrationResponse> {
-    let knowledgeSources;
-    let knowledgeStats;
-
-    if (request.knowledgeRequest) {
-      const resultado = await this.rag.retrieve(request.knowledgeRequest);
-      knowledgeSources = resultado.sources.map((source: unknown) => {
-        const s = source as {
-          rank: number;
-          documentTitle: string;
-          documentSource: string | null;
-          similarity: number;
-          content: string;
-        };
-        return {
-          rank: s.rank,
-          documentTitle: s.documentTitle,
-          documentSource: s.documentSource,
-          similarity: s.similarity,
-          content: s.content,
-        };
-      });
-      knowledgeStats = {
-        candidates: resultado.stats.candidates,
-        included: resultado.stats.included,
-        skipped: resultado.stats.skipped,
-        truncated: resultado.stats.truncated,
+    if (!request.knowledgeRequest) {
+      return {
+        response: '',
+        suggestions: [],
       };
     }
+
+    // O RagOrchestrator devolve o contrato completo do Knowledge. Repassamos
+    // contexto, fontes e estatísticas sem reduzi-los, para que o consumidor
+    // tenha acesso ao mesmo resultado produzido pelo pacote `knowledge`.
+    const resultado = await this.rag.retrieve(request.knowledgeRequest);
 
     return {
       response: '',
       suggestions: [],
-      knowledgeSources,
-      knowledgeStats,
+      knowledgeContext: resultado.context,
+      knowledgeSources: resultado.sources,
+      knowledgeStats: resultado.stats,
     };
   }
 }

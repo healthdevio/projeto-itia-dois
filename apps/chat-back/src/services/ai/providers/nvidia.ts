@@ -1,67 +1,110 @@
-import { readSuggestions } from '../../../models/suggestion.js';
-import { formatChatConfig } from '../../../models/chat-config.js';
+import {
+  DEFAULT_CHAT_CONFIG,
+  type ChatConfig,
+} from '../../../models/chat-config.js';
+import {
+  readSuggestions,
+  type Suggestion,
+} from '../../../models/suggestion.js';
 import { AIError } from '../error.js';
-import { resolvePrompt } from '../prompts.js';
 import {
   extractJsonArray,
   toChatMessages,
   toSuggestionPrompt,
 } from '../prompt.js';
+import { resolvePrompt } from '../prompts.js';
+import type { ResolvedPromptTemplate } from '../../../models/prompt-template.js';
 import type {
   AIProvider,
   AIProviderRequest,
   AIProviderResponse,
   ChatMessage,
 } from '../provider.js';
-const DEFAULT_TIMEOUT_MS = 300000;
-const DEFAULT_MAX_TOKENS = 400;
-const SUGGESTION_MAX_TOKENS = 200;
-interface Completion {
-  choices?: {
-    message?: {
-      content?: string;
-    };
-    delta?: {
-      content?: string;
-    };
-  }[];
-}
+
+const DEFAULT_BASE_URL = 'https://integrate.api.nvidia.com/v1';
+const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+const DEFAULT_MAX_TOKENS = 1024;
+const DEFAULT_TIMEOUT_MS = 300_000;
+const MIN_TIMEOUT_MS = 1000;
+const MAX_TIMEOUT_MS = 600_000;
+const SUGGESTIONS_MAX_TOKENS = 300;
+
 interface NvidiaConfig {
+  apiKey: string;
   baseUrl: string;
   model: string;
-  apiKey: string;
-  timeoutMs: number;
   maxTokens: number;
-  ignoreConfig: boolean;
+  timeoutMs: number;
   noSuggestions: boolean;
 }
+
+interface ChatCompletionStreamChunk {
+  choices?: Array<{
+    delta?: { content?: string | null };
+    message?: { content?: string | null };
+  }>;
+}
+
 function loadConfig(env: NodeJS.ProcessEnv): NvidiaConfig {
-  const apiKey = env.NVIDIA_API_KEY?.trim();
-  if (!apiKey) {
+  const apiKey = (env.NVIDIA_API_KEY ?? '').trim();
+  const baseUrl = (env.NVIDIA_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const model = (env.NVIDIA_MODEL || DEFAULT_MODEL).trim();
+  const maxTokens = parsePositiveInt(
+    env.NVIDIA_MAX_TOKENS,
+    DEFAULT_MAX_TOKENS,
+    'NVIDIA_MAX_TOKENS',
+  );
+  const timeoutMs = parsePositiveInt(
+    env.NVIDIA_TIMEOUT_MS,
+    DEFAULT_TIMEOUT_MS,
+    'NVIDIA_TIMEOUT_MS',
+  );
+  if (timeoutMs < MIN_TIMEOUT_MS || timeoutMs > MAX_TIMEOUT_MS) {
     throw new AIError(
-      'NVIDIA_API_KEY não definida. Crie uma chave em https://build.nvidia.com, ou rode com AI_PROVIDER=echo para testar sem gastar cota.',
+      `NVIDIA_TIMEOUT_MS fora do intervalo permitido (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS}ms): ${timeoutMs}`,
     );
   }
-  return {
-    baseUrl:
-      env.NVIDIA_BASE_URL?.replace(/\/+$/, '') ??
-      'https://integrate.api.nvidia.com/v1',
-    model: env.NVIDIA_MODEL ?? 'nvidia/nemotron-3.5-lightning-30b-a3b',
-    apiKey,
-    timeoutMs: Number(env.NVIDIA_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS),
-    maxTokens: Number(env.NVIDIA_MAX_TOKENS ?? DEFAULT_MAX_TOKENS),
-    ignoreConfig: env.AI_IGNORE_CONFIG === '1',
-    noSuggestions: env.AI_NO_SUGGESTIONS === '1',
-  };
+  const noSuggestions =
+    env.AI_NO_SUGGESTIONS === '1' ||
+    env.AI_NO_SUGGESTIONS?.toLowerCase() === 'true';
+
+  return { apiKey, baseUrl, model, maxTokens, timeoutMs, noSuggestions };
 }
+
+function parsePositiveInt(
+  raw: string | undefined,
+  fallback: number,
+  name: string,
+): number {
+  if (!raw || !raw.trim()) return fallback;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new AIError(`${name} deve ser um inteiro positivo, recebido: ${raw}`);
+  }
+  return parsed;
+}
+
+function combineAbortSignals(
+  timeoutMs: number,
+  signal?: AbortSignal,
+): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!signal) return timeoutSignal;
+  if (signal.aborted) return signal;
+  return AbortSignal.any([timeoutSignal, signal]);
+}
+
 export function createNvidiaProvider(
   env: NodeJS.ProcessEnv = process.env,
 ): AIProvider {
   const config = loadConfig(env);
+
   async function complete(
     messages: ChatMessage[],
     maxTokens: number,
+    signal?: AbortSignal,
   ): Promise<string> {
+    const combinedSignal = combineAbortSignals(config.timeoutMs, signal);
     let response: Response;
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -77,9 +120,17 @@ export function createNvidiaProvider(
           max_tokens: maxTokens,
           stream: false,
         }),
-        signal: AbortSignal.timeout(config.timeoutMs),
+        signal: combinedSignal,
       });
     } catch (error) {
+      if (
+        signal?.aborted ||
+        (error instanceof Error && error.name === 'AbortError')
+      ) {
+        const abortError = new Error('Operação cancelada pelo cliente');
+        abortError.name = 'AbortError';
+        throw abortError;
+      }
       const reason =
         error instanceof Error && error.name === 'TimeoutError'
           ? `tempo esgotado após ${config.timeoutMs}ms`
@@ -88,38 +139,32 @@ export function createNvidiaProvider(
             : 'erro desconhecido';
       throw new AIError(`Falha ao chamar a Nvidia: ${reason}`);
     }
+
     if (!response.ok) {
-      const detail = await response.text().catch(() => '');
+      const errorBody = await response.text().catch(() => '');
+      const detail = errorBody.trim().slice(0, 300);
       throw new AIError(
-        `NVIDIA ${response.status}: ${detail.slice(0, 500)}`,
-        response.status,
+        `Nvidia respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
       );
     }
-    let body: Completion;
-    try {
-      body = (await response.json()) as Completion;
-    } catch {
-      throw new AIError('NVIDIA respondeu sem corpo JSON.');
-    }
-    const content = body.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || content.trim() === '') {
-      throw new AIError('NVIDIA respondeu sem choices[0].message.content');
+
+    const data = (await response.json().catch(() => null)) as {
+      choices?: Array<{ message?: { content?: string | null } }>;
+    } | null;
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) {
+      throw new AIError('Nvidia retornou resposta vazia');
     }
     return content.trim();
   }
 
-  /**
-   * Chamada streaming (SSE da NVIDIA).
-   * Lê o corpo da resposta como `ReadableStream<Uint8Array>` e emite cada
-   * fragmento de `choices[0].delta.content` via `onDelta` à medida que chega.
-   * Acumula o conteúdo completo para persistência posterior.
-   */
   async function completeStream(
     messages: ChatMessage[],
     maxTokens: number,
     onDelta?: (delta: string) => void | Promise<void>,
     signal?: AbortSignal,
   ): Promise<string> {
+    const combinedSignal = combineAbortSignals(config.timeoutMs, signal);
     let response: Response;
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -135,11 +180,16 @@ export function createNvidiaProvider(
           max_tokens: maxTokens,
           stream: true,
         }),
-        signal,
+        signal: combinedSignal,
       });
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw error;
+      if (
+        signal?.aborted ||
+        (error instanceof Error && error.name === 'AbortError')
+      ) {
+        const abortError = new Error('Operação cancelada pelo cliente');
+        abortError.name = 'AbortError';
+        throw abortError;
       }
       const reason =
         error instanceof Error && error.name === 'TimeoutError'
@@ -149,21 +199,23 @@ export function createNvidiaProvider(
             : 'erro desconhecido';
       throw new Error(`Falha ao chamar a Nvidia: ${reason}`);
     }
+
     if (!response.ok) {
-      const detail = await response.text().catch(() => '');
-      throw new Error(`NVIDIA ${response.status}: ${detail.slice(0, 500)}`);
+      const errorBody = await response.text().catch(() => '');
+      const detail = errorBody.trim().slice(0, 300);
+      throw new Error(
+        `Nvidia respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
+      );
     }
 
-    const body = response.body;
-    if (!body) {
-      throw new Error('NVIDIA respondeu sem corpo de streaming.');
+    if (!response.body) {
+      throw new Error('Nvidia não retornou corpo de stream');
     }
 
-    const reader = body.getReader();
+    const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
-    let fullResponse = '';
-    let done = false;
+    let fullContent = '';
 
     const processLine = async (line: string): Promise<void> => {
       const trimmed = line.trim();
@@ -187,7 +239,7 @@ export function createNvidiaProvider(
     };
 
     try {
-      while (!done) {
+      while (true) {
         if (signal?.aborted) {
           await reader.cancel().catch(() => undefined);
           const error = new Error('Operação cancelada pelo cliente');
@@ -217,57 +269,66 @@ export function createNvidiaProvider(
       reader.releaseLock();
     }
 
-    if (signal?.aborted) {
-      const error = new Error('Operação cancelada pelo cliente');
-      error.name = 'AbortError';
-      throw error;
-    }
-
-    if (fullResponse.trim() === '') {
-      throw new Error('NVIDIA não retornou conteúdo no stream.');
+    if (!fullContent.trim()) {
+      throw new Error('Nvidia retornou stream vazio');
     }
 
     return fullResponse;
   }
 
-  async function suggest(
+  async function generateSuggestions(
+    prompt: string,
     reply: string,
-    ask: string,
-    tenant?: string,
-  ): Promise<unknown[] | null> {
-    const template = resolvePrompt(tenant);
-    const raw = await complete(
-      [
-        { role: 'system', content: template.suggestionsSystem },
-        {
-          role: 'user',
-          content: toSuggestionPrompt(reply, ask, template),
-        },
-      ],
-      SUGGESTION_MAX_TOKENS,
-    );
-    return extractJsonArray(raw);
+    template: ResolvedPromptTemplate,
+    signal?: AbortSignal,
+  ): Promise<Suggestion[] | null> {
+    if (config.noSuggestions) return null;
+    try {
+      const raw = await complete(
+        [
+          {
+            role: 'user',
+            content: toSuggestionPrompt(prompt, reply, template),
+          },
+        ],
+        SUGGESTIONS_MAX_TOKENS,
+        signal,
+      );
+      const parsed = extractJsonArray(raw);
+      if (!parsed) return [];
+      return readSuggestions(parsed);
+    } catch (error) {
+      if (
+        signal?.aborted ||
+        (error instanceof Error && error.name === 'AbortError')
+      ) {
+        throw error;
+      }
+      return [];
+    }
   }
+
   return {
     name: 'nvidia',
-    describe: () => `${config.model} (teto de ${config.timeoutMs}ms)`,
-    async respond({
-      message,
-      context,
-      config: chatConfig,
-      tenant,
-      onDelta,
-      signal,
-    }: AIProviderRequest): Promise<AIProviderResponse> {
-      const started = Date.now();
-      const template = resolvePrompt(tenant);
+    describe: () => `modelo ${config.model} em ${config.baseUrl}`,
+    async respond(input: AIProviderRequest): Promise<AIProviderResponse> {
+      if (!config.apiKey) {
+        throw new AIError('NVIDIA_API_KEY não configurada');
+      }
+
+      const chatConfig: ChatConfig = {
+        ...DEFAULT_CHAT_CONFIG,
+        ...input.config,
+      };
+      const template = resolvePrompt(input.tenant);
       const messages = toChatMessages(
-        message,
-        context,
+        input.message,
+        input.context,
         chatConfig,
         template,
-        config.ignoreConfig,
       );
+      const signal = input.signal;
+      const onDelta = input.onDelta;
 
       let response: string;
       if (onDelta) {
@@ -278,31 +339,20 @@ export function createNvidiaProvider(
           signal,
         );
       } else {
-        response = await complete(messages, config.maxTokens);
+        response = await complete(messages, config.maxTokens, signal);
       }
 
-      let suggestions: AIProviderResponse['suggestions'] = null;
-      if (!config.noSuggestions && !signal?.aborted) {
-        try {
-          const raw = await suggest(response, message, tenant);
-          suggestions = raw === null ? null : readSuggestions(raw);
-        } catch (error) {
-          console.warn(
-            `[Nvidia] sem sugestões: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-      }
-      console.log(
-        `[Nvidia] ${context.conversation_id} · ` +
-          `tenant ${tenant ?? 'default'} · ` +
-          `${context.previous_messages.length} mensagens de contexto · ` +
-          `${context.history_ids.length} conversas anteriores · ` +
-          `config ${formatChatConfig(chatConfig)}` +
-          `${config.ignoreConfig ? ' (ignorado)' : ''} · ` +
-          `${Date.now() - started}ms · ` +
-          `${suggestions === null ? 'sem sugestões' : `${suggestions.length} sugestões`}`,
+      const suggestions = await generateSuggestions(
+        input.message,
+        response,
+        template,
+        signal,
       );
-      return { response, suggestions };
+
+      return {
+        response,
+        suggestions,
+      };
     },
   };
 }
