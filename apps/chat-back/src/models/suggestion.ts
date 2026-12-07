@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import type { Suggestion } from '../../../packages/sdk/src/contracts.js';
 
-export interface Suggestion {
-  suggestion_id: string;
-  text: string;
-}
+export type { Suggestion } from '../../../packages/sdk/src/contracts.js';
 
 export const MAX_SUGGESTIONS = 8;
 export const MAX_SUGGESTION_TEXT_LENGTH = 500;

@@ -1,15 +1,30 @@
 {
   "name": "@projeto-chat-omnia/sdk",
   "version": "0.0.1",
-  "description": "Contratos compartilhados entre pacotes do Chat Omnia",
-  "private": true,
-  "main": "./index.js",
+  "description": "Cliente TypeScript para integração com a API REST do Chat Omnia",
   "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11"
+    "build": "node ./scripts/clean-dist.mjs && tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs"
   }
 }

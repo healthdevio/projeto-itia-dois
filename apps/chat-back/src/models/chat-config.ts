@@ -1,26 +1,29 @@
 import { z } from 'zod';
+import {
+  CHAT_CONFIG_LANGUAGES,
+  CHAT_CONFIG_RESPONSE_LENGTHS,
+  CHAT_CONFIG_TONES,
+} from '../../../packages/sdk/src/contracts.js';
+import type {
+  ChatConfig,
+  ChatConfigInput,
+  ChatConfigLanguage,
+  ChatConfigResponseLength,
+  ChatConfigTone,
+} from '../../../packages/sdk/src/contracts.js';
 
-export const CHAT_CONFIG_LANGUAGES = ['pt-BR', 'en-US'] as const;
-export type ChatConfigLanguage = (typeof CHAT_CONFIG_LANGUAGES)[number];
-
-export const CHAT_CONFIG_TONES = ['formal', 'neutral', 'informal'] as const;
-export type ChatConfigTone = (typeof CHAT_CONFIG_TONES)[number];
-
-export const CHAT_CONFIG_RESPONSE_LENGTHS = [
-  'short',
-  'standard',
-  'detailed',
-] as const;
-export type ChatConfigResponseLength =
-  (typeof CHAT_CONFIG_RESPONSE_LENGTHS)[number];
-
-export interface ChatConfig {
-  language: ChatConfigLanguage;
-  tone: ChatConfigTone;
-  response_length: ChatConfigResponseLength;
-}
-
-export type ChatConfigInput = Partial<ChatConfig>;
+export {
+  CHAT_CONFIG_LANGUAGES,
+  CHAT_CONFIG_RESPONSE_LENGTHS,
+  CHAT_CONFIG_TONES,
+};
+export type {
+  ChatConfig,
+  ChatConfigInput,
+  ChatConfigLanguage,
+  ChatConfigResponseLength,
+  ChatConfigTone,
+};
 
 export const chatConfigLanguageSchema = z.enum(CHAT_CONFIG_LANGUAGES, {
   message: `config.language deve ser um de: ${CHAT_CONFIG_LANGUAGES.join(', ')}`,
