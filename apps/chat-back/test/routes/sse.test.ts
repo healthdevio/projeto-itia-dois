@@ -111,14 +111,17 @@ before(async () => {
       _userId: string,
       chatRequest: ChatRequest,
       _tenantId: string | undefined,
-      onDelta: (delta: string) => void,
+      onDelta: (delta: string) => void | Promise<void>,
+      _signal: AbortSignal,
+      onStarted: (conversationId: string) => void | Promise<void>,
     ) {
+      await onStarted('conv-sse-e2e');
       if (failNextMessage) {
         failNextMessage = false;
         throw new Error('provider token=private stack=internal');
       }
-      onDelta('chunk-one\n');
-      onDelta('segunda linha');
+      await onDelta('chunk-one\n');
+      await onDelta('segunda linha');
       return {
         request_id: chatRequest.request_id,
         conversation_id: 'conv-sse-e2e',
@@ -142,7 +145,6 @@ before(async () => {
   port = address.port;
   broadcaster = app.get(SseBroadcaster);
   sseService = app.get(SseService);
-  sseService.setGetConversationId(async () => 'conv-sse-e2e');
 });
 
 afterEach(() => {

@@ -24,12 +24,14 @@ import {
   sendToAI,
   withHostContext,
 } from '../ai/index.js';
+import type { AIProvider } from '../ai/provider.js';
 import { isHostContextEnabled } from '../host/host-context.config.js';
 import { HostContextService } from '../host/host-context.service.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 
 type OnDelta = (delta: string) => void | Promise<void>;
+type OnStarted = (conversationId: string) => void | Promise<void>;
 
 const UUID_PATTERN =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -92,6 +94,7 @@ export interface MessageProcessingRepositories {
 export interface MessageProcessingDependencies {
   orchestrator?: IAOrchestrator;
   repositories?: MessageProcessingRepositories;
+  aiProvider?: AIProvider;
 }
 
 /**
@@ -117,6 +120,7 @@ export class MessageProcessingService {
   private orchestratorPromise: Promise<IAOrchestrator> | null = null;
   private readonly injectedOrchestrator?: IAOrchestrator;
   private readonly repositories?: MessageProcessingRepositories;
+  private readonly aiProvider?: AIProvider;
 
   constructor(
     private readonly hostContext: HostContextService,
@@ -125,6 +129,7 @@ export class MessageProcessingService {
   ) {
     this.injectedOrchestrator = deps?.orchestrator;
     this.repositories = deps?.repositories;
+    this.aiProvider = deps?.aiProvider;
   }
 
   private async getOrchestrator(): Promise<IAOrchestrator> {
@@ -171,6 +176,7 @@ export class MessageProcessingService {
     tenant?: string,
     onDelta?: OnDelta,
     signal?: AbortSignal,
+    onStarted?: OnStarted,
   ): Promise<MessageProcessingResult> {
     const chatConfig = this.resolveConfig(request.config);
 
@@ -210,6 +216,14 @@ export class MessageProcessingService {
 
     this.throwIfAborted(signal);
 
+    let stateStarted = false;
+    if (onStarted) {
+      await setConvState(userId, 'streaming');
+      stateStarted = true;
+      this.throwIfAborted(signal);
+      await onStarted(conversation.id);
+    }
+
     // O contexto do Host é carregado antes de gravar a mensagem: uma falha
     // explícita não pode ser substituída por um contexto vazio.
     const hostContext = isHostContextEnabled()
@@ -239,7 +253,9 @@ export class MessageProcessingService {
     );
 
     await saveMessage(message, 'user', conversation.id);
-    await setConvState(userId, 'streaming');
+    if (!stateStarted) {
+      await setConvState(userId, 'streaming');
+    }
 
     const knowledgeBaseId = resolverKnowledgeBaseId();
 
@@ -297,14 +313,17 @@ export class MessageProcessingService {
       knowledge_context: aiResponse.knowledgeContext ?? '',
     };
 
-    const provedorResposta = await sendToAI({
-      message,
-      context: contextoComConhecimento,
-      config: chatConfig,
-      tenant,
-      onDelta,
-      signal,
-    });
+    const provedorResposta = await sendToAI(
+      {
+        message,
+        context: contextoComConhecimento,
+        config: chatConfig,
+        tenant,
+        onDelta,
+        signal,
+      },
+      this.aiProvider,
+    );
 
     const aiMessage: Message = {
       message_id: `${message.message_id}-ai`,

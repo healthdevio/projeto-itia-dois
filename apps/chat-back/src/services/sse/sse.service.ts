@@ -46,8 +46,6 @@ export type OwnerError =
 export type ConnectionAccessResult =
   { ok: true; channel: SseChannel } | { ok: false; error: OwnerError };
 
-type GetConversationId = (userId: string) => Promise<string>;
-
 interface ConnectionMetadata {
   userId: string;
   tenantId?: string;
@@ -90,7 +88,6 @@ export class SseService implements OnModuleDestroy {
   private readonly logger = new Logger(SseService.name);
   private readonly connections = new Map<string, ConnectionMetadata>();
   private readonly streamQueues = new Map<string, Promise<void>>();
-  private getConversationId?: GetConversationId;
 
   constructor(
     @Inject(SseBroadcaster) private readonly broadcaster: SseBroadcaster,
@@ -99,10 +96,6 @@ export class SseService implements OnModuleDestroy {
     @Inject(SseEventValidatorService)
     private readonly eventValidator: SseEventValidatorService,
   ) {}
-
-  setGetConversationId(fn: GetConversationId): void {
-    this.getConversationId = fn;
-  }
 
   openConnection(
     channel: SseChannel,
@@ -346,36 +339,6 @@ export class SseService implements OnModuleDestroy {
       return true;
     };
 
-    let conversationId: string;
-    try {
-      conversationId = await this.resolveConversationId(userId);
-    } catch (error) {
-      // The contract requires a conversation_id; without one, no valid public
-      // error event can be formed. Keep the internal cause on the server only.
-      this.logger.error(
-        JSON.stringify({
-          event: 'sse.service.conversation_resolution_failed',
-          requestId: sanitizeForLog(request.request_id),
-        }),
-      );
-      throw error;
-    }
-
-    correlation.conversation_id = conversationId;
-
-    if (
-      !(await emit({
-        event: 'message.started',
-        data: {
-          request_id: request.request_id,
-          conversation_id: conversationId,
-          message_id: request.message_id,
-          state: 'streaming',
-        },
-      }))
-    )
-      throw new Error('Não foi possível iniciar o stream SSE');
-
     let fullResponse = '';
     let suggestions: ChatResponse['suggestions'] = [];
     let config: ChatResponse['config'];
@@ -392,7 +355,7 @@ export class SseService implements OnModuleDestroy {
               event: 'message.delta',
               data: {
                 request_id: request.request_id,
-                conversation_id: conversationId,
+                conversation_id: correlation.conversation_id,
                 message_id: request.message_id,
                 delta,
               },
@@ -407,6 +370,25 @@ export class SseService implements OnModuleDestroy {
           }
         },
         signal,
+        async (conversationId: string) => {
+          if (!conversationId.trim()) {
+            throw new Error('Identificador da conversa inv\u00e1lido');
+          }
+          correlation.conversation_id = conversationId;
+          if (
+            !(await emit({
+              event: 'message.started',
+              data: {
+                request_id: request.request_id,
+                conversation_id: conversationId,
+                message_id: request.message_id,
+                state: 'streaming',
+              },
+            }))
+          ) {
+            throw new Error('N\u00e3o foi poss\u00edvel iniciar o stream SSE');
+          }
+        },
       );
 
       fullResponse = response.ai_response || fullResponse;
@@ -449,9 +431,7 @@ export class SseService implements OnModuleDestroy {
             requestId: sanitizeForLog(request.request_id),
           }),
         );
-        try {
-          await this.processing.transitionToError(userId);
-        } catch {}
+        await this.processing.transitionToError(userId);
         throw error;
       }
 
@@ -461,21 +441,9 @@ export class SseService implements OnModuleDestroy {
       );
       await emit(failure.event);
 
-      try {
-        await this.processing.transitionToError(userId);
-      } catch {}
+      await this.processing.transitionToError(userId);
       throw error;
     }
-  }
-
-  private async resolveConversationId(userId: string): Promise<string> {
-    if (this.getConversationId) {
-      return this.getConversationId(userId);
-    }
-    const { getOrCreateActiveConversation } =
-      await import('../../repositories/conversation-repository.js');
-    const conversation = await getOrCreateActiveConversation(userId);
-    return conversation.id;
   }
 
   onModuleDestroy(): void {
