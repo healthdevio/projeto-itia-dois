@@ -103,7 +103,7 @@ function MiniChat({
       <ChatInput
         textareaRef={inputRef}
         onSendMessage={handleSendMessage}
-        isSending={state === 'streaming'}
+        isSending={state === 'streaming' || newConversation.isStarting}
       />
     </section>
   );

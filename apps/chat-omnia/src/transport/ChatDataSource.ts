@@ -3,6 +3,7 @@ import type {
   ChatResponse,
   Conversation,
   ConversationView,
+  SseMessageEvent,
   Suggestion,
 } from '../types/chat-contracts';
 
@@ -18,6 +19,11 @@ export interface ChatDataSource {
   startNewConversation(): Promise<Conversation>;
   sendMessage(
     request: ChatRequest,
+    signal?: AbortSignal,
+  ): Promise<ChatResponse>;
+  sendMessageStreaming(
+    request: ChatRequest,
+    onEvent: (event: SseMessageEvent) => void,
     signal?: AbortSignal,
   ): Promise<ChatResponse>;
 }
