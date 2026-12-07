@@ -87,8 +87,8 @@ export class MessagesController {
         // Mantém contexto usando metadado derivado e não textual.
         console.error(
           '[Core] ChatResponse inválido gerado para %s (request_id_len=%d):',
-          sanitizeForLog(userId).replace(/\r\n|\r|\n/g, ' '),
-          input.request_id.length,
+          sanitizeForLog(userId).replace(/\r\n|\r|\n/g, ''),
+          sanitizeForLog(input.request_id).length,
           responseValidation.issues,
         );
         try {
@@ -110,8 +110,8 @@ export class MessagesController {
       if (error instanceof Error && error.name === 'AbortError') {
         console.warn(
           '[Core] Requisição REST cancelada pelo cliente para %s (request_id=%s)',
-          sanitizeForLog(userId).replace(/\r\n|\r|\n/g, ' '),
-          sanitizeForLog(input.request_id).replace(/\r\n|\r|\n/g, ' '),
+          sanitizeForLog(userId).replace(/\r\n|\r|\n/g, ''),
+          sanitizeForLog(input.request_id).replace(/\r\n|\r|\n/g, ''),
         );
         try {
           await this.processing.transitionToError(userId);
