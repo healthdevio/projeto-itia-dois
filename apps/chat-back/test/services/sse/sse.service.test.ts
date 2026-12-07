@@ -9,6 +9,8 @@ import {
 import { SseResponseChannel } from '../../../src/services/sse/channel.js';
 import { SseService } from '../../../src/services/sse/sse.service.js';
 import type { MessageProcessingService } from '../../../src/services/message-processing/index.js';
+import { DEFAULT_CHAT_CONFIG } from '../../../src/models/chat-config.js';
+import type { ChatRequest } from '../../../src/models/chat-request.js';
 
 class FakeChannel implements SseChannel {
   readonly events: { type: string; data: unknown }[] = [];
@@ -42,10 +44,15 @@ class FakeChannel implements SseChannel {
   }
 }
 
-function buildService(): { service: SseService; broadcaster: SseBroadcaster } {
+function buildService(processing?: MessageProcessingService): {
+  service: SseService;
+  broadcaster: SseBroadcaster;
+} {
   const broadcaster = new SseBroadcaster();
-  const processing = {} as unknown as MessageProcessingService;
-  const service = new SseService(broadcaster, processing);
+  const service = new SseService(
+    broadcaster,
+    processing ?? ({} as unknown as MessageProcessingService),
+  );
   return { service, broadcaster };
 }
 
@@ -257,6 +264,134 @@ void describe('SseService', () => {
       data: { conversationId: 'c1', delta: 'x' },
     });
     assert.equal(ok, false);
+  });
+
+  void it('impede que eventos de mensagem contornem a validação e a sequência do stream', () => {
+    const { service } = buildService();
+    const channel = new FakeChannel();
+    const connectionId = service.openConnection(channel, 'user-1');
+
+    const ok = service.writeEvent(connectionId, 'user-1', {
+      type: 'message.delta',
+      data: { delta: 'sem correlação' },
+    });
+
+    assert.equal(ok, false);
+    assert.deepEqual(
+      channel.events.map((event) => event.type),
+      ['connection.opened'],
+    );
+    service.closeConnection(connectionId);
+  });
+
+  void it('emite início, múltiplos deltas e conclusão validados na ordem e com a mesma correlação', async () => {
+    const processing = {
+      async processMessage(
+        _userId: string,
+        _request: ChatRequest,
+        _tenantId: string | undefined,
+        onDelta: (delta: string) => void,
+      ) {
+        onDelta('Olá 🌍\n');
+        onDelta('segunda linha');
+        return {
+          request_id: 'req-22',
+          conversation_id: 'conv-22',
+          message_id: 'msg-22',
+          ai_response: 'Olá 🌍\nsegunda linha',
+          state: 'success' as const,
+          suggestions: [],
+          config: DEFAULT_CHAT_CONFIG,
+        };
+      },
+    } as unknown as MessageProcessingService;
+    const { service } = buildService(processing);
+    const fakeResponse = createFakeResponse();
+    const channel = new SseResponseChannel(
+      fakeResponse.response as unknown as ExpressResponse,
+      { heartbeatIntervalMs: 0 },
+    );
+    const connectionId = service.openConnection(channel, 'user-1');
+    service.setGetConversationId(async () => 'conv-22');
+
+    await service.streamMessage(
+      'user-1',
+      {
+        request_id: 'req-22',
+        message_id: 'msg-22',
+        message: 'pergunta',
+        origin: 'frontend',
+      },
+      connectionId,
+    );
+
+    const events = [
+      ...fakeResponse
+        .getBody()
+        .matchAll(/event: ([^\n]+)\ndata: ([^\n]+)\n\n/g),
+    ]
+      .map(([, type, data]) => ({
+        type,
+        data: JSON.parse(data) as Record<string, string>,
+      }))
+      .filter((event) => event.type.startsWith('message.'));
+    assert.deepEqual(
+      events.map((event) => event.type),
+      [
+        'message.started',
+        'message.delta',
+        'message.delta',
+        'message.completed',
+      ],
+    );
+    for (const event of events) {
+      assert.equal((event.data as { request_id: string }).request_id, 'req-22');
+      assert.equal(
+        (event.data as { conversation_id: string }).conversation_id,
+        'conv-22',
+      );
+      assert.equal((event.data as { message_id: string }).message_id, 'msg-22');
+    }
+    assert.equal((events[1].data as { delta: string }).delta, 'Olá 🌍\n');
+    service.closeConnection(connectionId);
+  });
+
+  void it('emite erro público seguro e não expõe a exceção interna', async () => {
+    const processing = {
+      async processMessage() {
+        throw new Error('token=secret stack at internal.ts:42');
+      },
+      async transitionToError() {},
+    } as unknown as MessageProcessingService;
+    const { service } = buildService(processing);
+    const channel = new FakeChannel();
+    const connectionId = service.openConnection(channel, 'user-1');
+    service.setGetConversationId(async () => 'conv-safe');
+
+    await assert.rejects(
+      service.streamMessage(
+        'user-1',
+        {
+          request_id: 'req-safe',
+          message_id: 'msg-safe',
+          message: 'pergunta',
+          origin: 'frontend',
+        },
+        connectionId,
+      ),
+    );
+
+    const events = channel.events.filter((event) =>
+      event.type.startsWith('message.'),
+    );
+    assert.deepEqual(
+      events.map((event) => event.type),
+      ['message.started', 'message.error'],
+    );
+    const serialized = JSON.stringify(events[1]);
+    assert.match(serialized, /Erro ao processar mensagem/);
+    assert.doesNotMatch(serialized, /secret|internal\.ts|stack/);
+    service.closeConnection(connectionId);
   });
 
   void it('fecha uma conexão aberta, escreve connection.closed e libera no broadcaster', () => {
