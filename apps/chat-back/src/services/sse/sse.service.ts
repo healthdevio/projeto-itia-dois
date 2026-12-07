@@ -297,7 +297,7 @@ export class SseService implements OnModuleDestroy {
     };
     let started = false;
     let terminal = false;
-    const emit = (candidate: unknown): boolean => {
+    const emit = async (candidate: unknown): Promise<boolean> => {
       if (terminal || signal.aborted) return false;
       const decision = this.eventValidator.validateOutgoing(
         candidate,
@@ -329,6 +329,14 @@ export class SseService implements OnModuleDestroy {
         this.broadcaster.unregister(connectionId);
         return false;
       }
+      try {
+        await channel.waitForDrain?.();
+      } catch {
+        this.connections.delete(connectionId);
+        this.broadcaster.unregister(connectionId);
+        return false;
+      }
+      if (signal.aborted) return false;
       if (
         event.event === 'message.completed' ||
         event.event === 'message.error'
@@ -356,7 +364,7 @@ export class SseService implements OnModuleDestroy {
     correlation.conversation_id = conversationId;
 
     if (
-      !emit({
+      !(await emit({
         event: 'message.started',
         data: {
           request_id: request.request_id,
@@ -364,7 +372,7 @@ export class SseService implements OnModuleDestroy {
           message_id: request.message_id,
           state: 'streaming',
         },
-      })
+      }))
     )
       throw new Error('Não foi possível iniciar o stream SSE');
 
@@ -377,10 +385,10 @@ export class SseService implements OnModuleDestroy {
         userId,
         request,
         tenantId,
-        (delta: string) => {
+        async (delta: string) => {
           fullResponse += delta;
           if (
-            !emit({
+            !(await emit({
               event: 'message.delta',
               data: {
                 request_id: request.request_id,
@@ -388,8 +396,13 @@ export class SseService implements OnModuleDestroy {
                 message_id: request.message_id,
                 delta,
               },
-            })
+            }))
           ) {
+            if (signal.aborted) {
+              const error = new Error('Operação cancelada pelo cliente');
+              error.name = 'AbortError';
+              throw error;
+            }
             throw new Error('Não foi possível transmitir atualização SSE');
           }
         },
@@ -411,7 +424,7 @@ export class SseService implements OnModuleDestroy {
       }
 
       if (
-        !emit({
+        !(await emit({
           event: 'message.completed',
           data: {
             request_id: response.request_id,
@@ -421,7 +434,7 @@ export class SseService implements OnModuleDestroy {
             suggestions,
             config,
           },
-        })
+        }))
       )
         throw new Error('Não foi possível concluir o stream SSE');
 
@@ -446,7 +459,7 @@ export class SseService implements OnModuleDestroy {
         error,
         correlation,
       );
-      emit(failure.event);
+      await emit(failure.event);
 
       try {
         await this.processing.transitionToError(userId);

@@ -29,7 +29,7 @@ import { HostContextService } from '../host/host-context.service.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 
-type OnDelta = (delta: string) => void;
+type OnDelta = (delta: string) => void | Promise<void>;
 
 const UUID_PATTERN =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;

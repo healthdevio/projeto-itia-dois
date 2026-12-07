@@ -68,6 +68,7 @@ function createFakeResponse() {
   let flushed = false;
   let endCount = 0;
   let body = '';
+  let nextWriteResult = true;
 
   const response = {
     writableEnded: false,
@@ -80,7 +81,7 @@ function createFakeResponse() {
     },
     write(chunk: string) {
       body += chunk;
-      return true;
+      return nextWriteResult;
     },
     end() {
       endCount += 1;
@@ -92,6 +93,14 @@ function createFakeResponse() {
     },
     off(event: string, handler: () => void) {
       listeners.get(event)?.delete(handler);
+    },
+    once(event: string, handler: () => void) {
+      const onceHandler = () => {
+        listeners.get(event)?.delete(onceHandler);
+        handler();
+      };
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event)!.add(onceHandler);
     },
     emit(event: string) {
       for (const handler of listeners.get(event) ?? []) {
@@ -110,6 +119,9 @@ function createFakeResponse() {
     isFlushed: () => flushed,
     getEndCount: () => endCount,
     getBody: () => body,
+    setWriteResult: (result: boolean) => {
+      nextWriteResult = result;
+    },
   };
 }
 
@@ -199,6 +211,30 @@ void describe('SseResponseChannel', () => {
       channel.write({ type: 'message.delta', data: { delta: 'tarde' } }),
       false,
     );
+  });
+
+  void it('aguarda drain quando a escrita do socket aplica contrapressão', async () => {
+    const fake = createFakeResponse();
+    const channel = new SseResponseChannel(
+      fake.response as unknown as ExpressResponse,
+      { heartbeatIntervalMs: 0 },
+    );
+    fake.setWriteResult(false);
+    assert.equal(
+      channel.write({ type: 'message.delta', data: { delta: 'x' } }),
+      true,
+    );
+
+    let drained = false;
+    const waiting = channel.waitForDrain?.().then(() => {
+      drained = true;
+    });
+    await Promise.resolve();
+    assert.equal(drained, false);
+    fake.response.emit('drain');
+    await waiting;
+    assert.equal(drained, true);
+    channel.close();
   });
 
   void it('emite heartbeat SSE como comentário e interrompe após close', async () => {

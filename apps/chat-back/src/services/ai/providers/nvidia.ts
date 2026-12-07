@@ -117,7 +117,7 @@ export function createNvidiaProvider(
   async function completeStream(
     messages: ChatMessage[],
     maxTokens: number,
-    onDelta?: (delta: string) => void,
+    onDelta?: (delta: string) => void | Promise<void>,
     signal?: AbortSignal,
   ): Promise<string> {
     let response: Response;
@@ -165,10 +165,31 @@ export function createNvidiaProvider(
     let fullResponse = '';
     let done = false;
 
+    const processLine = async (line: string): Promise<void> => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) return;
+      const payload = trimmed.slice(5).trim();
+      if (payload === '[DONE]') {
+        done = true;
+        return;
+      }
+      let chunk: Completion;
+      try {
+        chunk = JSON.parse(payload) as Completion;
+      } catch {
+        // Linhas de dados malformadas do stream são ignoradas.
+        return;
+      }
+      const deltaContent = chunk.choices?.[0]?.delta?.content;
+      if (typeof deltaContent !== 'string' || deltaContent === '') return;
+      fullResponse += deltaContent;
+      if (!signal?.aborted) await onDelta?.(deltaContent);
+    };
+
     try {
       while (!done) {
         if (signal?.aborted) {
-          void reader.cancel();
+          await reader.cancel().catch(() => undefined);
           const error = new Error('Operação cancelada pelo cliente');
           error.name = 'AbortError';
           throw error;
@@ -182,29 +203,16 @@ export function createNvidiaProvider(
           while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
             const line = buffer.slice(0, newlineIndex);
             buffer = buffer.slice(newlineIndex + 1);
-            const trimmed = line.trim();
-            if (trimmed.startsWith('data:')) {
-              const payload = trimmed.slice(5).trim();
-              if (payload === '[DONE]') {
-                done = true;
-                break;
-              }
-              try {
-                const chunk = JSON.parse(payload) as Completion;
-                const deltaContent = chunk.choices?.[0]?.delta?.content;
-                if (typeof deltaContent === 'string' && deltaContent !== '') {
-                  fullResponse += deltaContent;
-                  if (!signal?.aborted) {
-                    onDelta?.(deltaContent);
-                  }
-                }
-              } catch {
-                // Ignora linhas de dados malformadas do stream.
-              }
-            }
+            await processLine(line);
+            if (done) break;
           }
         }
       }
+      buffer += decoder.decode();
+      if (!done && buffer.length > 0) await processLine(buffer);
+    } catch (error) {
+      await reader.cancel().catch(() => undefined);
+      throw error;
     } finally {
       reader.releaseLock();
     }
@@ -219,7 +227,7 @@ export function createNvidiaProvider(
       throw new Error('NVIDIA não retornou conteúdo no stream.');
     }
 
-    return fullResponse.trim();
+    return fullResponse;
   }
 
   async function suggest(

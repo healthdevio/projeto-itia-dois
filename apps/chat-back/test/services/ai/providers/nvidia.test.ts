@@ -49,4 +49,90 @@ void describe('provider nvidia', () => {
     assert.equal(requestBody?.stream, false);
     assert.equal(result.response, 'Resposta local');
   });
+
+  void it('encaminha deltas em ordem, aguarda o consumidor e preserva o texto exato', async (t) => {
+    const chunks = [
+      'data: {"choices":[{"delta":{"content":" Olá"}}]}\n',
+      'data: {"choices":[{"delta":{"content":" mundo "}}]}\n',
+      'data: [DONE]\n',
+    ];
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              for (const chunk of chunks) {
+                controller.enqueue(new TextEncoder().encode(chunk));
+              }
+              controller.close();
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    );
+
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'test-key',
+      AI_NO_SUGGESTIONS: '1',
+    });
+    const received: string[] = [];
+    let releaseFirst: (() => void) | undefined;
+    let markFirstStarted: (() => void) | undefined;
+    const firstStarted = new Promise<void>((resolve) => {
+      markFirstStarted = resolve;
+    });
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const operation = provider.respond({
+      message: 'oi',
+      context,
+      config: DEFAULT_CHAT_CONFIG,
+      onDelta: async (delta) => {
+        received.push(delta);
+        if (received.length === 1) {
+          markFirstStarted?.();
+          await firstGate;
+        }
+      },
+    });
+
+    await firstStarted;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(received, [' Olá']);
+    releaseFirst?.();
+    const result = await operation;
+    assert.deepEqual(received, [' Olá', ' mundo ']);
+    assert.equal(result.response, ' Olá mundo ');
+  });
+
+  void it('propaga falhas assíncronas do consumidor de delta', async (t) => {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response(
+          'data: {"choices":[{"delta":{"content":"fragmento"}}]}\n',
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    );
+
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'test-key',
+      AI_NO_SUGGESTIONS: '1',
+    });
+    await assert.rejects(
+      provider.respond({
+        message: 'oi',
+        context,
+        config: DEFAULT_CHAT_CONFIG,
+        onDelta: async () => {
+          throw new Error('consumer failed');
+        },
+      }),
+      /consumer failed/,
+    );
+  });
 });
