@@ -1,6 +1,6 @@
 # Ativação e operação do CI/CD
 
-Este guia registra a configuração confirmada e as ações necessárias para operar CI/CD, Dependabot e deploy no Portainer Community Edition.
+Este guia registra as ações necessárias para operar CI/CD, Dependabot e deploy no Portainer. Configurações remotas descritas aqui são snapshots e devem ser verificadas em GitHub/Portainer antes de depender delas. Para o desenho dos containers e nomes/variáveis no YAML, consulte [Docker e Portainer](../estrutura/docker.md).
 
 ## Estado confirmado
 
@@ -10,7 +10,7 @@ Este guia registra a configuração confirmada e as ações necessárias para op
 - **Allow auto-merge** não está disponível. O workflow do Dependabot faz merge direto somente depois de validar o PR e o check `CI OK` no SHA exato.
 - A CI verifica frontend, backend, formatação e imagens. `CI OK` agrega esses quatro jobs.
 - Gitleaks verifica os commits de PRs e pushes; Dependency Review e CodeQL executam porque `GHAS_ENABLED=true`; Workflow Security audita a sintaxe e os pins das actions em PRs que alteram workflows, além de execuções manuais e semanais.
-- O Portainer é Community Edition 2.45.3 LTS. O deploy usa webhooks individuais dos serviços `core` e `web`; não usa webhook de stack.
+- O fluxo versionado usa webhooks individuais dos serviços `core` e `web`; não usa webhook de stack. A edição/versão atualmente instalada do Portainer precisa ser confirmada no ambiente, não é garantida pelo repositório.
 - A stack versionada está em `apps/docker/pw2c/docker-stack.yml`. Ela deve consumir `registry.cloud.grupopw2c.com.br/chat-core:latest` e `registry.cloud.grupopw2c.com.br/chat-web:latest`.
 
 ## Configuração manual no GitHub
@@ -45,14 +45,14 @@ Em **Settings → General → Pull Requests**, confirme que **Allow squash mergi
 
 ## Configuração manual no Portainer
 
-1. Abra **Stacks → projeto-itia-2** e confira a imagem do serviço `core`. A configuração versionada usa `OMNIA_CORE_IMAGE` com padrão `registry.cloud.grupopw2c.com.br/chat-core:latest`.
+1. Abra **Stacks → a stack do Chat Omnia** e confira a imagem do serviço `core`. O nome da stack é definido no ambiente; os serviços Swarm recebem esse prefixo. A configuração versionada usa `OMNIA_CORE_IMAGE` com padrão `registry.cloud.grupopw2c.com.br/chat-core:latest`.
 2. Se o `.Env` da stack ainda definir `OMNIA_BACKEND_IMAGE` ou outra tag de backend, remova essa variável antiga e use `OMNIA_CORE_IMAGE=registry.cloud.grupopw2c.com.br/chat-core:latest` (ou remova a variável para usar o padrão do compose).
 3. Confirme que o serviço `web` usa `registry.cloud.grupopw2c.com.br/chat-web:latest`.
 4. Atualize a configuração da stack para o serviço `web` receber tráfego na porta interna `8080`. A imagem web roda como não-root e o Nginx escuta nessa porta; a porta publicada externa pode continuar igual.
-5. Em **Services → backend → Service webhook** e **Services → web → Service webhook**, habilite e copie os dois links. O webhook de serviço redeploya o serviço com a tag já configurada; ele não aplica alterações novas no Compose da stack.
+5. Em **Services → serviço `<stack>_core` → Service webhook** e **Services → serviço `<stack>_web` → Service webhook**, habilite e copie os dois links. O nome exato depende do nome da stack. O webhook de serviço redeploya o serviço com a tag já configurada; ele não aplica alterações novas no Compose da stack.
 6. Armazene os links como os dois Environment secrets `PORTAINER_WEBHOOK_CORE` e `PORTAINER_WEBHOOK_WEB` em `production`.
 
-O banco não recebe webhook: o CD não constrói nem publica imagem do banco. Com `:latest`, cada webhook puxa a imagem recém-publicada e reinicia o serviço. Se a stack usa tags SHA, atualize as tags na stack antes do redeploy.
+O banco não recebe webhook: o CD não constrói nem publica imagem do banco. Com `:latest`, cada webhook aciona o serviço para buscar a imagem atual e convergir. Se a stack usa tags SHA, atualize as tags na stack antes do redeploy. Para arquitetura, variáveis e operação, use [Docker e Portainer](../estrutura/docker.md).
 
 ## Como funciona o auto-merge do Dependabot
 

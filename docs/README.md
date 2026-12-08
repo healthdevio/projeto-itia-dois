@@ -14,7 +14,7 @@
 | Entender o fluxo RAG                                               | [Fluxo RAG na camada Knowledge](backend/knowledge-rag-flow.md)                                                                          |
 | Entender a interface                                               | [Documentação da interface](interface/README.md)                                                                                        |
 | Entender a integração local com IA NVIDIA                          | [Integração local da IA](ia-frankstein/README.md)                                                                                       |
-| Configurar Docker e ambientes                                      | [Docker](estrutura/docker.md) e [ambientes](estrutura/ambientes.md)                                                                     |
+| Entender Docker, Swarm e Portainer                                 | [Guia Docker e Portainer](estrutura/docker.md), [operação](ci_cd/operacao.md) e [ambientes](estrutura/ambientes.md)                      |
 | Consultar as correções do projeto e arquivos de ambiente removidos | [Correções do projeto e remoção de arquivos de exemplo](chore-correcoes-projeto-env-examples/README.md)                                 |
 | Verificar workflows de segurança                                   | [Estado de segurança dos workflows](seguranca-workflows/README.md)                                                                      |
 | Consultar a correção de uma vulnerabilidade                        | [01 - Vulnerabilidade em deepmerge via CLI shadcn](seguranca-vulnerabilidades/01-vulnerabilidade-deepmerge-shadcn.md)                   |
