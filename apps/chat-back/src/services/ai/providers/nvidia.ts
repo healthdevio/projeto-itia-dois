@@ -94,6 +94,45 @@ function combineAbortSignals(
   return AbortSignal.any([timeoutSignal, signal]);
 }
 
+function isCallerAbort(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (!(error instanceof Error)) return false;
+  return (
+    error.name === 'AbortError' ||
+    (error as { code?: unknown }).code === 'abort'
+  );
+}
+
+function createAbortError(cause?: unknown): AIError {
+  return new AIError('Operação cancelada pelo cliente', undefined, {
+    code: 'abort',
+    retryable: false,
+    cause,
+  });
+}
+
+function classifyFetchFailure(
+  error: unknown,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): AIError {
+  if (isCallerAbort(error, signal)) {
+    return createAbortError(error);
+  }
+  const isTimeout = error instanceof Error && error.name === 'TimeoutError';
+  const reason = isTimeout
+    ? `tempo esgotado após ${timeoutMs}ms`
+    : error instanceof Error
+      ? error.message
+      : 'erro desconhecido';
+
+  return new AIError(`Falha ao chamar a Nvidia: ${reason}`, undefined, {
+    retryable: true,
+    code: isTimeout ? 'timeout' : 'network',
+    cause: error,
+  });
+}
+
 export function createNvidiaProvider(
   env: NodeJS.ProcessEnv = process.env,
 ): AIProvider {
@@ -123,21 +162,7 @@ export function createNvidiaProvider(
         signal: combinedSignal,
       });
     } catch (error) {
-      if (
-        signal?.aborted ||
-        (error instanceof Error && error.name === 'AbortError')
-      ) {
-        const abortError = new Error('Operação cancelada pelo cliente');
-        abortError.name = 'AbortError';
-        throw abortError;
-      }
-      const reason =
-        error instanceof Error && error.name === 'TimeoutError'
-          ? `tempo esgotado após ${config.timeoutMs}ms`
-          : error instanceof Error
-            ? error.message
-            : 'erro desconhecido';
-      throw new AIError(`Falha ao chamar a Nvidia: ${reason}`);
+      throw classifyFetchFailure(error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
@@ -145,6 +170,7 @@ export function createNvidiaProvider(
       const detail = errorBody.trim().slice(0, 300);
       throw new AIError(
         `Nvidia respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
+        response.status,
       );
     }
 
@@ -153,7 +179,10 @@ export function createNvidiaProvider(
     } | null;
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
-      throw new AIError('Nvidia retornou resposta vazia');
+      throw new AIError('Nvidia retornou resposta vazia', undefined, {
+        retryable: true,
+        code: 'empty_response',
+      });
     }
     return content.trim();
   }
@@ -183,33 +212,23 @@ export function createNvidiaProvider(
         signal: combinedSignal,
       });
     } catch (error) {
-      if (
-        signal?.aborted ||
-        (error instanceof Error && error.name === 'AbortError')
-      ) {
-        const abortError = new Error('Operação cancelada pelo cliente');
-        abortError.name = 'AbortError';
-        throw abortError;
-      }
-      const reason =
-        error instanceof Error && error.name === 'TimeoutError'
-          ? `tempo esgotado após ${config.timeoutMs}ms`
-          : error instanceof Error
-            ? error.message
-            : 'erro desconhecido';
-      throw new Error(`Falha ao chamar a Nvidia: ${reason}`);
+      throw classifyFetchFailure(error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
       const errorBody = await response.text().catch(() => '');
       const detail = errorBody.trim().slice(0, 300);
-      throw new Error(
+      throw new AIError(
         `Nvidia respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
+        response.status,
       );
     }
 
     if (!response.body) {
-      throw new Error('Nvidia não retornou corpo de stream');
+      throw new AIError('Nvidia não retornou corpo de stream', undefined, {
+        retryable: true,
+        code: 'empty_stream',
+      });
     }
 
     const reader = response.body.getReader();
@@ -231,7 +250,6 @@ export function createNvidiaProvider(
       try {
         chunk = JSON.parse(payload) as ChatCompletionStreamChunk;
       } catch {
-        // Linhas de dados malformadas do stream são ignoradas.
         return;
       }
       const deltaContent = chunk.choices?.[0]?.delta?.content;
@@ -244,15 +262,12 @@ export function createNvidiaProvider(
       while (!streamDone && !readerDone) {
         if (signal?.aborted) {
           await reader.cancel().catch(() => undefined);
-          const error = new Error('Operação cancelada pelo cliente');
-          error.name = 'AbortError';
-          throw error;
+          throw createAbortError();
         }
         const { value, done } = await reader.read();
         readerDone = done;
         if (value) {
           buffer += decoder.decode(value, { stream: true });
-          // Processa linhas completas terminadas por newline.
           let newlineIndex: number;
           while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
             const line = buffer.slice(0, newlineIndex);
@@ -266,13 +281,19 @@ export function createNvidiaProvider(
       if (!streamDone && buffer.length > 0) await processLine(buffer);
     } catch (error) {
       await reader.cancel().catch(() => undefined);
+      if (isCallerAbort(error, signal)) {
+        throw createAbortError(error);
+      }
       throw error;
     } finally {
       reader.releaseLock();
     }
 
     if (!fullContent.trim()) {
-      throw new Error('Nvidia retornou stream vazio');
+      throw new AIError('Nvidia retornou stream vazio', undefined, {
+        retryable: true,
+        code: 'empty_stream',
+      });
     }
 
     return fullContent;
@@ -300,11 +321,8 @@ export function createNvidiaProvider(
       if (!parsed) return [];
       return readSuggestions(parsed);
     } catch (error) {
-      if (
-        signal?.aborted ||
-        (error instanceof Error && error.name === 'AbortError')
-      ) {
-        throw error;
+      if (isCallerAbort(error, signal)) {
+        throw createAbortError(error);
       }
       return [];
     }

@@ -25,6 +25,10 @@ export interface AIProvider {
 const REGISTRY = {
   nvidia: () =>
     import('./providers/nvidia.js').then((m) => m.createNvidiaProvider),
+  openai: () =>
+    import('./providers/openai-compatible.js').then(
+      (m) => m.createOpenAICompatibleProvider,
+    ),
   echo: () => import('./providers/echo.js').then((m) => m.createEchoProvider),
 } satisfies Record<
   string,
