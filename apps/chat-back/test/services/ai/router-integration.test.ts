@@ -38,31 +38,27 @@ void describe('integração do roteador no serviço de IA', () => {
     );
   });
 
-void it('executa fallback real de nvidia (429) para openai via resolveConfiguredProvider', async (t) => {
-        t.mock.method(
-          globalThis,
-          'fetch',
-          async (input: RequestInfo | URL) => {
-            let isNvidia = false;
-            try {
-              isNvidia =
-                new URL(String(input)).hostname === 'integrate.api.nvidia.com';
-            } catch {
-              isNvidia = false;
-            }
+  void it('executa fallback real de nvidia (429) para openai via resolveConfiguredProvider', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+      let isNvidia = false;
+      try {
+        isNvidia =
+          new URL(String(input)).hostname === 'integrate.api.nvidia.com';
+      } catch {
+        isNvidia = false;
+      }
 
-            if (isNvidia) {
-              return new Response('rate limited', { status: 429 });
-            }
+      if (isNvidia) {
+        return new Response('rate limited', { status: 429 });
+      }
 
-            return new Response(
-              JSON.stringify({
-                choices: [{ message: { content: 'Resposta via OpenAI' } }],
-              }),
-              { status: 200, headers: { 'Content-Type': 'application/json' } },
-            );
-          },
-        );
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Resposta via OpenAI' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
 
     const provider = await resolveConfiguredProvider({
       AI_PROVIDER: 'nvidia',

@@ -121,11 +121,7 @@ export class ProviderRouter {
   private tripCooldown(providerName: string, error: unknown): void {
     if (this.cooldownMs <= 0) return;
     const currentTime = this.now();
-    const durationMs = extractRetryAfterMs(
-      error,
-      this.cooldownMs,
-      currentTime,
-    );
+    const durationMs = extractRetryAfterMs(error, this.cooldownMs, currentTime);
     this.cooldowns.set(providerName, {
       untilMs: currentTime + durationMs,
     });
@@ -133,7 +129,9 @@ export class ProviderRouter {
 
   private buildCandidateOrder(): AIProvider[] {
     const all = [this.primary, ...this.fallbacks];
-    const available = all.filter((provider) => !this.isInCooldown(provider.name));
+    const available = all.filter(
+      (provider) => !this.isInCooldown(provider.name),
+    );
     if (available.length > 0) {
       return available;
     }
