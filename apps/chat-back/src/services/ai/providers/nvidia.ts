@@ -97,7 +97,10 @@ function combineAbortSignals(
 function isCallerAbort(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
   if (!(error instanceof Error)) return false;
-  return error.name === 'AbortError' || (error as { code?: unknown }).code === 'abort';
+  return (
+    error.name === 'AbortError' ||
+    (error as { code?: unknown }).code === 'abort'
+  );
 }
 
 function createAbortError(cause?: unknown): AIError {

@@ -203,12 +203,7 @@ export function createOpenAICompatibleProvider(
         signal: combinedSignal,
       });
     } catch (error) {
-      throw classifyFetchFailure(
-        providerName,
-        error,
-        config.timeoutMs,
-        signal,
-      );
+      throw classifyFetchFailure(providerName, error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
@@ -225,14 +220,10 @@ export function createOpenAICompatibleProvider(
     } | null;
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
-      throw new AIError(
-        `${providerName} retornou resposta vazia`,
-        undefined,
-        {
-          retryable: true,
-          code: 'empty_response',
-        },
-      );
+      throw new AIError(`${providerName} retornou resposta vazia`, undefined, {
+        retryable: true,
+        code: 'empty_response',
+      });
     }
     return content.trim();
   }
@@ -262,12 +253,7 @@ export function createOpenAICompatibleProvider(
         signal: combinedSignal,
       });
     } catch (error) {
-      throw classifyFetchFailure(
-        providerName,
-        error,
-        config.timeoutMs,
-        signal,
-      );
+      throw classifyFetchFailure(providerName, error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
@@ -349,14 +335,10 @@ export function createOpenAICompatibleProvider(
     }
 
     if (!fullContent.trim()) {
-      throw new AIError(
-        `${providerName} retornou stream vazio`,
-        undefined,
-        {
-          retryable: true,
-          code: 'empty_stream',
-        },
-      );
+      throw new AIError(`${providerName} retornou stream vazio`, undefined, {
+        retryable: true,
+        code: 'empty_stream',
+      });
     }
 
     return fullContent;

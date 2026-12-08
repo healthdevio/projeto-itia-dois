@@ -18,7 +18,10 @@ export class AIError extends Error {
     readonly status?: number,
     options?: AIErrorOptions,
   ) {
-    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
+    super(
+      message,
+      options?.cause !== undefined ? { cause: options.cause } : undefined,
+    );
     this.name = 'AIError';
     this.code = options?.code;
 
@@ -26,7 +29,7 @@ export class AIError extends Error {
       this.name = 'AbortError';
       this.retryable = false;
       return;
-}
+    }
 
     this.retryable = options?.retryable ?? isRetryableHttpStatus(status);
   }
