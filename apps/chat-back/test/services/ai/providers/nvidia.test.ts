@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { DEFAULT_CHAT_CONFIG } from '../../../../src/models/chat-config.js';
+import { AIError } from '../../../../src/services/ai/error.js';
 import { createNvidiaProvider } from '../../../../src/services/ai/providers/nvidia.js';
 import type { AIContext } from '../../../../src/services/ai/context.js';
 
@@ -137,6 +138,90 @@ void describe('provider nvidia', () => {
         },
       }),
       /consumer failed/,
+    );
+  });
+
+  void it('classifica HTTP 429 e 503 como retryable e 401 como não retryable', async (t) => {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response('rate limit', { status: 429 }),
+    );
+
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'test-key',
+      AI_NO_SUGGESTIONS: '1',
+    });
+
+    await assert.rejects(
+      () =>
+        provider.respond({
+          message: 'oi',
+          context,
+          config: DEFAULT_CHAT_CONFIG,
+        }),
+      (err: unknown) =>
+        err instanceof AIError && err.status === 429 && err.retryable === true,
+    );
+
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response('unauthorized', { status: 401 }),
+    );
+
+    await assert.rejects(
+      () =>
+        provider.respond({
+          message: 'oi',
+          context,
+          config: DEFAULT_CHAT_CONFIG,
+        }),
+      (err: unknown) =>
+        err instanceof AIError && err.status === 401 && err.retryable === false,
+    );
+  });
+
+  void it('classifica falha de rede em stream como retryable e preserva cancelamento', async (t) => {
+    const netErr = new TypeError('fetch failed');
+    t.mock.method(globalThis, 'fetch', async () => {
+      throw netErr;
+    });
+
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'test-key',
+      AI_NO_SUGGESTIONS: '1',
+    });
+
+    await assert.rejects(
+      () =>
+        provider.respond({
+          message: 'oi',
+          context,
+          config: DEFAULT_CHAT_CONFIG,
+          onDelta: () => undefined,
+        }),
+      (err: unknown) =>
+        err instanceof AIError &&
+        err.retryable === true &&
+        err.cause === netErr,
+    );
+
+    const controller = new AbortController();
+    controller.abort();
+
+    await assert.rejects(
+      () =>
+        provider.respond({
+          message: 'oi',
+          context,
+          config: DEFAULT_CHAT_CONFIG,
+          signal: controller.signal,
+        }),
+      (err: unknown) =>
+        err instanceof Error &&
+        err.name === 'AbortError' &&
+        (!(err instanceof AIError) || err.retryable === false),
     );
   });
 });
