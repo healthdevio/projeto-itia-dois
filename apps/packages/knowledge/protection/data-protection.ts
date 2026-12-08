@@ -17,7 +17,7 @@ const BEARER_PATTERN = /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
 const API_KEY_PATTERN = /\b(?:api[_-]?key|apikey|secret)[=:]\s*[^\s,;]+/gi;
 const PASSWORD_PATTERN = /\b(?:senha|password|pass)[=:]\s*[^\s,;]+/gi;
 const TOKEN_PATTERN = /\b(?:token|access[_-]?token)[=:]\s*[^\s,;]+/gi;
-const URL_CREDENTIAL_PATTERN = /https?:\/\/[^:]+:[^@]+@/g;
+const URL_CREDENTIAL_PATTERN = /https?:\/\/[^:\s/@]+:[^@\s/]+@/g;
 
 interface PatternRule {
   pattern: RegExp;

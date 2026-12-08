@@ -19,7 +19,7 @@ async function bootstrap() {
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });
   app.enableShutdownHooks();
-  const port = Number(process.env.CORE_PORT || process.env.PORT || 80);
+  const port = Number(process.env.CORE_PORT || process.env.PORT || 3000);
   const host = process.env.CORE_HOST?.trim() || '0.0.0.0';
   await app.listen(port, host);
   console.log(`[Core] Servidor Nest rodando em http://${host}:${port}`);

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Client } from 'pg';
+import { Pool } from 'pg';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -8,14 +8,17 @@ if (!databaseUrl) {
   throw new Error('A variável DATABASE_URL não está configurada.');
 }
 
-const client = new Client({
+const pool = new Pool({
   connectionString: databaseUrl,
+  max: 10,
 });
 
-await client.connect();
+pool.on('error', (error: Error) => {
+  console.error('[Knowledge DB] Erro em conexão ociosa:', error.message);
+});
 
-export const db = drizzle(client);
+export const db = drizzle(pool);
 
 export async function closeDb(): Promise<void> {
-  await client.end();
+  await pool.end();
 }
