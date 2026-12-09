@@ -17,15 +17,16 @@ npm install
 npm run start:dev
 ```
 
-O servidor escuta em `CORE_PORT` (padrão `80`, vindo de `PORT` se aquele não
-existir). Para rodar localmente sem NVIDIA, use `AI_PROVIDER=echo`.
+O servidor escuta em `CORE_PORT` (padrão `3000`, vindo de `PORT` se aquele não
+existir; a stack Docker define `80`). Para rodar localmente sem NVIDIA, use
+`AI_PROVIDER=echo`.
 
 ### Variáveis de ambiente
 
 | Variável                       | Obrigatória  | Padrão                                  | Para que serve                                                 |
 | ------------------------------ | ------------ | --------------------------------------- | -------------------------------------------------------------- |
 | `DATABASE_URL`                 | sim          | —                                       | Conexão do Postgres (`postgresql://...`)                       |
-| `CORE_PORT`                    | não          | `80`                                    | Porta HTTP do Nest                                             |
+| `CORE_PORT`                    | não          | `3000`                                  | Porta HTTP do Nest                                             |
 | `CORE_HOST`                    | não          | `0.0.0.0`                               | Interface de escuta; use `127.0.0.1` para acesso somente local |
 | `AI_PROVIDER`                  | não          | `nvidia`                                | `nvidia`, `openai` ou `echo`                                   |
 | `AI_PROVIDER_FALLBACKS`        | não          | vazio                                   | Lista de fallbacks separados por vírgula (ex.: `openai`)       |
