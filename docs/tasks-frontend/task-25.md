@@ -1,79 +1,141 @@
-# Task 25 — Integração da interface Chat Omnia ao SSE
+# Task 25 — Integração REST/SSE da interface Chat Omnia
 
-## Fluxo HTTP utilizado
+> O registro desta implementação está em `task-25.md`. O card original foi
+> chamado de “task 15” no contexto de trabalho; a numeração e o nome do arquivo
+> não foram renomeados. Não há `task-15.md` neste diretório.
 
-O adaptador REST abre `GET /api/chat/stream` com `Accept: text/event-stream` e
-`X-Request-Id`. O primeiro evento `connection.opened` fornece `connectionId`
-(camelCase). Em seguida, o adaptador envia `POST
-/api/chat/stream/:connectionId/message` com o `ChatRequest` JSON. O POST retorna
-`202`; os eventos de processamento chegam pelo corpo do GET. Ao receber um
-terminal ou encerrar por erro/cancelamento, o cliente aborta a leitura e tenta
-fechar o canal por `DELETE /api/chat/stream/:connectionId`.
+## Estado real do cliente
 
-O backend desta versão usa a identidade compartilhada `anonymous`; o cliente
-não envia Bearer token porque não existe login ativo no produto atual. Nenhum
-token é transportado na URL. Se a autenticação mudar, os cabeçalhos deverão ser
-integrados à abstração de fetch existente antes de habilitá-la no cliente.
+`createChatDataSource()` escolhe o REST quando `VITE_API_BASE_URL` não está
+vazia; sem ela, usa `mockChatDataSource`. O adaptador REST oferece:
 
-## Parser e contrato
+- `GET /api/conversations/current` para conversa ativa e conversas anteriores;
+- `GET /api/conversations/active` está disponível no backend, mas não é usado
+  por este adaptador;
+- `POST /api/conversations/rotate` para iniciar uma conversa;
+- `GET /api/suggestions` para carregar as sugestões;
+- `POST /api/messages` como caminho REST síncrono, mantido no datasource;
+- ciclo SSE em `GET /api/chat/stream`, `POST
+/api/chat/stream/:connectionId/message` e `DELETE
+/api/chat/stream/:connectionId`.
 
-`src/transport/sse/sse-parser.ts` lê o `ReadableStream` incrementalmente,
-decodifica UTF-8 e separa frames sem supor que um bloco equivale a um evento.
-Aceita delimitadores LF/CRLF, comentários de heartbeat e múltiplos eventos por
-bloco. Campos `data` repetidos são combinados conforme SSE; frames incompletos
-no fim não são despachados.
+O primeiro GET envia `Accept: text/event-stream` e `X-Request-Id`. O evento
+`connection.opened` entrega `connectionId` e, opcionalmente, `requestId`. O
+cliente então envia o `ChatRequest` JSON no POST e exige HTTP 202 com os mesmos
+IDs de conexão e requisição. Não há header Bearer: a identidade atual do
+backend é compartilhada como `anonymous`; nenhum token é lido ou enviado pelo
+frontend.
 
-O adaptador valida o payload recebido e a correlação com `request_id` e
-`message_id`, fixa `conversation_id` no evento inicial e verifica a sequência
-início → deltas → terminal. Os nomes e payloads são os documentados em
-[sse-events.md](../backend/sse-events.md). A resposta final é reconstruída pela
-concatenação ordenada de `message.delta`, pois `message.completed` traz estado,
-sugestões e configuração, mas não repete o texto da resposta.
+`App.tsx` gera `request_id` e `message_id` com `crypto.randomUUID()` (fallback
+local baseado em tempo e aleatoriedade). Cada tentativa manual gera IDs novos.
+Não existe idempotência documentada para `request_id`. O backend grava a
+mensagem do usuário antes de chamar o provider; repetir pode registrar uma
+mensagem duplicada, por isso a interface avisa antes de oferecer a nova
+tentativa.
 
-## Interface e compatibilidade REST
+## Eventos e estados
 
-`App.tsx` adiciona a mensagem do usuário e uma única mensagem provisória da
-Omnia. Cada delta atualiza essa mensagem por seu ID estável. O estado existente
-`streaming` controla o indicador e bloqueia envio normal; conclusão atualiza
-sugestões/conversa e erro mantém o conteúdo parcial com feedback genérico. O
-envio REST `POST /api/messages` continua disponível no `ChatDataSource`; o fluxo
-de geração do App usa `sendMessageStreaming` quando selecionado o adaptador
-REST.
+`src/transport/sse/sse-parser.ts` consome `ReadableStream` em blocos UTF-8,
+aceita LF/CRLF, comentários, IDs e múltiplas linhas `data`; frame incompleto no
+fim não é despachado. `restChatDataSource.ts` valida JSON, correlação, ordem e
+evento terminal. Eventos de conversa esperados:
 
-Sem `VITE_API_BASE_URL`, o `mockChatDataSource` emite eventos locais para
-preservar a experiência do mock. Isso não representa uma chamada real à IA.
+| Evento              | Campos importantes                                                |
+| ------------------- | ----------------------------------------------------------------- |
+| `message.started`   | `request_id`, `conversation_id`, `message_id`, `state: streaming` |
+| `message.delta`     | os três IDs e `delta: string`                                     |
+| `message.completed` | os três IDs, `state: success`, `suggestions`, `config`            |
+| `message.error`     | os três IDs, `state: error`, `error` seguro                       |
 
-## Cancelamento, desconexão e limitações
+`message.completed` não repete a resposta. O cliente concatena os deltas em
+ordem. Evento desconhecido é ignorado; payload conhecido malformado falha a
+requisição. GET/POST, abertura do canal, timeouts e leitura usam `AbortSignal`;
+ao terminar ou falhar, o datasource tenta `DELETE` com um sinal independente.
+O App também cancela ao fechar o chat, iniciar outra conversa ou desmontar.
 
-O `AbortSignal` é aplicado ao GET e ao POST. O App aborta uma operação anterior
-ao iniciar outra, ao começar nova conversa ou ao desmontar. O adaptador tenta
-fechar o canal com uma requisição DELETE independente do sinal já cancelado. Se
-a leitura terminar sem `message.completed`, se a correlação falhar ou se houver
-erro de transporte, o App sai do estado de geração e apresenta seu feedback de
-erro existente. Não há retomada automática; o contrato não define cursor nem
-reconexão segura.
+O contrato de domínio usa `idle`, `streaming`, `success` e `error`; não há
+`thinking`. `ChatStateView` mapeia a conversa inicial vazia para `greeting`, usa
+`streaming` para o indicador `role="status"` e `error` para a região de alerta.
+Quando há texto parcial e a operação falha/interrompe, ele permanece visível e
+`MessageItem` o marca como incompleto. A resposta parcial nunca é tratada como
+concluída. A ação "Tentar novamente" é manual, avisa sobre possível duplicidade
+e envia uma nova mensagem com novos IDs; não há retry automático.
 
-A rota SSE está disponível no backend, mas a Task 24 não integrou uma interface
-pública de streaming da Omnia IA. Portanto, esta integração consome os eventos
-que o endpoint efetivamente publicar, mas não comprova geração progressiva por
-uma API pública da Omnia IA. Providers sem deltas podem concluir sem texto
-reconstruível, pois o contrato não carrega a resposta completa no evento
-terminal.
+## Backend existente e limite de ponta a ponta
 
-## Cobertura e comandos
+O backend **tem rotas SSE do Chat Back**: `SseController` implementa GET, POST
+e DELETE do ciclo acima. Também há os endpoints REST de conversa e sugestões.
+`GET /api/conversations/current` inclui `active_conversation.messages` e
+`history`, uma lista separada de conversas anteriores inativas, ordenadas por
+`updated_at` e limitada a 20. Não é apenas a lista de mensagens atuais.
 
-`test/sse-stream.test.ts` cobre separação de frames entre blocos, múltiplos
-eventos, Unicode, evento incompleto, ciclo GET/POST/DELETE, correlação, erro de
-negócio, cancelamento e ausência de atualizações após abort.
+Isso não equivale a uma API pública de streaming da Omnia IA. A Task 24 conecta
+o controller ao processamento e provider disponível; o provider Echo não emite
+deltas, e não há contrato/integração pública separada da Omnia IA no fluxo.
+Portanto, os testes validam o cliente contra streams simulados e não provam uma
+resposta progressiva real da Omnia IA.
 
-Validações executadas no Front-end:
+Para completar essa validação, o backend/time de IA precisa fornecer ou
+confirmar: provider real com emissão progressiva de deltas; correspondência dos
+eventos e campos desta tabela; método de autenticação e cabeçalhos; erro seguro
+antes/depois de `message.started`; cancelamento propagado ao provider e
+persistência final; e, antes de qualquer retomada futura, idempotência e replay
+com cursor. Nenhuma rota nova foi inventada nesta task.
 
-- `npm run typecheck` — aprovado.
-- `npm run lint` — aprovado.
-- `npm run build` — aprovado.
-- `..\\chat-back\\node_modules\\.bin\\tsx.cmd --test test/sse-stream.test.ts` —
-  8 aprovados.
+## Histórico e sugestões
 
-O `package.json` do Front-end ainda não declara um runner/script próprio de
-testes; o teste foi executado com o `tsx` já instalado no backend, sem adicionar
-dependência.
+`SuggestionList` carrega `GET /api/suggestions` pelo datasource REST quando a
+URL está configurada; mock e fixtures continuam disponíveis. Selecionar uma
+sugestão usa o mesmo caminho normal de envio. A lista vazia é silenciosa e
+falhas agora oferecem recarga. O frontend não chama `POST`/`DELETE
+/api/suggestions`; sugestões de uma resposta concluída vêm do evento SSE.
+
+`HistoryPanel` recebe `history` de `GET /api/conversations/current` e mostra
+resumos de conversas anteriores. O backend não tem rota para buscar/reabrir uma
+conversa encerrada por ID: itens são informativos, não selecionáveis. Falhas
+agora oferecem recarga. O botão existente "Nova conversa" usa
+`POST /api/conversations/rotate`.
+
+## Limitações e status
+
+1. **Testes SSE no CI — resolvido.** O app usa `node:test` nativo com
+   `node --experimental-strip-types --test test/*.test.ts`; `tsx` não é
+   necessário. `npm test` cobre todos os arquivos `test/*.test.ts`. CI chama o
+   script após lint e antes do build. `tsconfig.test.json` inclui testes no
+   typecheck; ESLint já cobre a pasta; o build não inclui `test/`.
+2. **Streaming ponta a ponta com a API pública da Omnia IA — bloqueado pelo
+   backend/time de IA.** O serviço Chat Back tem SSE, mas falta a integração
+   pública da Omnia IA e confirmação do provider real. A suíte local usa fetch e
+   streams simulados sem rede.
+3. **Retomada de SSE — bloqueada por contrato/backend.** Não há ID de evento,
+   `Last-Event-ID`, replay nem idempotência por `request_id`. O cliente não
+   reconecta automaticamente para evitar duplicar mensagens ou efeitos do
+   Host. Uma proposta textual está em
+   [`proposta-retomada-sse-frontend.md`](../backend/proposta-retomada-sse-frontend.md);
+   não está aplicada.
+4. **Histórico/sugestões — resolvido parcialmente.** Sugestões REST, lista de
+   conversas anteriores, vazio, carregamento, erro e recarga estão ligados ao
+   datasource. Reabrir conversa anterior depende de endpoint backend. A
+   validação visual, teclado e leitor de tela continua pendente na interface.
+
+## Testes e validações
+
+O runner é `node:test`, fornecido pelo Node 26 do CI; não é Vitest e não usa
+`tsx`. Antes desta continuação, a suíte tinha **16 testes**, todos aprovados; o
+registro antigo de **8** está desatualizado. A suíte ampliada tem **22 testes**
+e cobre parser e ordem de eventos, conclusão, erro terminal, desconexão sem
+terminal, cancelamento, payload malformado, evento desconhecido,
+IDs/correlação, timeout, caracteres Unicode e texto com quebra de linha, `%s` e
+HTML literal. Também valida os endpoints REST de sugestões e histórico.
+
+Comandos da interface: `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`,
+`npm run build`, `npm run build-storybook` e `npm run format:check` da raiz. O CI
+executa typecheck (incluindo `test/`), lint, testes e build. Testes automatizados
+e build do Storybook não substituem verificação visual nem integração real.
+
+## Numeração
+
+O registro do repositório continua em `docs/tasks-frontend/task-25.md` (Task
+25). O card desta integração foi chamado de “task 15” no contexto informado,
+mas não há arquivo `task-15.md` em `docs/tasks-frontend/`. O nome e a numeração
+do registro não foram alterados.

@@ -9,9 +9,10 @@ interface HistoryPanelProps {
   data: LoadedData<Conversation>;
   isOpen: boolean;
   onToggle: () => void;
+  onRetry: () => void;
 }
 
-function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
+function HistoryPanel({ data, isOpen, onToggle, onRetry }: HistoryPanelProps) {
   const panelId = useId();
 
   if (data.status === 'ready' && data.items.length === 0) {
@@ -48,24 +49,26 @@ function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
       <aside
         id={panelId}
         aria-label="Histórico de conversas"
-        role={
-          data.status === 'loading'
-            ? 'status'
-            : data.status === 'error'
-              ? 'alert'
-              : undefined
-        }
         className={`${isOpen ? 'block min-h-0 flex-1' : 'hidden'} w-full overflow-y-auto p-2 xl:block xl:h-full xl:w-2/5 xl:max-w-48 xl:flex-none xl:border-l xl:p-3`}
       >
         {data.status === 'loading' ? (
-          <div className="flex items-center justify-center">
+          <div role="status" className="flex items-center justify-center">
             <span className="sr-only">Carregando histórico.</span>
             <LoadingIndicator />
           </div>
         ) : data.status === 'error' ? (
-          <p className="text-xs text-destructive">
-            Não foi possível carregar o histórico.
-          </p>
+          <div role="alert" className="flex flex-col items-start gap-2">
+            <p className="text-xs text-destructive">
+              Não foi possível carregar o histórico.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="min-h-9 rounded border px-3 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground"
+            >
+              Tentar novamente
+            </button>
+          </div>
         ) : (
           <>
             <h2 className="mb-1 text-xs font-semibold xl:mb-2">Histórico</h2>

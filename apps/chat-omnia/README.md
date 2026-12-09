@@ -31,11 +31,11 @@ App
 ├── MiniChat                  janela compacta, 320x384
 └── ExpandedChat              janela expandida, 600 de largura, altura da tela
     ├── ChatHeader            título e botão de expandir
-    ├── ChatStateView         greeting, idle, thinking ou error
+    ├── ChatStateView         greeting, streaming ou error
     ├── MessageList → MessageItem → MessageFeedback
     │                              avaliação visual de respostas da IA
-    ├── SuggestionList        esboço, devolve null
-    ├── HistoryPanel          esboço, devolve null
+    ├── SuggestionList        chips carregadas por REST, com recarga em erro
+    ├── HistoryPanel          resumos de conversas anteriores
     └── ChatInput             campo e envio por Enter
 ```
 
@@ -45,19 +45,22 @@ está duplicada de propósito, para cada um poder ter as suas medidas.
 
 ## Estado da tela
 
-Quatro estados, definidos pelo tipo `ChatStateViewProps`:
+Os estados da conversa vêm de `CONVERSATION_STATES`; `greeting` é apenas visual:
 
 | Estado     | O que mostra                            |
 | ---------- | --------------------------------------- |
 | `greeting` | "Como posso ajudar?"                    |
 | `idle`     | nada — só as mensagens                  |
-| `thinking` | indicador de carregamento               |
-| `error`    | "Não foi possível enviar sua mensagem." |
+| `streaming` | indicador de resposta em andamento       |
+| `success`   | sem aviso adicional                      |
+| `error`     | falha clara e ação manual de nova tentativa |
 
 O `App.tsx` coordena abertura/fechamento, estado da conversa, carregamento,
 envio e cancelamento. Ao enviar, cria a mensagem do usuário, muda para
 `streaming`, cria uma linha para a resposta e acrescenta cada delta recebido.
-No sucesso, atualiza estado e sugestões; erro e cancelamento encerram o fluxo.
+Se a conexão falhar, o texto parcial permanece marcado como incompleto; a ação
+"Tentar novamente" cria uma nova requisição e avisa sobre possível duplicidade.
+Fechar o chat durante o envio cancela a requisição ativa.
 
 ## Transporte de dados
 
@@ -73,8 +76,11 @@ Para desenvolvimento com a API local, configure `VITE_API_BASE_URL` com a origem
 completa do Core, sem o sufixo `/api`, e permita a origem do Vite em
 `CORS_ORIGINS`. Na imagem web, `.` indica chamadas relativas à mesma origem;
 isso depende do proxy Nginx encaminhar `/api` para o serviço Core. O
-`SuggestionList` e o `HistoryPanel` seguem como componentes incompletos da UI,
-mesmo que os hooks/datasource já carreguem parte desses dados.
+`SuggestionList` usa `GET /api/suggestions` pelo datasource escolhido e oferece
+recarga quando a leitura falha. A lista vazia permanece silenciosa. O histórico
+exibe até 20 conversas anteriores vindas de `GET /api/conversations/current`;
+`HistoryItem` é informativo e não reabre conversa, pois não há rota para buscar
+uma conversa encerrada por ID. Sem `VITE_API_BASE_URL`, o app usa dados mock.
 
 ## Comandos
 
@@ -84,10 +90,15 @@ mesmo que os hooks/datasource já carreguem parte desses dados.
 | `npm run build`     | typecheck e build em `dist/` |
 | `npm run preview`   | serve o `dist/`              |
 | `npm run lint`      | ESLint                       |
-| `npm run typecheck` | `tsc -b`                     |
+| `npm run typecheck` | `tsc -b` e typecheck de `test/` |
+| `npm test`          | Testes Node.js do transporte SSE |
 
 O `format` e o `format:check` desta pasta existem, mas quem manda é o da raiz:
 ele cobre o repositório inteiro com um conjunto só de regras.
+
+O CI executa `npm test` após o lint. Os testes usam `node:test` e o suporte
+nativo de remoção de tipos do Node 26; não adicionam runner ao bundle. O build
+de produção continua incluindo somente `src/` e `.storybook/`.
 
 ## Deploy
 

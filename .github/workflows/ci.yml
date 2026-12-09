@@ -39,6 +39,9 @@ jobs:
       - name: Verificar ESLint
         working-directory: apps/chat-omnia
         run: npm run lint
+      - name: Rodar testes
+        working-directory: apps/chat-omnia
+        run: npm test
       - name: Gerar build
         working-directory: apps/chat-omnia
         run: npm run build

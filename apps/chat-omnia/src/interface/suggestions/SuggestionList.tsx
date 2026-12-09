@@ -5,13 +5,14 @@ import type { Suggestion } from '../../types/chat-contracts';
 interface SuggestionListProps {
   data: LoadedData<Suggestion>;
   onSelect: (suggestion: Suggestion) => void;
+  onRetry: () => void;
 }
 
 /**
  * Apresenta sugestões do Back-end. Não decide o que a sugestão faz: apenas
  * expõe `onSelect`. Texto do contrato é renderizado como texto, nunca HTML.
  */
-function SuggestionList({ data, onSelect }: SuggestionListProps) {
+function SuggestionList({ data, onSelect, onRetry }: SuggestionListProps) {
   if (data.status === 'loading') {
     return (
       <section role="status" className="shrink-0 border-t px-3 py-2">
@@ -28,9 +29,18 @@ function SuggestionList({ data, onSelect }: SuggestionListProps) {
         aria-live="assertive"
         className="shrink-0 border-t px-3 py-2"
       >
-        <p className="text-xs text-destructive">
-          Não foi possível carregar as sugestões.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-destructive">
+            Não foi possível carregar as sugestões.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="min-h-9 rounded border px-3 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground"
+          >
+            Tentar novamente
+          </button>
+        </div>
       </section>
     );
   }

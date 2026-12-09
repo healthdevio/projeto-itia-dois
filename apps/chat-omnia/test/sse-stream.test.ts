@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import type { ChatRequest } from '../src/types/chat-contracts.ts';
 import {
@@ -10,6 +11,7 @@ import { parseSseStream } from '../src/transport/sse/sse-parser.ts';
 import {
   appendAssistantDelta,
   ensureAssistantMessage,
+  markAssistantMessageIncomplete,
 } from '../src/interface/messages/streamed-message.ts';
 import type { ChatMessage } from '../src/interface/messages/MessageItem.tsx';
 
@@ -112,9 +114,87 @@ describe('streamed message helper', () => {
     assert.equal(messages[1].content, 'Hello mundo');
     assert.equal(messages[0], userMessage);
   });
+
+  it('marca texto parcial como incompleto sem alterar a mensagem do usuário', () => {
+    const messages: ChatMessage[] = [
+      { message_id: request.message_id, content: 'pergunta', author: 'user' },
+      {
+        message_id: `${request.message_id}-ai`,
+        content: 'parte recebida',
+        author: 'omnia',
+      },
+    ];
+
+    const result = markAssistantMessageIncomplete(
+      messages,
+      `${request.message_id}-ai`,
+    );
+
+    assert.equal(result[0].incomplete, undefined);
+    assert.equal(result[1].content, 'parte recebida');
+    assert.equal(result[1].incomplete, true);
+  });
 });
 
 describe('ChatDataSource REST + SSE', () => {
+  it('carrega sugestões pelo endpoint REST sem enviar token', async () => {
+    let url = '';
+    let headers = new Headers();
+    const fetcher: typeof fetch = async (input, init) => {
+      url = String(input);
+      headers = new Headers(init?.headers);
+      return Response.json({
+        success: true,
+        data: { suggestions: [{ suggestion_id: 'sg-1', text: 'Ajuda' }] },
+      });
+    };
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher,
+    });
+
+    assert.deepEqual(await source.getSuggestions(), [
+      { suggestion_id: 'sg-1', text: 'Ajuda' },
+    ]);
+    assert.equal(url, 'http://localhost:3000/api/suggestions');
+    assert.equal(headers.has('Authorization'), false);
+  });
+
+  it('carrega conversas anteriores do campo history de /current', async () => {
+    let url = '';
+    const olderConversation = {
+      id: 'conv-older',
+      state: 'success' as const,
+      messages: [],
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:05:00.000Z',
+    };
+    const fetcher: typeof fetch = async (input) => {
+      url = String(input);
+      return Response.json({
+        success: true,
+        data: {
+          id: 'conv-active',
+          state: 'idle',
+          messages: [],
+          active_conversation: {
+            ...olderConversation,
+            id: 'conv-active',
+            state: 'idle',
+          },
+          history: [olderConversation],
+        },
+      });
+    };
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher,
+    });
+
+    assert.deepEqual(await source.getHistory(), [olderConversation]);
+    assert.equal(url, 'http://localhost:3000/api/conversations/current');
+  });
+
   it('normaliza falha de rede', async () => {
     const source = createRestChatDataSource({
       baseUrl: 'http://localhost:3000',
@@ -682,5 +762,160 @@ describe('additional SSE transport cases', () => {
     assert.equal(receivedTerminal, false);
     assert.equal(messages.length, 2);
     assert.equal(messages[1].content, 'first second');
+    messages = markAssistantMessageIncomplete(messages, assistantId);
+    assert.equal(messages[1].incomplete, true);
+  });
+
+  it('ignora eventos desconhecidos e continua processando os eventos do contrato', async () => {
+    const conversationId = 'conversation-unknown-event';
+    const frames = [
+      eventFrame('connection.opened', { connectionId: 'sse-unknown' }),
+      eventFrame('server.heartbeat', 'not-json-and-not-a-chat-event'),
+      messageEvent(conversationId, 'message.started', { state: 'streaming' }),
+      messageEvent(conversationId, 'message.delta', { delta: 'ok' }),
+      messageEvent(conversationId, 'message.completed', {
+        state: 'success',
+        suggestions: [],
+        config: {
+          language: 'pt-BR',
+          tone: 'neutral',
+          response_length: 'standard',
+        },
+      }),
+    ].join('');
+    const fetcher: typeof fetch = async (_input, init) => {
+      if (init?.method === 'GET') {
+        return new Response(streamFrom(encodedChunks(frames)), { status: 200 });
+      }
+      if (init?.method === 'POST') {
+        return Response.json(
+          {
+            success: true,
+            data: {
+              connectionId: 'sse-unknown',
+              request_id: request.request_id,
+            },
+          },
+          { status: 202 },
+        );
+      }
+      return Response.json({ success: true });
+    };
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher,
+    });
+    const received: string[] = [];
+
+    const response = await source.sendMessageStreaming(request, (event) => {
+      received.push(event.event);
+    });
+
+    assert.deepEqual(received, [
+      'message.started',
+      'message.delta',
+      'message.completed',
+    ]);
+    assert.equal(response.ai_response, 'ok');
+  });
+
+  it('rejeita payload JSON malformado em evento conhecido e fecha o canal', async () => {
+    let closed = false;
+    const frames = [
+      eventFrame('connection.opened', { connectionId: 'sse-malformed' }),
+      'event: message.started\ndata: {payload-inválido}\n\n',
+    ].join('');
+    const fetcher: typeof fetch = async (_input, init) => {
+      if (init?.method === 'GET') {
+        return new Response(streamFrom(encodedChunks(frames)), { status: 200 });
+      }
+      if (init?.method === 'POST') {
+        return Response.json(
+          {
+            success: true,
+            data: {
+              connectionId: 'sse-malformed',
+              request_id: request.request_id,
+            },
+          },
+          { status: 202 },
+        );
+      }
+      closed = true;
+      return Response.json({ success: true });
+    };
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher,
+    });
+
+    await assert.rejects(
+      source.sendMessageStreaming(request, () => undefined),
+      SseProtocolError,
+    );
+    assert.equal(closed, true);
+  });
+
+  it('preserva quebra de linha, formato e HTML recebido como texto literal', async () => {
+    const content = 'linha 1\n%s <script>alert("x")</script>';
+    const conversationId = 'conversation-text-only';
+    const frames = [
+      eventFrame('connection.opened', { connectionId: 'sse-text-only' }),
+      messageEvent(conversationId, 'message.started', { state: 'streaming' }),
+      messageEvent(conversationId, 'message.delta', { delta: content }),
+      messageEvent(conversationId, 'message.completed', {
+        state: 'success',
+        suggestions: [],
+        config: {
+          language: 'pt-BR',
+          tone: 'neutral',
+          response_length: 'standard',
+        },
+      }),
+    ].join('');
+    const fetcher: typeof fetch = async (_input, init) => {
+      if (init?.method === 'GET') {
+        return new Response(streamFrom(encodedChunks(frames, 2)), {
+          status: 200,
+        });
+      }
+      if (init?.method === 'POST') {
+        return Response.json(
+          {
+            success: true,
+            data: {
+              connectionId: 'sse-text-only',
+              request_id: request.request_id,
+            },
+          },
+          { status: 202 },
+        );
+      }
+      return Response.json({ success: true });
+    };
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher,
+    });
+    let messages = ensureAssistantMessage([], `${request.message_id}-ai`);
+
+    const response = await source.sendMessageStreaming(request, (event) => {
+      if (event.event === 'message.delta') {
+        messages = appendAssistantDelta(
+          messages,
+          `${request.message_id}-ai`,
+          event.data.delta,
+        );
+      }
+    });
+    const component = await readFile(
+      new URL('../src/interface/messages/MessageItem.tsx', import.meta.url),
+      'utf8',
+    );
+
+    assert.equal(response.ai_response, content);
+    assert.equal(messages[0].content, content);
+    assert.match(component, /\{content\}/);
+    assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
   });
 });

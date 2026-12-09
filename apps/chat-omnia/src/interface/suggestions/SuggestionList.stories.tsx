@@ -34,14 +34,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const ComItens: Story = {
-  args: { data: sugestoesExemplo, onSelect: fn() },
+  args: { data: sugestoesExemplo, onSelect: fn(), onRetry: fn() },
 };
 export const Carregando: Story = {
-  args: { data: sugestoesCarregando, onSelect: fn() },
+  args: { data: sugestoesCarregando, onSelect: fn(), onRetry: fn() },
 };
 export const Vazia: Story = {
-  args: { data: sugestoesVazias, onSelect: fn() },
+  args: { data: sugestoesVazias, onSelect: fn(), onRetry: fn() },
 };
 export const Erro: Story = {
-  args: { data: sugestoesErro, onSelect: fn() },
+  args: { data: sugestoesErro, onSelect: fn(), onRetry: fn() },
 };

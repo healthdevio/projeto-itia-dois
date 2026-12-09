@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
 import {
   CONVERSATION_STATES,
   type ChatViewState,
@@ -59,6 +60,17 @@ export const Success: Story = {
   },
 };
 export const Error: Story = { args: { state: 'error', mensagensCount: 2 } };
+export const ErrorComTentativa: Story = {
+  args: {
+    state: 'error',
+    mensagensCount: 2,
+    errorMessage:
+      'Não foi possível concluir a resposta. O trecho recebido está incompleto.',
+    retryWarning:
+      'Tentar novamente envia uma nova mensagem. A tentativa anterior pode já ter sido registrada.',
+    onRetry: fn(),
+  },
+};
 export const Comparacao: Story = {
   args: { state: 'greeting', mensagensCount: 0 },
   render: () => (

@@ -77,13 +77,41 @@ export function useChatData(source: ChatDataSource) {
     };
   }, [source]);
 
-  /** Recarrega o histórico após uma rotação sem apagar os dados atuais em falha. */
+  /** Recarrega sugestões para permitir recuperação após falha de leitura. */
+  const reloadSuggestions = useCallback(async () => {
+    if (montado.current) {
+      setSuggestions((previous) => ({ ...previous, status: 'loading' }));
+    }
+    try {
+      const items = await source.getSuggestions();
+      if (montado.current) setSuggestions({ status: 'ready', items });
+    } catch {
+      if (montado.current) {
+        setSuggestions({
+          status: 'error',
+          items: [],
+          error: 'Não foi possível carregar as sugestões.',
+        });
+      }
+    }
+  }, [source]);
+
+  /** Recarrega conversas anteriores e expõe erro para permitir nova tentativa. */
   const reloadHistory = useCallback(async () => {
+    if (montado.current) {
+      setHistory((previous) => ({ ...previous, status: 'loading' }));
+    }
     try {
       const items = await source.getHistory();
       if (montado.current) setHistory({ status: 'ready', items });
     } catch {
-      // O histórico anterior permanece visível se a atualização falhar.
+      if (montado.current) {
+        setHistory({
+          status: 'error',
+          items: [],
+          error: 'Não foi possível carregar o histórico.',
+        });
+      }
     }
   }, [source]);
 
@@ -97,6 +125,7 @@ export function useChatData(source: ChatDataSource) {
     suggestions,
     history,
     activeConversation,
+    reloadSuggestions,
     reloadHistory,
     updateSuggestions,
   };

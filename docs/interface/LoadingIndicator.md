@@ -11,7 +11,9 @@ Exibir um indicador visual durante o estado de processamento do chat.
 
 ## Uso registrado
 
-O `ChatStateView` apresenta o `LoadingIndicator` quando o estado visual é `thinking`. O indicador foi separado para evitar duplicação entre as visualizações compacta e expandida.
+O `ChatStateView` apresenta o `LoadingIndicator` quando o estado do contrato é
+`streaming`. `thinking` não existe no contrato atual. O indicador foi separado
+para evitar duplicação entre as visualizações compacta e expandida.
 
 ## Responsabilidade
 

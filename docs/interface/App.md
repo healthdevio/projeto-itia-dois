@@ -17,14 +17,15 @@ define o estado `streaming`. `sendMessageStreaming` emite eventos tipados; cada
 `message.started` atualiza o ID e o estado da conversa. No sucesso, o App
 confirma o texto reconstruído, atualiza sugestões e persiste no estado React o
 ID/estado final da conversa. Erros de protocolo, transporte ou negócio encerram
-o indicador de geração e preservam qualquer conteúdo parcial com o feedback de
-erro já existente.
+o indicador de geração, marcam qualquer conteúdo parcial como incompleto e
+apresentam um erro claro. A nova tentativa é manual, usa novos IDs e avisa que a
+mensagem anterior pode já ter sido registrada.
 
 As callbacks verificam se o `AbortController` ainda é o ativo antes de atualizar
 estado, evitando que eventos de uma solicitação antiga atinjam uma operação mais
-recente. A solicitação é abortada ao iniciar outra mensagem, iniciar nova
-conversa ou desmontar o App. O painel de histórico ainda não oferece seleção de
-conversa.
+recente. A solicitação é abortada ao fechar o chat, iniciar nova conversa ou
+desmontar o App. O painel resume conversas anteriores, mas não permite
+selecioná-las porque o backend não oferece rota de reabertura por ID.
 
 ## Compatibilidade e limitações
 

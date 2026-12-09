@@ -58,9 +58,17 @@ const meta = {
       control: false,
       description: 'Ação registrada na aba Actions, sem envio real.',
     },
+    onRetrySuggestions: {
+      control: false,
+      description: 'Recarga sintética registrada na aba Actions.',
+    },
     history: {
       control: false,
       description: 'Fixture sintética de histórico.',
+    },
+    onRetryHistory: {
+      control: false,
+      description: 'Recarga sintética registrada na aba Actions.',
     },
     newConversation: {
       control: false,
@@ -99,9 +107,16 @@ const baseArgs = {
   messages: [],
   onSendMessage: fn(),
   state: 'greeting',
+  errorMessage:
+    'Não foi possível concluir a resposta. O trecho recebido está incompleto.',
+  onRetry: fn(),
+  retryWarning:
+    'Tentar novamente envia uma nova mensagem. A tentativa anterior pode já ter sido registrada.',
   suggestions: sugestoesVazias,
   onSelectSuggestion: fn(),
+  onRetrySuggestions: fn(),
   history: historicoExemplo,
+  onRetryHistory: fn(),
   newConversation: { onStart: fn(), isStarting: false },
   feedbackStates: feedbackVazio,
   onFeedback: fn(),

@@ -67,6 +67,9 @@ representa uma conexão real com o backend ou com a IA.
   usuário ainda não está implementada.
 - O contrato SSE não define cursor ou recuperação após desconexão. O frontend
   não reconecta nem reenvia automaticamente uma mensagem interrompida.
+- O botão manual "Tentar novamente" cria outra mensagem com novos IDs. A UI
+  avisa sobre duplicidade porque o backend persiste a mensagem recebida antes
+  da geração.
 - `message.completed` não contém o texto final; o consumidor depende de deltas.
   Um provider que não gere deltas pode concluir sem conteúdo reconstruível.
 - A interface pública de streaming da Omnia IA ainda não está integrada no
@@ -74,9 +77,12 @@ representa uma conexão real com o backend ou com a IA.
   [Task 24](../backend/task-24-ciclo-processamento-sse.md).
 - Feedback continua somente visual e o painel de histórico não seleciona nem
   reabre conversas.
-- O frontend não tem runner de testes próprio no `package.json`; os testes do
-  parser/cliente SSE estão em `apps/chat-omnia/test` e foram executados com o
-  `tsx` existente no backend.
+- `npm test` usa `node:test` e o suporte de TypeScript do Node 26; não depende
+  de `tsx`. Os testes SSE simulam a rede e rodam no CI. `tsconfig.test.json`
+  acrescenta testes ao typecheck, enquanto build do Vite não inclui `test/`.
+- Sugestões usam `GET /api/suggestions`; histórico de conversas anteriores vem
+  do campo `history` em `GET /api/conversations/current`. Há recarga em falha;
+  reabrir uma conversa antiga depende de uma rota backend ainda ausente.
 
 Veja também [Task 25](../tasks-frontend/task-25.md),
 [contrato SSE](../backend/sse-events.md) e
