@@ -36,6 +36,7 @@ export {
 export {
   ProviderRouter,
   DEFAULT_PROVIDER_COOLDOWN_MS,
+  MAX_PROVIDER_COOLDOWN_MS,
   type ProviderRouterOptions,
 } from './provider-router.js';
 export {
@@ -135,7 +136,12 @@ let providerPromise: Promise<AIProvider> | undefined;
 export function getProvider(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<AIProvider> {
-  providerPromise ??= resolveConfiguredProvider(env);
+if (!providerPromise) {
+    providerPromise = resolveConfiguredProvider(env).catch((error) => {
+      providerPromise = undefined;
+      throw error;
+    });
+  }
   return providerPromise;
 }
 

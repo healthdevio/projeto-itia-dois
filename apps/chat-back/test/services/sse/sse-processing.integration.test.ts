@@ -17,13 +17,14 @@ import {
   type SseChannel,
 } from '../../../src/services/sse/broadcaster.js';
 import { SseService } from '../../../src/services/sse/sse.service.js';
-import type { IAOrchestrator } from '../../../../../packages/omnia-ai/orchestration/index.js';
+import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 import type { AIProvider } from '../../../src/services/ai/provider.js';
 import { DEFAULT_CHAT_CONFIG } from '../../../src/models/chat-config.js';
 import { validateChatRequest } from '../../../src/models/chat-request.js';
 
 class RecordingChannel implements SseChannel {
   readonly events: { type: string; data: unknown }[] = [];
+  private readonly controller = new AbortController();
   readonly abortSignal = new AbortController().signal;
 
   constructor(private readonly currentState: () => ConversationState) {}
@@ -37,6 +38,9 @@ class RecordingChannel implements SseChannel {
   }
 
   close(): void {}
+  abort(): void {
+    this.controller.abort()
+  }
   get ownerId(): string | undefined {
     return 'integration-user';
   }
