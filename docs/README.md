@@ -14,7 +14,7 @@
 | Entender o fluxo RAG                                               | [Fluxo RAG na camada Knowledge](backend/knowledge-rag-flow.md)                                                                          |
 | Entender a interface                                               | [Documentação da interface](interface/README.md)                                                                                        |
 | Entender a integração local com IA NVIDIA                          | [Integração local da IA](ia-frankstein/README.md)                                                                                       |
-| Configurar Docker e ambientes                                      | [Docker](estrutura/docker.md) e [ambientes](estrutura/ambientes.md)                                                                     |
+| Entender Docker, Swarm e Portainer                                 | [Guia Docker e Portainer](estrutura/docker.md), [operação](ci_cd/operacao.md) e [ambientes](estrutura/ambientes.md)                     |
 | Consultar as correções do projeto e arquivos de ambiente removidos | [Correções do projeto e remoção de arquivos de exemplo](chore-correcoes-projeto-env-examples/README.md)                                 |
 | Verificar workflows de segurança                                   | [Estado de segurança dos workflows](seguranca-workflows/README.md)                                                                      |
 | Consultar a correção de uma vulnerabilidade                        | [01 - Vulnerabilidade em deepmerge via CLI shadcn](seguranca-vulnerabilidades/01-vulnerabilidade-deepmerge-shadcn.md)                   |
@@ -54,7 +54,6 @@ Consulte [visão geral da CI/CD](ci_cd/visao-geral.md), [operação](ci_cd/ativa
 | [Task 01 — Contrato com o Sistema Host](tasks-devops/integracao-com-host/task-01/Definir-contrato.md)      | Processo e contrato da integração com o Host                            |
 | [Task 02 — Receber contexto do Host](tasks-devops/integracao-com-host/task-02/Receber-contexto.md)         | Recebimento validado, limites e uso do contexto no prompt               |
 | [interface/](interface/README.md)                                                                          | Componentes e configuração da interface                                 |
-| [Task 25 — Integração do Front-end com SSE](tasks-frontend/task-25.md)                                     | Consumo progressivo do endpoint SSE pelo Chat Omnia                     |
 | [contexto/](contexto/CONTEXTO_MODELO.md)                                                                   | Contexto de manutenção, arquitetura e limitações                        |
 | [changelog/](changelog/CHANGELOG.md)                                                                       | Registros históricos de alterações                                      |
 | [Comparação de CI/CD](ci_cd/diferencas-ci-cd-main-develop.md)                                              | Diferenças entre branches e workflows                                   |

@@ -4,9 +4,10 @@ Chat Omnia é um projeto de chat com interface web, API própria, persistência 
 conversas e integração configurável com provedores de IA. O repositório reúne
 aplicações, infraestrutura Docker e workflows de CI/CD.
 
-> **Estado atual:** a API do chat está implementada, mas a interface web ainda
-> usa uma resposta local de demonstração e não está conectada à API. A base de
-> conhecimento também está em desenvolvimento e não participa do fluxo atual.
+> **Estado atual:** a interface tem transporte REST/SSE conectado ao backend.
+> Em desenvolvimento, usa o mock se `VITE_API_BASE_URL` não estiver definido;
+> a imagem Docker define `VITE_API_BASE_URL=.` para usar a mesma origem e o
+> proxy Nginx. A recuperação de Knowledge depende de configuração no backend.
 
 ## Componentes
 
@@ -23,7 +24,7 @@ aplicações, infraestrutura Docker e workflows de CI/CD.
 
 ### Requisitos
 
-- Node.js 24 para reproduzir a configuração do CI e npm. Os Dockerfiles atuais
+- Node.js 26 para reproduzir a configuração do CI e npm. Os Dockerfiles atuais
   usam Node.js 26.
 - Docker Engine com Docker Compose para executar PostgreSQL localmente.
 
@@ -76,8 +77,12 @@ npm ci
 npm run dev
 ```
 
-Abra <http://localhost:5173>. A interface atualmente mostra uma resposta local
-de demonstração; iniciar a API não a conecta automaticamente ao backend.
+Abra <http://localhost:5173>. Sem `VITE_API_BASE_URL`, a interface usa respostas
+locais de demonstração. Para chamar o backend local, defina `VITE_API_BASE_URL`
+com a origem completa do Core (sem `/api` no final) e permita a origem do Vite em
+`CORS_ORIGINS` no backend. Em produção, `Dockerfile.web` define
+`VITE_API_BASE_URL=.`; as chamadas relativas usam a mesma origem e o Nginx
+encaminha `/api` para o Core.
 
 ## API e IA
 

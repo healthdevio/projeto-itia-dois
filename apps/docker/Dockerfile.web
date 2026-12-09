@@ -3,16 +3,16 @@
 # O nginx também faz proxy de /api para o Core, o que coloca interface e API na
 # mesma origem — sem CORS e sem URL do Core virando config do frontend.
 #
-# VITE_CORE_URL é ARG e não ENV de runtime: o Vite embute o valor no bundle
-# durante a compilação.
+# O Vite embute VITE_API_BASE_URL durante a compilação. `.` mantém as chamadas
+# relativas à mesma origem; os caminhos do cliente já incluem o prefixo /api.
 
 FROM node:26-alpine AS build
 
 WORKDIR /app
 
-ARG VITE_CORE_URL=/api
+ARG VITE_API_BASE_URL=.
 
-ENV VITE_CORE_URL=$VITE_CORE_URL
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 COPY apps/chat-omnia/package.json apps/chat-omnia/package-lock.json ./
 

@@ -2,14 +2,14 @@
 
 Use este documento como contexto inicial ao trabalhar neste repositório. Ele resume a arquitetura, as convenções e os riscos conhecidos. **O código e os arquivos de configuração são a fonte da verdade**: confira-os quando uma alteração puder ter mudado este resumo.
 
-Atualizado em 9 de novembro de 2026.
+Atualizado em 8 de dezembro de 2026.
 
 ## Como trabalhar neste repositório
 
 1. Leia `README.md` e os documentos relevantes em `docs/` antes de alterar a implementação.
 2. Confira `git status` antes de editar. Preserve alterações locais e arquivos não rastreados que já existiam.
 3. Faça mudanças pequenas e relacionadas ao pedido. Não renomeie arquivos ou mude a arquitetura sem necessidade.
-4. Não altere `apps/chat-omnia` sem autorização explícita do usuário; alterações no backend e na infraestrutura podem ser feitas quando necessárias ao pedido.
+4. Altere frontend, backend e infraestrutura dentro do escopo que o usuário autorizou; mudanças de comportamento/contrato seguem os limites abaixo.
 5. Não faça commit, push, merge, deploy ou comunicação externa sem autorização explícita.
 6. Não afirme que testes, builds ou deploys passaram sem realmente executá-los. Execute testes ou verificações quando o usuário pedir ou quando forem parte necessária da tarefa autorizada.
 7. Atualize a documentação junto com mudanças de comportamento, pipeline ou operação.
@@ -17,17 +17,17 @@ Atualizado em 9 de novembro de 2026.
 
 ## Visão do sistema
 
-| Caminho                   | Responsabilidade                                                            | Estado conhecido                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `apps/chat-omnia`         | React, Vite, Tailwind e interface do chat                                   | Ainda usa estado/resposta local; o transporte HTTP/SSE não está conectado ao backend.                             |
-| `apps/chat-back`          | API NestJS, TypeScript, Drizzle, PostgreSQL e integração com provider de IA | Backend atual; inclui testes e rotas de health check.                                                             |
-| `apps/packages/knowledge` | Schema, migrations, busca por similaridade e fluxo RAG de conhecimento      | Ainda não integrado ao fluxo principal.                                                                           |
-| `apps/docker`             | Dockerfiles, nginx, compose local, stack Swarm e scripts operacionais       | Configuração alinhada nesta revisão; mudanças devem manter os nomes de serviço e imagem sincronizados.            |
-| `.github/workflows`       | CI, CD, segurança e auto-merge do Dependabot                                | CD publica após CI aprovada em `main` e pode acionar webhooks Portainer; a configuração da stack continua manual. |
+| Caminho                   | Responsabilidade                                                            | Estado conhecido                                                                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/chat-omnia`         | React, Vite, Tailwind e interface do chat                                   | REST/SSE integrado via datasource; mock local quando `VITE_API_BASE_URL` não está definido. A imagem web define `VITE_API_BASE_URL=.` para usar a mesma origem/Nginx. |
+| `apps/chat-back`          | API NestJS, TypeScript, Drizzle, PostgreSQL e integração com provider de IA | Backend atual; inclui testes e rotas de health check.                                                                                                                 |
+| `apps/packages/knowledge` | Schema, migrations, busca por similaridade, embeddings e proteção de dados  | O backend tem integração com Omnia IA/RAG; a recuperação depende de `KNOWLEDGE_BASE_ID_DEFAULT` válido e configuração do banco/provider.                              |
+| `apps/docker`             | Dockerfiles, nginx, compose local, stack Swarm e scripts operacionais       | Configuração alinhada nesta revisão; mudanças devem manter os nomes de serviço e imagem sincronizados.                                                                |
+| `.github/workflows`       | CI, CD, segurança e auto-merge do Dependabot                                | CD publica após CI aprovada em `main` e pode acionar webhooks Portainer; a configuração da stack continua manual.                                                     |
 
 ### Caminho de uma requisição
 
-Em produção, o desenho esperado é navegador → nginx → backend → PostgreSQL/provider de IA. O nginx encaminha `/api` para o serviço `core` na porta 80. A interface local ainda não está conectada a esse fluxo.
+O fluxo da interface pode ser navegador → Nginx → Core → PostgreSQL/provider de IA. O Nginx encaminha `/api` para `core:80`; `Dockerfile.web` injeta `VITE_API_BASE_URL=.` no bundle para as chamadas REST/SSE relativas à mesma origem. No Vite local, configure a URL do Core ou o datasource escolhe o mock.
 
 ### Identidade e segurança
 
