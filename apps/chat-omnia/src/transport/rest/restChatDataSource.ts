@@ -344,12 +344,12 @@ export function createRestChatDataSource(
       const streamResponse = await requestWithTimeout(
         `${baseUrl}/api/chat/stream`,
         {
-        method: 'GET',
-        headers: {
-          Accept: 'text/event-stream',
-          'X-Request-Id': request.request_id,
-        },
-        signal,
+          method: 'GET',
+          headers: {
+            Accept: 'text/event-stream',
+            'X-Request-Id': request.request_id,
+          },
+          signal,
         },
       );
       if (!streamResponse.ok || !streamResponse.body) {
@@ -374,14 +374,20 @@ export function createRestChatDataSource(
       const openTimer = setTimeout(
         () =>
           openTimeoutController.abort(
-            new DOMException('Tempo para abrir o canal SSE excedido.', 'TimeoutError'),
+            new DOMException(
+              'Tempo para abrir o canal SSE excedido.',
+              'TimeoutError',
+            ),
           ),
         timeoutMs,
       );
       let opened = false;
 
       try {
-        for await (const frame of parseSseStream(streamResponse.body, streamSignal)) {
+        for await (const frame of parseSseStream(
+          streamResponse.body,
+          streamSignal,
+        )) {
           if (frame.event === 'connection.opened') {
             if (connectionId) {
               throw new SseProtocolError('Conexão SSE aberta mais de uma vez');
@@ -395,7 +401,10 @@ export function createRestChatDataSource(
             if (!isRecord(connectionPayload)) {
               throw new SseProtocolError('Payload de conexão SSE inválido');
             }
-            connectionId = requiredString(connectionPayload.connectionId, 'connectionId');
+            connectionId = requiredString(
+              connectionPayload.connectionId,
+              'connectionId',
+            );
             opened = true;
             clearTimeout(openTimer);
             if (

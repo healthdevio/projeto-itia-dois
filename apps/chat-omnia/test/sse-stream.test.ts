@@ -186,7 +186,11 @@ describe('ChatDataSource REST + SSE', () => {
     const fetcher: typeof fetch = async (_input, init) => {
       if (init?.method === 'GET') {
         return new Response(
-          streamFrom(encodedChunks(eventFrame('connection.opened', { connectionId: 'sse-http' }))),
+          streamFrom(
+            encodedChunks(
+              eventFrame('connection.opened', { connectionId: 'sse-http' }),
+            ),
+          ),
           { status: 200 },
         );
       }
@@ -563,8 +567,7 @@ describe('additional SSE transport cases', () => {
 
     await assert.rejects(
       source.sendMessageStreaming(request, () => undefined),
-      (error: unknown) =>
-        error instanceof RestApiError && error.status === 202,
+      (error: unknown) => error instanceof RestApiError && error.status === 202,
     );
     assert.match(calls[1].url, /\/api\/chat\/stream\/sse-real\/message$/);
     assert.equal(
@@ -607,8 +610,7 @@ describe('additional SSE transport cases', () => {
 
     await assert.rejects(
       source.sendMessageStreaming(request, () => undefined),
-      (error: unknown) =>
-        error instanceof RestApiError && error.status === 200,
+      (error: unknown) => error instanceof RestApiError && error.status === 200,
     );
   });
 
