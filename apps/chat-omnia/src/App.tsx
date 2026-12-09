@@ -8,6 +8,10 @@ import type {
   ChatMessage,
   MessageProps,
 } from './interface/messages/MessageItem';
+import {
+  appendAssistantDelta,
+  ensureAssistantMessage,
+} from './interface/messages/streamed-message';
 import { useChatData } from './hooks/useChatData';
 import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
@@ -63,6 +67,7 @@ function App() {
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const isRotatingConversationRef = useRef(false);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const wasOpenRef = useRef(false);
@@ -104,9 +109,14 @@ function App() {
 
   const handleSendMessage = async (message: MessageProps) => {
     const trimmedContent = message.content.trim();
-    if (!trimmedContent) return;
+    if (
+      !trimmedContent ||
+      activeRequestRef.current ||
+      isRotatingConversationRef.current
+    ) {
+      return;
+    }
 
-    activeRequestRef.current?.abort();
     const abortController = new AbortController();
     activeRequestRef.current = abortController;
 
@@ -120,11 +130,7 @@ function App() {
     };
     const assistantMessageId = `${messageId}-ai`;
 
-    setMessages((prev) => [
-      ...(prev ?? currentMessages),
-      userMessage,
-      { message_id: assistantMessageId, content: '', author: 'omnia' },
-    ]);
+    setMessages((prev) => [...(prev ?? currentMessages), userMessage]);
     setState(stateFromConversation('streaming'));
 
     const payload: ChatRequest = {
@@ -147,6 +153,9 @@ function App() {
           }
 
           if (event.event === 'message.started') {
+            setMessages((prev) =>
+              ensureAssistantMessage(prev ?? [], assistantMessageId),
+            );
             setActiveConversation((prev) => {
               const base = prev ?? chatData.activeConversation;
               return base
@@ -159,10 +168,10 @@ function App() {
             });
           } else if (event.event === 'message.delta') {
             setMessages((prev) =>
-              (prev ?? []).map((item) =>
-                item.message_id === assistantMessageId
-                  ? { ...item, content: item.content + event.data.delta }
-                  : item,
+              appendAssistantDelta(
+                prev ?? [],
+                assistantMessageId,
+                event.data.delta,
               ),
             );
           } else if (event.event === 'message.error') {
@@ -210,15 +219,26 @@ function App() {
   };
 
   const handleStartNewConversation = async () => {
-    activeRequestRef.current?.abort();
-    const conversation = await newConversation.startNewConversation();
-    if (!conversation) return;
+    if (isRotatingConversationRef.current) return;
+    isRotatingConversationRef.current = true;
 
-    setActiveConversation(conversation);
-    setMessages([]);
-    setState(stateFromConversation(conversation.state));
-    messageFeedback.clear();
-    void chatData.reloadHistory();
+    const interruptedRequest = activeRequestRef.current;
+    interruptedRequest?.abort();
+    activeRequestRef.current = null;
+    if (interruptedRequest) setState(stateFromConversation('error'));
+
+    try {
+      const conversation = await newConversation.startNewConversation();
+      if (!conversation) return;
+
+      setActiveConversation(conversation);
+      setMessages([]);
+      setState(stateFromConversation(conversation.state));
+      messageFeedback.clear();
+      void chatData.reloadHistory();
+    } finally {
+      isRotatingConversationRef.current = false;
+    }
   };
 
   const newConversationControl: NewConversationControl = {
