@@ -14,6 +14,7 @@ export interface MessageProps {
 /** Mensagem com identificador estável, usado como chave e para o feedback. */
 export interface ChatMessage extends MessageProps {
   message_id: string;
+  incomplete?: boolean;
 }
 
 interface MessageItemProps extends ChatMessage {
@@ -26,6 +27,7 @@ function MessageItem({
   author,
   date,
   message_id,
+  incomplete = false,
   feedback,
   onFeedback,
 }: MessageItemProps) {
@@ -46,6 +48,11 @@ function MessageItem({
         >
           <span className="sr-only">{isUser ? 'Você: ' : 'Omnia: '}</span>
           {content}
+          {incomplete ? (
+            <span className="mt-1 block text-xs font-medium text-destructive">
+              Trecho incompleto — a resposta não foi concluída.
+            </span>
+          ) : null}
           {date && dataFormatada ? (
             <time
               dateTime={date}

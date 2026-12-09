@@ -38,6 +38,13 @@ O identificador local `msg-local-<n>` é criado no `App` no momento da mensagem,
 não a cada renderização, e serve apenas para isolar o estado visual. Quando o
 Back-end passar a fornecer `message_id`, esse valor deve ser usado no lugar.
 
+## Resposta incompleta
+
+`ChatMessage.incomplete` marca texto parcial recebido antes de erro ou
+cancelamento. `MessageItem` conserva o texto para contexto e apresenta o aviso
+“Trecho incompleto — a resposta não foi concluída.” O conteúdo do backend/IA é
+renderizado como texto React, nunca via `dangerouslySetInnerHTML`.
+
 ## Validação
 
 A documentação histórica da task registra testes de renderização de mensagens e validações com typecheck/build.

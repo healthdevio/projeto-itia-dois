@@ -28,9 +28,14 @@ interface ExpandedChatProps {
   messages: ChatMessage[];
   onSendMessage: (message: MessageProps) => void;
   state: ChatViewState;
+  errorMessage?: string;
+  onRetry?: () => void;
+  retryWarning?: string;
   suggestions: LoadedData<Suggestion>;
   onSelectSuggestion: (suggestion: Suggestion) => void;
+  onRetrySuggestions: () => void;
   history: LoadedData<Conversation>;
+  onRetryHistory: () => void;
   newConversation: NewConversationControl;
   feedbackStates: Record<string, MessageFeedbackState>;
   onFeedback: (messageId: string, rating: FeedbackRating) => void;
@@ -45,9 +50,14 @@ function ExpandedChat({
   messages,
   onSendMessage,
   state,
+  errorMessage,
+  onRetry,
+  retryWarning,
   suggestions,
   onSelectSuggestion,
+  onRetrySuggestions,
   history,
+  onRetryHistory,
   newConversation,
   feedbackStates,
   onFeedback,
@@ -80,7 +90,13 @@ function ExpandedChat({
         panelId={panelId}
         newConversation={newConversation}
       />
-      <ChatStateView state={state} mensagensCount={messages.length} />
+      <ChatStateView
+        state={state}
+        mensagensCount={messages.length}
+        errorMessage={errorMessage}
+        onRetry={onRetry}
+        retryWarning={retryWarning}
+      />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
         <MessageList
           className={isHistoryOpen ? 'hidden xl:block' : undefined}
@@ -93,13 +109,18 @@ function ExpandedChat({
           data={history}
           isOpen={isHistoryOpen}
           onToggle={() => setIsHistoryOpen((open) => !open)}
+          onRetry={onRetryHistory}
         />
       </div>
-      <SuggestionList data={suggestions} onSelect={onSelectSuggestion} />
+      <SuggestionList
+        data={suggestions}
+        onSelect={onSelectSuggestion}
+        onRetry={onRetrySuggestions}
+      />
       <ChatInput
         textareaRef={inputRef}
         onSendMessage={handleSendMessage}
-        isSending={state === 'streaming'}
+        isSending={state === 'streaming' || newConversation.isStarting}
       />
     </section>
   );

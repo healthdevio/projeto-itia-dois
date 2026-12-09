@@ -326,12 +326,15 @@ void describe('SseService', () => {
   });
 
   void it('não usa conversation_id do request como correlação quando a resolução autoritativa falha', async () => {
-    const { service } = buildService();
+    const processing = {
+      async processMessage() {
+        throw new Error('database password=private');
+      },
+      async transitionToError() {},
+    } as unknown as MessageProcessingService;
+    const { service } = buildService(processing);
     const channel = new FakeChannel();
     const connectionId = service.openConnection(channel, 'user-1');
-    service.setGetConversationId(async () => {
-      throw new Error('database password=private');
-    });
     const request = validateChatRequest({
       request_id: 'req-resolution',
       conversation_id: 'client-conversation',
@@ -361,10 +364,13 @@ void describe('SseService', () => {
         _userId: string,
         _request: ChatRequest,
         _tenantId: string | undefined,
-        onDelta: (delta: string) => void,
+        onDelta: (delta: string) => void | Promise<void>,
+        _signal: AbortSignal,
+        onStarted: (conversationId: string) => void | Promise<void>,
       ) {
-        onDelta('Olá 🌍\n');
-        onDelta('segunda linha');
+        await onStarted('conv-22');
+        await onDelta('Olá 🌍\n');
+        await onDelta('segunda linha');
         return {
           request_id: 'req-22',
           conversation_id: 'conv-22',
@@ -383,7 +389,6 @@ void describe('SseService', () => {
       { heartbeatIntervalMs: 0 },
     );
     const connectionId = service.openConnection(channel, 'user-1');
-    service.setGetConversationId(async () => 'conv-22');
 
     await service.streamMessage(
       'user-1',
@@ -429,7 +434,15 @@ void describe('SseService', () => {
 
   void it('emite erro público seguro e não expõe a exceção interna', async () => {
     const processing = {
-      async processMessage() {
+      async processMessage(
+        _userId: string,
+        _request: ChatRequest,
+        _tenantId: string | undefined,
+        _onDelta: (delta: string) => void | Promise<void>,
+        _signal: AbortSignal,
+        onStarted: (conversationId: string) => void | Promise<void>,
+      ) {
+        await onStarted('conv-safe');
         throw new Error('token=secret stack at internal.ts:42');
       },
       async transitionToError() {},
@@ -437,7 +450,6 @@ void describe('SseService', () => {
     const { service } = buildService(processing);
     const channel = new FakeChannel();
     const connectionId = service.openConnection(channel, 'user-1');
-    service.setGetConversationId(async () => 'conv-safe');
 
     await assert.rejects(
       service.streamMessage(
@@ -480,14 +492,17 @@ void describe('SseService', () => {
         _userId: string,
         request: ChatRequest,
         _tenantId: string | undefined,
-        onDelta: (delta: string) => void,
+        onDelta: (delta: string) => void | Promise<void>,
+        _signal: AbortSignal,
+        onStarted: (conversationId: string) => void | Promise<void>,
       ) {
         calls.push(request.request_id);
-        onDelta(`${request.message_id}-delta-1`);
+        await onStarted('conv-queue');
+        await onDelta(`${request.message_id}-delta-1`);
         if (request.request_id === 'req-first') {
           markFirstStarted?.();
           await firstGate;
-          onDelta(`${request.message_id}-delta-2`);
+          await onDelta(`${request.message_id}-delta-2`);
         }
         return {
           request_id: request.request_id,
@@ -503,7 +518,6 @@ void describe('SseService', () => {
     const { service } = buildService(processing);
     const channel = new FakeChannel();
     const connectionId = service.openConnection(channel, 'user-1');
-    service.setGetConversationId(async () => 'conv-queue');
 
     const first = service.streamMessage(
       'user-1',
@@ -574,11 +588,13 @@ void describe('SseService', () => {
         _userId: string,
         _request: ChatRequest,
         _tenantId: string | undefined,
-        onDelta: (delta: string) => void,
+        onDelta: (delta: string) => void | Promise<void>,
         signal: AbortSignal,
+        onStarted: (conversationId: string) => void | Promise<void>,
       ) {
         processCalls += 1;
-        onDelta('parcial');
+        await onStarted('conv-abort');
+        await onDelta('parcial');
         markProcessingStarted?.();
         await new Promise<void>((resolve) => {
           signal.addEventListener('abort', () => resolve(), { once: true });
@@ -594,7 +610,6 @@ void describe('SseService', () => {
     const { service } = buildService(processing);
     const channel = new FakeChannel();
     const connectionId = service.openConnection(channel, 'user-1');
-    service.setGetConversationId(async () => 'conv-abort');
 
     const operation = service.streamMessage(
       'user-1',

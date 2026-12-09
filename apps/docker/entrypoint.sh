@@ -2,13 +2,13 @@
 
 set -eu
 
-: "${CORE_PORT:=3001}"
+: "${CORE_PORT:=3000}"
 
 if [ -n "${DATABASE_URL:-}" ]; then
   echo "[entrypoint] esperando o postgres"
 
-  PG_HOST="$(echo "${DATABASE_URL}" | sed -E 's|.*@([^:/?]+).*|\1|')"
-  PG_PORT="$(echo "${DATABASE_URL}" | sed -E 's|.*@[^:/?]+:([0-9]+).*|\1|')"
+  PG_HOST="$(printf '%s' "${DATABASE_URL}" | sed -nE 's|.*@([^:/?]+).*|\1|p')"
+  PG_PORT="$(printf '%s' "${DATABASE_URL}" | sed -nE 's|.*@[^:/?]+:([0-9]+).*|\1|p')"
   PG_PORT="${PG_PORT:-5432}"
 
   ATTEMPTS=0

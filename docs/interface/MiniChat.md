@@ -37,7 +37,7 @@ MiniChat
 └── ChatInput
 ```
 
-Props adicionadas:
+Props atuais relacionadas à integração:
 
 ```ts
 suggestions: LoadedData<Suggestion>;
@@ -45,9 +45,10 @@ onSelectSuggestion: (suggestion: Suggestion) => void;
 ```
 
 `SuggestionList` fica entre as mensagens e o input, com altura limitada e
-scroll próprio. O histórico **não** aparece no modo compacto, para preservar a
-janela de 320 px. `onSelectSuggestion` é repassado por `App.tsx`, que converte o
-texto da sugestão em mensagem local.
+scroll próprio. O histórico aparece em um disclosure recolhível no modo
+compacto para preservar espaço, e como painel no modo expandido. Falhas de
+carregamento de histórico ou sugestões oferecem recarga. `onSelectSuggestion` é
+repassado por `App.tsx` e segue o fluxo normal de envio REST/SSE.
 
 ## Responsabilidades
 

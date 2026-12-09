@@ -17,9 +17,11 @@ npm run build     # tsc -b && vite build
 npm run preview   # serve o dist
 ```
 
-A interface não tem `.env` próprio. Em produção o nginx em `apps/docker/nginx.conf`
-serve o bundle e encaminha `/api` para o Core, então o frontend chama `/api/...`
-em caminho relativo e não sabe em que host está rodando.
+A interface usa `VITE_API_BASE_URL` para selecionar o transporte REST/SSE; sem
+essa variável, usa a fonte mock local. Na imagem Docker, `Dockerfile.web` define
+`VITE_API_BASE_URL=.` durante o build. Os caminhos da API já incluem `/api`, e o
+Nginx em `apps/docker/nginx.conf` encaminha essas chamadas relativas para o Core
+na mesma origem.
 
 ## O que a tela tem
 
@@ -29,11 +31,11 @@ App
 ├── MiniChat                  janela compacta, 320x384
 └── ExpandedChat              janela expandida, 600 de largura, altura da tela
     ├── ChatHeader            título e botão de expandir
-    ├── ChatStateView         greeting, idle, thinking ou error
+    ├── ChatStateView         greeting, streaming ou error
     ├── MessageList → MessageItem → MessageFeedback
     │                              avaliação visual de respostas da IA
-    ├── SuggestionList        esboço, devolve null
-    ├── HistoryPanel          esboço, devolve null
+    ├── SuggestionList        chips carregadas por REST, com recarga em erro
+    ├── HistoryPanel          resumos de conversas anteriores
     └── ChatInput             campo e envio por Enter
 ```
 
@@ -43,41 +45,42 @@ está duplicada de propósito, para cada um poder ter as suas medidas.
 
 ## Estado da tela
 
-Quatro estados, definidos pelo tipo `ChatStateViewProps`:
+Os estados da conversa vêm de `CONVERSATION_STATES`; `greeting` é apenas visual:
 
 | Estado     | O que mostra                            |
 | ---------- | --------------------------------------- |
 | `greeting` | "Como posso ajudar?"                    |
 | `idle`     | nada — só as mensagens                  |
-| `thinking` | indicador de carregamento               |
-| `error`    | "Não foi possível enviar sua mensagem." |
+| `streaming` | indicador de resposta em andamento       |
+| `success`   | sem aviso adicional                      |
+| `error`     | falha clara e ação manual de nova tentativa |
 
-O `App.tsx` mantém `state` com `useState` e **nunca muda o valor** — ele fica em
-`greeting` a vida inteira. É o que falta para a tela estar conectada: quem vai
-trocar `greeting` por `idle` ao enviar, e `idle` por `thinking` durante a
-requisição, é o mesmo lugar que vai chamar a API.
+O `App.tsx` coordena abertura/fechamento, estado da conversa, carregamento,
+envio e cancelamento. Ao enviar, cria a mensagem do usuário, muda para
+`streaming`, cria uma linha para a resposta e acrescenta cada delta recebido.
+Se a conexão falhar, o texto parcial permanece marcado como incompleto; a ação
+"Tentar novamente" cria uma nova requisição e avisa sobre possível duplicidade.
+Fechar o chat durante o envio cancela a requisição ativa.
 
-## O que ainda não está ligado à API
+## Transporte de dados
 
-`src/transport/rest/` e `src/transport/sse/` existem e estão vazios. É onde
-moram o cliente HTTP e o de streaming. O `App.tsx` hoje faz assim:
+`src/transport/createChatDataSource.ts` escolhe `mockChatDataSource` quando
+`VITE_API_BASE_URL` está vazio e `createRestChatDataSource` quando está definido.
+O datasource REST carrega conversa/histórico e sugestões, oferece envio REST
+síncrono e streaming SSE, com validação de eventos, cancelamento e limpeza do
+canal. O fluxo SSE abre `GET /api/chat/stream`, envia a mensagem após
+`connection.opened` e fecha o canal ao terminar. `App.tsx` usa o transporte
+streaming.
 
-```tsx
-const addMessage = (message: MessageProps) => {
-  setMessages((currentMessages) => [
-    ...currentMessages,
-    message,
-    { content: 'Mensagem recebida.', author: 'omnia' },
-  ]);
-};
-```
-
-A resposta é fixa e local. Nada sai para a rede. Quando o `transport` existir, é
-esse `addMessage` que passa a aguardar a resposta do Core, e o
-`{ content: 'Mensagem recebida.' }` sai de cena.
-
-O `SuggestionList` e o `HistoryPanel` devolvem `null` — estão marcados para os
-endpoints que o Core já expõe (`/api/suggestions` e `/api/conversations`).
+Para desenvolvimento com a API local, configure `VITE_API_BASE_URL` com a origem
+completa do Core, sem o sufixo `/api`, e permita a origem do Vite em
+`CORS_ORIGINS`. Na imagem web, `.` indica chamadas relativas à mesma origem;
+isso depende do proxy Nginx encaminhar `/api` para o serviço Core. O
+`SuggestionList` usa `GET /api/suggestions` pelo datasource escolhido e oferece
+recarga quando a leitura falha. A lista vazia permanece silenciosa. O histórico
+exibe até 20 conversas anteriores vindas de `GET /api/conversations/current`;
+`HistoryItem` é informativo e não reabre conversa, pois não há rota para buscar
+uma conversa encerrada por ID. Sem `VITE_API_BASE_URL`, o app usa dados mock.
 
 ## Comandos
 
@@ -87,10 +90,15 @@ endpoints que o Core já expõe (`/api/suggestions` e `/api/conversations`).
 | `npm run build`     | typecheck e build em `dist/` |
 | `npm run preview`   | serve o `dist/`              |
 | `npm run lint`      | ESLint                       |
-| `npm run typecheck` | `tsc -b`                     |
+| `npm run typecheck` | `tsc -b` e typecheck de `test/` |
+| `npm test`          | Testes Node.js do transporte SSE |
 
 O `format` e o `format:check` desta pasta existem, mas quem manda é o da raiz:
 ele cobre o repositório inteiro com um conjunto só de regras.
+
+O CI executa `npm test` após o lint. Os testes usam `node:test` e o suporte
+nativo de remoção de tipos do Node 26; não adicionam runner ao bundle. O build
+de produção continua incluindo somente `src/` e `.storybook/`.
 
 ## Deploy
 

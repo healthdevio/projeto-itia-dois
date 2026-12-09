@@ -87,6 +87,47 @@ export interface ChatResponse {
   config: ChatConfig; // Configuração efetivamente aplicada pelo Back-end.
 }
 
+export type SseMessageEvent =
+  | {
+      event: 'message.started';
+      data: {
+        request_id: string;
+        conversation_id: string;
+        message_id: string;
+        state: 'streaming';
+      };
+    }
+  | {
+      event: 'message.delta';
+      data: {
+        request_id: string;
+        conversation_id: string;
+        message_id: string;
+        delta: string;
+      };
+    }
+  | {
+      event: 'message.completed';
+      data: {
+        request_id: string;
+        conversation_id: string;
+        message_id: string;
+        state: 'success';
+        suggestions: Suggestion[];
+        config: ChatConfig;
+      };
+    }
+  | {
+      event: 'message.error';
+      data: {
+        request_id: string;
+        conversation_id: string;
+        message_id: string;
+        state: 'error';
+        error: string;
+      };
+    };
+
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;

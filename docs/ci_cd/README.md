@@ -15,6 +15,10 @@ Como os componentes se conectam:
 - O Postgres tem health check; a inicialização do backend também aguarda conexão antes das migrations.
 - Os workflows de CodeQL, Dependency Review, Gitleaks e Workflow Security estão ativos; o auto-merge do Dependabot só considera PRs elegíveis para `develop` depois dos checks exigidos.
 
+## Docker e Portainer
+
+O guia principal de arquitetura e operação dos containers é [Docker e Portainer](../estrutura/docker.md). Ele cobre Compose local, imagens, serviços Swarm, rede/portas, variáveis, CI/CD, Portainer e limites de backup. Consulte [Deploy](deploy.md) para um resumo da stack, [Publicação](publicacao.md) para as imagens e [Operação](operacao.md) para comandos de diagnóstico e backup.
+
 ## Documentos
 
 | Documento                                           | Conteúdo                                                       |
@@ -24,8 +28,8 @@ Como os componentes se conectam:
 | [Decisões](decisoes.md)                             | Justificativas históricas da configuração de deploy            |
 | [Pré-requisitos](pre-requisitos.md)                 | Configuração do cluster e credenciais                          |
 | [Publicação](publicacao.md)                         | Build e publicação de imagens                                  |
-| [Deploy](deploy.md)                                 | Modelo de stack previsto                                       |
-| [Operação](operacao.md)                             | Verificação e diagnóstico; confira os nomes reais dos serviços |
+| [Deploy](deploy.md)                                 | Arquitetura atual da stack e ciclo de atualização no Portainer |
+| [Operação](operacao.md)                             | Verificação, diagnóstico, rollback e backup                    |
 | [Problemas](problemas/README.md)                    | Diagnóstico por sintomas                                       |
 | [Migração de servidor](troca-de-servidor/README.md) | Registro histórico da migração da VM Oracle para Swarm         |
 

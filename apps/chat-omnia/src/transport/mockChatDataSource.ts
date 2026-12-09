@@ -122,4 +122,48 @@ export const mockChatDataSource: ChatDataSource = {
       config: { ...defaultConfig, ...request.config },
     };
   },
+  async sendMessageStreaming(request, onEvent, signal) {
+    if (signal?.aborted) {
+      throw new DOMException('Solicitação cancelada', 'AbortError');
+    }
+    const response: ChatResponse = {
+      request_id: request.request_id,
+      conversation_id: request.conversation_id ?? 'conversa-ativa-mock',
+      message_id: request.message_id,
+      ai_response: 'Mensagem recebida.',
+      state: 'success',
+      suggestions: suggestions.map((suggestion) => ({ ...suggestion })),
+      config: { ...defaultConfig, ...request.config },
+    };
+    onEvent({
+      event: 'message.started',
+      data: {
+        request_id: response.request_id,
+        conversation_id: response.conversation_id,
+        message_id: response.message_id,
+        state: 'streaming',
+      },
+    });
+    onEvent({
+      event: 'message.delta',
+      data: {
+        request_id: response.request_id,
+        conversation_id: response.conversation_id,
+        message_id: response.message_id,
+        delta: response.ai_response,
+      },
+    });
+    onEvent({
+      event: 'message.completed',
+      data: {
+        request_id: response.request_id,
+        conversation_id: response.conversation_id,
+        message_id: response.message_id,
+        state: 'success',
+        suggestions: response.suggestions,
+        config: response.config,
+      },
+    });
+    return response;
+  },
 };

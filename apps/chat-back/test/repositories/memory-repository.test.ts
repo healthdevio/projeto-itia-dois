@@ -254,6 +254,35 @@ void describe('memory-repository', () => {
   });
 
   void describe('findRelevantMemories', () => {
+    void it('encontra memória relevante mesmo quando está após as primeiras N por data', async () => {
+      const db = bancoFake([
+        linhaMemoria({
+          id: 'recente-irrelevante-1',
+          content: 'assunto completamente diferente um',
+          updatedAt: new Date('2026-03-05T00:00:00.000Z').toISOString(),
+        }),
+        linhaMemoria({
+          id: 'recente-irrelevante-2',
+          content: 'assunto completamente diferente dois',
+          updatedAt: new Date('2026-03-04T00:00:00.000Z').toISOString(),
+        }),
+        linhaMemoria({
+          id: 'antiga-relevante',
+          content: 'prefere arquitetura hexagonal em TypeScript',
+          updatedAt: new Date('2026-01-01T00:00:00.000Z').toISOString(),
+        }),
+      ]);
+
+      const relevantes = await findRelevantMemories(
+        'usuario-1',
+        'arquitetura TypeScript',
+        1,
+        db as any,
+      );
+
+      assert.equal(relevantes.length, 1);
+      assert.equal(relevantes[0]!.id, 'antiga-relevante');
+    });
     void it('recupera memórias que compartilham palavras com a mensagem', async () => {
       const db = bancoFake([
         linhaMemoria({ content: 'O usuário programa em TypeScript.' }),

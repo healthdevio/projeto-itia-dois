@@ -4,7 +4,7 @@
 
 - **Task:** Front-end [08] — Implementar sugestões e histórico
 - **Arquivo:** `apps/chat-omnia/src/interface/history/HistoryItem.tsx`
-- **Estado:** implementado na Interface; integração com o Core **não** está feita
+- **Estado:** integrado para exibir resumos da lista REST; reabertura não disponível
 
 ## Objetivo
 
@@ -34,7 +34,7 @@ da mensagem vem do Back-end e é renderizado como **texto**, nunca como HTML.
 
 ## Pendências
 
-- Definir seleção/reabertura de conversa quando o Back-end expuser esse suporte.
+- Definir seleção/reabertura quando o Back-end expuser busca por ID de conversa.
 - Confirmar se a prévia da última mensagem é desejada pelo produto (ela usa
   somente campos do contrato, mas é uma decisão de apresentação).
-- Testes de Interface.
+- Verificar aparência, zoom, teclado e leitor de tela na interface.

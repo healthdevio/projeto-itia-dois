@@ -66,7 +66,7 @@ Os estados `loading`, `ready` e `error` de histórico/sugestões são de carrega
 
 ## Itens fora do escopo (Skipped)
 
-Permanecem intencionalmente **Skipped**: publicação/compartilhamento, instalação do addon Vitest, testes de interação, execução automatizada de acessibilidade, addon e execução de testes visuais, relatório de cobertura e automação em CI. Não foram instalados Vitest, MSW, Playwright, Chromatic ou addons de teste; nenhuma story foi publicada.
+Permanecem intencionalmente **Skipped**: publicação/compartilhamento, instalação do addon Vitest, testes de interação das stories, execução automatizada de acessibilidade, testes visuais, relatório de cobertura e build do Storybook no CI. O CI executa agora a suíte `node:test` do transporte REST/SSE, não testes visuais nem stories. Não foram instalados Vitest, MSW, Playwright, Chromatic ou addons de teste; nenhuma story foi publicada.
 
 ## Segurança e produção
 

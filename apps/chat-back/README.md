@@ -17,22 +17,29 @@ npm install
 npm run start:dev
 ```
 
-O servidor escuta em `CORE_PORT` (padrão `80`, vindo de `PORT` se aquele não
-existir). Para rodar localmente sem NVIDIA, use `AI_PROVIDER=echo`.
+O servidor escuta em `CORE_PORT` (padrão `3000`, vindo de `PORT` se aquele não
+existir; a stack Docker define `80`). Para rodar localmente sem NVIDIA, use
+`AI_PROVIDER=echo`.
 
 ### Variáveis de ambiente
 
 | Variável                       | Obrigatória  | Padrão                                  | Para que serve                                                 |
 | ------------------------------ | ------------ | --------------------------------------- | -------------------------------------------------------------- |
 | `DATABASE_URL`                 | sim          | —                                       | Conexão do Postgres (`postgresql://...`)                       |
-| `CORE_PORT`                    | não          | `80`                                    | Porta HTTP do Nest                                             |
+| `CORE_PORT`                    | não          | `3000`                                  | Porta HTTP do Nest                                             |
 | `CORE_HOST`                    | não          | `0.0.0.0`                               | Interface de escuta; use `127.0.0.1` para acesso somente local |
-| `AI_PROVIDER`                  | não          | `nvidia`                                | `nvidia` ou `echo`                                             |
+| `AI_PROVIDER`                  | não          | `nvidia`                                | `nvidia`, `openai` ou `echo`                                   |
+| `AI_PROVIDER_FALLBACKS`        | não          | vazio                                   | Lista de fallbacks separados por vírgula (ex.: `openai`)       |
 | `NVIDIA_API_KEY`               | com `nvidia` | —                                       | Chave da API da NVIDIA                                         |
 | `NVIDIA_MODEL`                 | não          | `nvidia/nemotron-3.5-lightning-30b-a3b` | Modelo usado                                                   |
 | `NVIDIA_BASE_URL`              | não          | `https://integrate.api.nvidia.com/v1`   | Endpoint compatível com OpenAI                                 |
 | `NVIDIA_TIMEOUT_MS`            | não          | `300000`                                | Timeout por chamada ao provider                                |
 | `NVIDIA_MAX_TOKENS`            | não          | `400`                                   | Teto de tokens da resposta                                     |
+| `OPENAI_API_KEY`               | com `openai` | —                                       | Chave da API do provedor OpenAI-compatible                     |
+| `OPENAI_MODEL`                 | não          | `gpt-4o-mini`                           | Modelo usado no provedor OpenAI-compatible                     |
+| `OPENAI_BASE_URL`              | não          | `https://api.openai.com/v1`             | Endpoint compatível com OpenAI                                 |
+| `OPENAI_TIMEOUT_MS`            | não          | `300000`                                | Timeout por chamada ao provedor OpenAI-compatible              |
+| `OPENAI_MAX_TOKENS`            | não          | `1024`                                  | Teto de tokens da resposta no provedor OpenAI-compatible       |
 | `AI_IGNORE_CONFIG`             | não          | desligado                               | `1` ignora o `config` enviado pela interface                   |
 | `AI_NO_SUGGESTIONS`            | não          | desligado                               | `1` desliga a geração de sugestões                             |
 | `HOST_CONTEXT_ENABLED`         | não          | desligado                               | `1` carrega o contexto do Host em `/api/messages`              |

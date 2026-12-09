@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { getDatabase } from '../db/client.js';
 import { conversations, messages } from '../db/schema.js';
 import type {
@@ -17,6 +17,7 @@ import {
 import type { Message } from '../models/message.js';
 const HISTORY_LIMIT = 20;
 const LEGACY_USER_ID = 'legacy';
+type DB = ReturnType<typeof getDatabase>;
 export function isUniqueViolation(error: unknown): boolean {
   const seen = new Set<object>();
   let current = error;
@@ -46,19 +47,21 @@ function toConversationMessage(
 }
 async function loadMessages(
   conversationId: string,
+  db: DB = getDatabase(),
 ): Promise<ConversationMessage[]> {
-  const rows = await getDatabase()
+  const rows = await db
     .select()
     .from(messages)
     .where(eq(messages.conversationId, conversationId))
     .orderBy(asc(messages.date), asc(messages.messageId));
   return rows.map(toConversationMessage);
 }
-async function loadHistory(
+export async function loadHistory(
   userId: string,
   limit: number,
+  db: DB = getDatabase(),
 ): Promise<Conversation[]> {
-  const rows = await getDatabase()
+  const rows = await db
     .select()
     .from(conversations)
     .where(
@@ -66,17 +69,33 @@ async function loadHistory(
     )
     .orderBy(desc(conversations.updatedAt))
     .limit(limit);
-  const history: Conversation[] = [];
-  for (const row of rows) {
-    history.push({
-      id: row.id,
-      state: normalizeConversationState(row.state),
-      messages: await loadMessages(row.id),
-      created_at: row.createdAt.toISOString(),
-      updated_at: row.updatedAt.toISOString(),
-    });
+  if (rows.length === 0) return [];
+
+  const conversationIds = rows.map((row) => row.id);
+  const messageRows = await db
+    .select()
+    .from(messages)
+    .where(inArray(messages.conversationId, conversationIds))
+    .orderBy(asc(messages.date), asc(messages.messageId));
+
+  const messagesByConversation = new Map<string, ConversationMessage[]>();
+  for (const msgRow of messageRows) {
+    const mapped = toConversationMessage(msgRow);
+    const bucket = messagesByConversation.get(msgRow.conversationId);
+    if (bucket) {
+      bucket.push(mapped);
+    } else {
+      messagesByConversation.set(msgRow.conversationId, [mapped]);
+    }
   }
-  return history;
+
+  return rows.map((row) => ({
+    id: row.id,
+    state: normalizeConversationState(row.state),
+    messages: messagesByConversation.get(row.id) ?? [],
+    created_at: row.createdAt.toISOString(),
+    updated_at: row.updatedAt.toISOString(),
+  }));
 }
 async function buildView(
   active: Conversation,
@@ -212,23 +231,25 @@ export async function appendMessage(
 }
 export async function rotateConversation(
   userId: string,
+  db: DB = getDatabase(),
 ): Promise<Conversation> {
-  const db = getDatabase();
   const now = new Date();
-  await db
-    .update(conversations)
-    .set({ isActive: false, state: 'idle', updatedAt: now })
-    .where(
-      and(eq(conversations.userId, userId), eq(conversations.isActive, true)),
-    );
   const id = randomUUID();
-  await db.insert(conversations).values({
-    id,
-    userId,
-    state: 'idle',
-    isActive: true,
-    createdAt: now,
-    updatedAt: now,
+  await db.transaction(async (tx) => {
+    await tx
+      .update(conversations)
+      .set({ isActive: false, state: 'idle', updatedAt: now })
+      .where(
+        and(eq(conversations.userId, userId), eq(conversations.isActive, true)),
+      );
+    await tx.insert(conversations).values({
+      id,
+      userId,
+      state: 'idle',
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    });
   });
   return {
     id,
