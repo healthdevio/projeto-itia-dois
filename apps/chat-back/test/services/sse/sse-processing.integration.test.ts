@@ -39,7 +39,7 @@ class RecordingChannel implements SseChannel {
 
   close(): void {}
   abort(): void {
-    this.controller.abort()
+    this.controller.abort();
   }
   get ownerId(): string | undefined {
     return 'integration-user';

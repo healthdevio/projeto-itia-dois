@@ -136,7 +136,7 @@ let providerPromise: Promise<AIProvider> | undefined;
 export function getProvider(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<AIProvider> {
-if (!providerPromise) {
+  if (!providerPromise) {
     providerPromise = resolveConfiguredProvider(env).catch((error) => {
       providerPromise = undefined;
       throw error;
