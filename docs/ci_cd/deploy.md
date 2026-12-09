@@ -145,10 +145,7 @@ Cacheado, a interface continua servindo a versão anterior depois de um deploy.
 
 ### Por que a API não é publicada
 
-O Core valida JWT Bearer com a configuração OIDC (`OIDC_ISSUER`,
-`OIDC_AUDIENCE`, `OIDC_JWKS_URL`) e deriva o usuário do `sub`. Os headers
-`X-User-Id` enviados pelo cliente são ignorados. A stack publica **só** a
-interface; a UI ainda precisa ser integrada ao provedor para obter tokens.
+O Core valida a sessão interna (`SESSAO_EXPIRACAO_HORAS`, `NOME_COOKIE_SESSAO`) e deriva o usuário do identificador de sessão. Os headers `X-User-Id` enviados pelo cliente são ignorados. A stack publica **só** a interface; a UI ainda precisa ser integrada ao fluxo de sessão para enviar o identificador.
 
 ## O banco e as migrations
 

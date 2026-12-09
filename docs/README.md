@@ -29,7 +29,7 @@
 - O CD publica somente após CI aprovada em `main`, usando o SHA do commit; a atualização da stack continua manual no Portainer.
 - Dockerfile, stack, nginx e workflow estão alinhados em torno do backend `apps/chat-back`, serviço `core` e imagem `chat-core`; a primeira execução de build/deploy ainda precisa validar essa configuração.
 - A stack exige `POSTGRES_PASSWORD`, usa `omnia` como banco padrão e verifica a saúde do Postgres.
-- A API exige JWT OIDC verificado e deriva a identidade do claim `sub`; configure issuer, audience e JWKS antes de usar endpoints protegidos.
+- A API utiliza autenticação interna baseada em sessões; a identidade é estabelecida pelo backend a partir da sessão válida. Configure as variáveis de ambiente da aplicação antes de usar endpoints protegidos.
 - A documentação histórica contém uma credencial de banco em claro. Se ela foi usada, faça rotação e verifique o histórico Git.
 
 ## Índice
@@ -43,6 +43,7 @@
 | [core/](core/README.md)                                       | Contratos e comportamento da API                             |
 | [interface/](interface/README.md)                             | Componentes e estado da interface                            |
 | [contexto/](contexto/contexto-ia.md)                          | Contexto de manutenção e limitações atuais                   |
+| [seguranca/](seguranca/identidade-e-autenticacao.md)          | Identidade, autenticação, sessões e autorização interna      |
 | [PROCESSO_MIGRACAO.md](PROCESSO_MIGRACAO.md)                  | Registro histórico da migração da VM para Swarm              |
 | [CONTEXTO_MODELO.md](CONTEXTO_MODELO.md)                      | Contexto inicial e regras de trabalho para assistentes de IA |
 | [RESUMO_PRIORIDADES_DEVOPS.md](RESUMO_PRIORIDADES_DEVOPS.md)  | Mudanças aplicadas, limitações e decisões pendentes          |

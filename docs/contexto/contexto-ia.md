@@ -20,7 +20,7 @@ A CI verifica formatação sem escrever arquivos, constrói as imagens e bloquei
 
 ## Segurança e operação
 
-- O backend valida JWT Bearer via JWKS e deriva a identidade do `sub`; headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados. Configure OIDC e integre a UI com o provedor antes de liberar usuários reais.
+- O backend valida a sessão interna e deriva a identidade do usuário a partir do identificador de sessão; headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados. Configure as variáveis de sessão e integre a UI com o fluxo de sessão antes de liberar usuários reais.
 - Uma credencial de banco aparece em documentação histórica. Se foi usada, rotacione-a e examine o histórico Git; não replique o valor em outros arquivos.
 - O Postgres usa volume local com placement restrito no Swarm. O script de backup requer destino externo montado e chave pública age; a agenda precisa ser configurada no nó e restauração testada.
 - A interface ainda não consome a API, então publicar imagens não significa que o chat esteja ponta a ponta integrado.

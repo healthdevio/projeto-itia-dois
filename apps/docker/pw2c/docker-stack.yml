@@ -56,10 +56,8 @@ services:
       NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
       NVIDIA_TIMEOUT_MS: ${NVIDIA_TIMEOUT_MS:-300000}
       NVIDIA_MAX_TOKENS: ${NVIDIA_MAX_TOKENS:-400}
-      OIDC_ISSUER: ${OIDC_ISSUER:-}
-      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
-      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
-      OIDC_TENANT_CLAIM: ${OIDC_TENANT_CLAIM:-tenant_id}
+      SESSAO_EXPIRACAO_HORAS: ${SESSAO_EXPIRACAO_HORAS:-24}
+      NOME_COOKIE_SESSAO: ${NOME_COOKIE_SESSAO:-omnia_sessao}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
     networks:
       - omnia_net

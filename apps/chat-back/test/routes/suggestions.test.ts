@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
-import { authorizationHeaders } from '../helpers/identity.js';
+import { autorizacaoSessao } from '../helpers/identity.js';
 import { createTestApp } from '../helpers/nest-app.js';
 
 // Identidade e validação de corpo, sem tocar o banco. O caminho de sucesso
@@ -23,21 +23,23 @@ type Method = 'get' | 'post' | 'delete';
 
 interface SendOptions {
   method?: Method;
-  subject?: string | null;
+  usuarioId?: string | null;
+  tenantId?: string | null;
   body?: string;
   headers?: Record<string, string>;
 }
 
-// `subject: null` omite o token Bearer, que é o caso a exercitar.
+// `usuarioId: null` omite a sessão, que é o caso a exercitar.
 async function send(path: string, init: SendOptions = {}) {
-  const { method = 'get', subject = 'ana', body, headers = {} } = init;
+  const { method = 'get', usuarioId = 'ana', tenantId, body, headers = {} } =
+    init;
 
   let callback = request(app.getHttpServer())
     [method](path)
     .set('Content-Type', 'application/json');
 
-  if (subject !== null) {
-    const auth = await authorizationHeaders(subject);
+  if (usuarioId !== null) {
+    const auth = await autorizacaoSessao(usuarioId, tenantId);
 
     callback = callback.set('Authorization', auth.Authorization);
   }
@@ -60,16 +62,15 @@ describe('rotas exigem identidade antes de qualquer acesso ao banco', () => {
   ];
 
   for (const [method, path] of rotas) {
-    it(`${method.toUpperCase()} ${path} responde 401 sem token Bearer`, async () => {
+    it(`${method.toUpperCase()} ${path} responde 401 sem sessão`, async () => {
       const response = await send(path, {
         method,
-        subject: null,
+        usuarioId: null,
         ...(method === 'post' ? { body: JSON.stringify({ text: 'abc' }) } : {}),
       });
 
       assert.equal(response.status, 401);
       assert.equal(response.body.success, false);
-      assert.match(response.body.error, /Bearer/);
     });
   }
 });

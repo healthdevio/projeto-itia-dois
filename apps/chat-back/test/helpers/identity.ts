@@ -1,43 +1,30 @@
-import { createServer } from 'node:http';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { criarSessao } from '../../src/middleware/identity.js';
 
-const issuer = 'https://issuer.test/';
-const audience = 'chat-back-test';
-const keyId = 'chat-back-test-key';
-const { privateKey, publicKey } = await generateKeyPair('RS256');
-const publicJwk = await exportJWK(publicKey);
-publicJwk.kid = keyId;
-publicJwk.alg = 'RS256';
-publicJwk.use = 'sig';
+const USUARIO_TESTE = 'usuario-teste';
+const TENANT_TESTE = 'tenant-teste';
 
-const jwksServer = createServer((_request, response) => {
-  response.writeHead(200, { 'Content-Type': 'application/json' });
-  response.end(JSON.stringify({ keys: [publicJwk] }));
-});
-
-await new Promise<void>((resolve, reject) => {
-  jwksServer.once('error', reject);
-  jwksServer.listen(0, '127.0.0.1', resolve);
-});
-jwksServer.unref();
-
-const address = jwksServer.address();
-if (!address || typeof address === 'string') {
-  throw new Error('Não foi possível iniciar o servidor JWKS de teste');
+/**
+ * Cria uma sessão de teste e retorna o cabeçalho de autorização (Bearer)
+ * com o identificador de sessão opaco. Não utiliza JWT nem OIDC.
+ */
+export async function autorizacaoSessao(
+  usuarioId = USUARIO_TESTE,
+  tenantId = TENANT_TESTE,
+) {
+  const sessao = criarSessao(usuarioId, tenantId);
+  return {
+    Authorization: `Bearer ${sessao.identificadorSessao}`,
+    identificadorSessao: sessao.identificadorSessao,
+  };
 }
 
-process.env.OIDC_ISSUER = issuer;
-process.env.OIDC_AUDIENCE = audience;
-process.env.OIDC_JWKS_URL = `http://127.0.0.1:${address.port}/jwks`;
-
-export async function authorizationHeaders(subject = 'ana') {
-  const token = await new SignJWT({})
-    .setProtectedHeader({ alg: 'RS256', kid: keyId })
-    .setIssuer(issuer)
-    .setAudience(audience)
-    .setSubject(subject)
-    .setExpirationTime('5m')
-    .sign(privateKey);
-
-  return { Authorization: `Bearer ${token}` };
+/**
+ * Retorna um cookie de sessão para ser enviado em requisições de teste.
+ */
+export function cookieSessao(identificadorSessao: string): string {
+  return `${NOME_COOKIE_SESSAO}=${identificadorSessao}`;
 }
+
+const NOME_COOKIE_SESSAO = 'omnia_sessao';
+
+export { NOME_COOKIE_SESSAO, USUARIO_TESTE, TENANT_TESTE };

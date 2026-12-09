@@ -13,21 +13,17 @@ Diferente da `message`, que é enviada para a AI, a `conversation` é **lida** p
 
 ---
 
-## Identidade e multi-usuário
+## Identidade e sessão
 
 Toda conversa pertence a um usuário. Cada um tem a sua própria conversa ativa e o seu próprio histórico; um usuário nunca vê nem afeta a conversa de outro.
 
-### JWT Bearer e identidade
+A identidade é resolvida pelo middleware em `src/middleware/identity.ts` a partir de uma sessão autenticada estabelecida pelo backend. Todos os endpoints de conversa e mensagem exigem uma sessão válida — sem sessão respondem `401`.
 
-A identidade é resolvida pelo middleware em `src/middleware/identity.ts` a partir do claim `sub` de um JWT assinado. Todos os endpoints de conversa e mensagem exigem `Authorization: Bearer <token>` válido — sem token válido ou configuração OIDC respondem `401`.
+Configure as variáveis de ambiente da aplicação (`SESSAO_EXPIRACAO_HORAS`, `NOME_COOKIE_SESSAO`) antes de usar endpoints protegidos.
 
-```bash
-curl -H 'Authorization: Bearer <access-token>' http://localhost:3001/api/conversations/current
-```
+O identificador de usuário (`userId`) precisa ter de 1 a 64 caracteres aceitos pelo middleware. Os identificadores de identidade enviados pelo cliente são ignorados: a identidade é sempre derivada da sessão validada pelo backend.
 
-Configure `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`; produção exige URL JWKS HTTPS. A aplicação verifica a assinatura com algoritmos RS256/ES256 e valida issuer, audience e expiração. O `sub` precisa ter de 1 a 64 caracteres aceitos pelo middleware. Os headers de identidade enviados pelo cliente são ignorados.
-
-O JWT precisa ser emitido por um provedor de identidade confiável e estar destinado a esta API (`aud`). A configuração genérica está implementada, mas ainda depende dos valores reais do provedor. O tenant opcional vem do claim `OIDC_TENANT_CLAIM` (padrão `tenant_id`), nunca do header controlado pelo cliente.
+O tenant opcional vem da sessão, nunca de header controlado pelo cliente.
 
 ### O que o Core garante hoje
 
@@ -317,7 +313,7 @@ O pool de conexões é preguiçoso: o Core sobe e responde ao health check mesmo
 
 O servidor não reinicia sozinho quando o banco volta; a próxima requisição reconecta via pool.
 
-A ausência de token Bearer válido é independente do banco: responde `401` sem tocar o Postgres, já que a identidade é validada no middleware.
+A ausência de sessão válida é independente do banco: responde `401` sem tocar o Postgres, já que a identidade é validada no middleware.
 
 ---
 

@@ -31,7 +31,7 @@ Em produção, o desenho esperado é navegador → nginx → backend → Postgre
 
 ### Identidade e segurança
 
-O backend exige JWT Bearer e verifica assinatura, issuer, audience e expiração via JWKS. A identidade vem do claim `sub`; os headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados. Configure `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL` antes de liberar usuários. A UI ainda não está integrada a um provedor e não envia tokens.
+O backend utiliza autenticação interna baseada em sessões. A identidade é derivada da sessão validada pelo backend, e os headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados. Configure as variáveis de ambiente da aplicação (`SESSAO_EXPIRACAO_HORAS`, `NOME_COOKIE_SESSAO`) antes de liberar usuários. A UI ainda não está integrada ao fluxo de sessão e não envia identificadores de sessão.
 
 Credenciais de banco, registry, Portainer e provider de IA devem ficar em secrets do ambiente. Uma credencial de banco apareceu em documentação anterior; se foi usada, rotacione-a e avalie a remoção segura do histórico Git com o responsável pelo repositório.
 

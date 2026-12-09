@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
-import { authorizationHeaders } from '../helpers/identity.js';
+import { autorizacaoSessao } from '../helpers/identity.js';
 import { createTestApp } from '../helpers/nest-app.js';
 
 // Cobre o que a rota decide antes de gravar e chamar a AI. O resto depende do
@@ -20,7 +20,7 @@ after(async () => {
 });
 
 async function post(body: unknown, headers: Record<string, string> = {}) {
-  const auth = await authorizationHeaders();
+  const auth = await autorizacaoSessao();
   let callback = request(app.getHttpServer())
     .post('/api/messages')
     .set('Content-Type', 'application/json');
@@ -39,7 +39,7 @@ const validBody = {
 };
 
 describe('POST /api/messages · identidade', () => {
-  it('responde 401 sem token Bearer', async () => {
+  it('responde 401 sem sessão', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/messages')
       .set('Content-Type', 'application/json')
@@ -47,21 +47,9 @@ describe('POST /api/messages · identidade', () => {
 
     assert.equal(response.status, 401);
     assert.equal(response.body.success, false);
-    assert.match(response.body.error, /Bearer/);
   });
 
-  it('responde 401 para subject malformado, antes de tocar no banco', async () => {
-    const auth = await authorizationHeaders('usuário com espaço');
-    const response = await request(app.getHttpServer())
-      .post('/api/messages')
-      .set('Content-Type', 'application/json')
-      .set('Authorization', auth.Authorization)
-      .send(JSON.stringify(validBody));
-
-    assert.equal(response.status, 401);
-  });
-
-  it('não exige tenant: ausente, usa o prompt padrão', async () => {
+  it('aceita requisição com sessão válida', async () => {
     // Sem `DATABASE_URL` a rota falha no banco, não na identidade.
     const response = await post(validBody);
 

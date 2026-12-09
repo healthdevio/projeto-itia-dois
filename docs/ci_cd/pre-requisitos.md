@@ -17,7 +17,7 @@ Este checklist reflete o repositório atual. Ele não confirma a existência ou 
 - Configurar as variáveis de ambiente necessárias no Portainer sem versionar valores secretos.
 - Configurar credenciais do registry para que os nós consigam baixar as imagens privadas.
 - Validar as imagens publicadas e os nomes dos serviços antes de atualizar a stack.
-- Configurar `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL` antes de liberar usuários reais; sem isso, endpoints protegidos retornam `401`.
+- Configurar as variáveis de sessão no Portainer antes de liberar usuários reais (`SESSAO_EXPIRACAO_HORAS`, `NOME_COOKIE_SESSAO`); sem isso, endpoints protegidos retornam `401`.
 
 ## Dados persistentes
 

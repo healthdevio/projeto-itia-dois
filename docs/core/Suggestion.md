@@ -37,15 +37,15 @@ A produção da sugestão é da **AI** — o Core não sabe o que é um modelo d
 
 ---
 
-## Identidade e multi-usuário
+## Identidade e sessão
 
-Todo endpoint de sugestão exige JWT OIDC válido no header `Authorization: Bearer`, resolvido pelo middleware em `src/middleware/identity.ts`. Sem token válido, a resposta é `401`, antes de qualquer acesso ao banco.
+Todo endpoint de sugestão exige uma sessão válida, resolvida pelo middleware em `src/middleware/identity.ts`. Sem sessão válida, a resposta é `401`, antes de qualquer acesso ao banco.
 
 ```bash
-curl -H 'Authorization: Bearer <access-token>' http://localhost:3001/api/suggestions
+curl -H 'Authorization: Bearer <identificador-da-sessao>' http://localhost:3001/api/suggestions
 ```
 
-A escopo vem da conversa, como nas mensagens:
+O escopo vem da conversa, como nas mensagens:
 
 | Garantia                                             | Onde                             |
 | ---------------------------------------------------- | -------------------------------- |
@@ -54,9 +54,9 @@ A escopo vem da conversa, como nas mensagens:
 | Sugestões saem com a conversa, por cascade           | `ON DELETE CASCADE` no Postgres  |
 | Rotacionar a conversa começa uma lista nova          | `POST /api/conversations/rotate` |
 
-Um cliente não consegue ler nem escrever as sugestões de outra pessoa, nem passando um id de conversa no corpo da requisição: o repositório resolve a conversa ativa a partir do `userId` e ignora qualquer id informado.
+Um cliente não consegue ler nem escrever as sugestões de outra pessoa, nem passando um id de conversa no corpo da requisição: o repositório resolve a conversa ativa a partir do `userId` da sessão e ignora qualquer id informado.
 
-> O `sub` do token verificado determina o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
+> O `userId` é derivado da sessão validada pelo backend. Ver [Identidade e sessão](./Conversation.md#identidade-e-sessão).
 
 ---
 
@@ -81,7 +81,7 @@ Nunca devolve `404`: se o usuário ainda não conversou, a conversa ativa é cri
 | Código | Descrição                                      |
 | ------ | ---------------------------------------------- |
 | `200`  | Sugestões entregues com sucesso                |
-| `401`  | Token Bearer ausente ou inválido               |
+| `401`  | Sessão ausente ou inválida                |
 | `500`  | Erro interno (banco indisponível, por exemplo) |
 
 **Response Body (200):**

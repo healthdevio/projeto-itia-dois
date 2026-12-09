@@ -60,7 +60,7 @@ O config **não tem endpoint próprio**: ele viaja no corpo da mensagem, porque 
 POST /api/messages
 ```
 
-Exige JWT Bearer válido e os campos obrigatórios da mensagem (`message_id`, `message`, `origin`). Ver [Message.md](./Message.md#request-body).
+Exige sessão válida e os campos obrigatórios da mensagem (`message_id`, `message`, `origin`). Ver [Message.md](./Message.md#request-body).
 
 **Request Body** — `config` é opcional:
 

@@ -25,20 +25,17 @@ Contrato da API, para quem consome.
 
 ## Identidade
 
-Todos os endpoints de conversa, mensagem e sugestão exigem JWT OIDC válido no header `Authorization: Bearer`.
+Todos os endpoints de conversa, mensagem e sugestão exigem uma sessão válida estabelecida pelo backend.
 
 ```bash
-curl -H "Authorization: Bearer <access-token>" http://localhost:3001/api/conversations/current
+curl -H "Authorization: Bearer <identificador-da-sessao>" http://localhost:3001/api/conversations/current
 ```
 
-Sem token válido ou sem configuração OIDC, a resposta é `401`.
+Sem sessão válida, a resposta é `401`.
 
-> O Core valida assinatura, issuer, audience e expiração do JWT via JWKS. Configure
-> `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL`; o claim `sub` determina o
-> usuário. Headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados.
+> O Core valida a sessão em cada requisição protegida e estabelece a identidade do usuário a partir da sessão. Configure as variáveis de ambiente da aplicação antes de usar endpoints protegidos. Headers de identidade enviados pelo cliente são ignorados; a identidade é sempre derivada da sessão validada pelo backend.
 
-O tenant opcional vem do claim configurado em `OIDC_TENANT_CLAIM` (padrão
-`tenant_id`) e escolhe apenas o prompt da requisição. Ele não concede acesso.
+O tenant opcional vem da sessão, nunca de header controlado pelo cliente. Ele não concede acesso.
 
 ## Onde a API está documentada
 

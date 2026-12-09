@@ -40,9 +40,9 @@ As opções documentadas são NAS/NFS separado, armazenamento de objetos compat�
 
 ## P1 — Autenticação da API
 
-- Troquei a identidade confiada em `X-User-Id` por JWT Bearer verificado com `jose`: assinatura via JWKS, issuer, audience, expiração e algoritmo RS256/ES256. O `sub` validado define o usuário; claims de tenant vêm de `OIDC_TENANT_CLAIM` (padrão `tenant_id`). Headers de identidade do cliente são ignorados.
-- A stack e os exemplos agora aceitam `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, `OIDC_TENANT_CLAIM` e `CORS_ORIGINS`. Sem configuração/token válido, rotas protegidas respondem `401` (fail closed).
-- A integração ainda não pode ser ativada de ponta a ponta: falta informar o provedor, issuer, audience, JWKS URL e origem do frontend. A UI também ainda não obtém nem envia tokens.
+- Estabeleci autenticação interna baseada em sessões, substituindo a identidade confiada em `X-User-Id` por validação de sessão opaca no middleware (`src/middleware/identity.ts`). A sessão estabelece o `userId` e o `tenantId` opcional; headers de identidade do cliente são ignorados.
+- A stack e os exemplos agora aceitam `SESSAO_EXPIRACAO_HORAS` e `NOME_COOKIE_SESSAO`. Sem sessão válida, rotas protegidas respondem `401` (fail closed).
+- A integração ainda não pode ser ativada de ponta a ponta: falta integrar a UI ao fluxo de sessão.
 
 ## P2 — Dependências e cadeia de suprimentos
 
@@ -56,7 +56,7 @@ Não migrei a senha do banco e a chave NVIDIA para Docker Secrets. O backend con
 
 Antes dessas mudanças, decidir:
 
-1. Qual provedor OIDC será usado e quais são issuer, audience, JWKS URL e origem do frontend.
+1. Qual provedor de sessão será usado e quais são as variáveis de expiração, nome do cookie e origem do frontend.
 2. Qual armazenamento externo receberá os backups e quem custodiará a chave privada age.
 3. Se haverá rotação/revogação da credencial exposta e reescrita coordenada do histórico Git.
 4. Qual ferramenta enviará alertas e quem ficará responsável pela operação.

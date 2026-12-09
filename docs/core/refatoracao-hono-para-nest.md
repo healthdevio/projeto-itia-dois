@@ -128,21 +128,18 @@ os consumidores existentes.
 
 ### Identidade
 
-`src/middleware/identity.ts` deixou de exportar o middleware Hono `identity` e
-passou a exportar `IdentityGuard`, um `CanActivate` do Nest. As regras foram
-mantidas:
+`src/middleware/identity.ts` deixou de exportar o middleware Hono `identity` e passou a exportar `IdentityGuard`, um `CanActivate` do Nest. As regras foram atualizadas para autenticação interna:
 
-- `Authorization: Bearer <token>` obrigatório.
-- Validação de assinatura, issuer, audience e `exp` via JWKS (`jose`).
-- `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` obrigatórios.
-- HTTPS obrigatório para o issuer em produção.
-- `sub` validado por `validateUserId`.
-- Tenant opcional lido de `OIDC_TENANT_CLAIM` (padrão `tenant_id`).
+- `Authorization: Bearer <identificador-da-sessao>` obrigatório (ou cookie `omnia_sessao`).
+- Validação de sessão interna no middleware (`src/middleware/identity.ts`).
+- `SESSAO_EXPIRACAO_HORAS` e `NOME_COOKIE_SESSAO` obrigatórios.
+- HTTPS obrigatório para o issuer em produção (quando aplicável).
+- `userId` validado por `validarIdentificadorUsuario`.
+- Tenant opcional lido da sessão.
 - Headers `X-User-Id` / `X-Tenant-Id` continuam ignorados.
-- `401` mantém o corpo `{ success: false, error }`.
+- `401` mantém o corpo `{ success: false, erro }`.
 
-Os controllers usam `@UseGuards(IdentityGuard)` e leem `request.identity`, no
-lugar de `c.get('userId')` / `c.get('tenantId')`.
+Os controllers usam `@UseGuards(IdentityGuard)` e leem `request.identity`, no lugar de `c.get('userId')` / `c.get('tenantId')`.
 
 ### Bootstrap
 
@@ -267,8 +264,7 @@ Estado final da PR: `OPEN`, `MERGEABLE`, `mergeStateStatus: CLEAN`.
 
 - O `docker build` não foi executado localmente porque o daemon do Docker não
   estava ativo. A imagem foi validada pelo check **Imagens Docker** na CI.
-- O smoke local validou o boot do Nest e os endpoints de health, mas não exerceu
-  as rotas que dependem de Postgres, OIDC e provider de AI.
+- O smoke local validou o boot do Nest e os endpoints de health, mas não exerceu as rotas que dependem de Postgres, sessão interna e provider de AI.
 - O container usa `node:26-alpine`; a CI usa Node 24. O `npm ci` e o build foram
   validados em ambos os caminhos (local e job de imagem).
 
@@ -289,10 +285,8 @@ Variáveis relevantes:
 | `CORE_PORT`         | Porta do servidor (padrão `80`; local use outra) |
 | `CORS_ORIGINS`      | Origens permitidas, separadas por vírgula        |
 | `DATABASE_URL`      | Conexão PostgreSQL usada por Drizzle             |
-| `OIDC_ISSUER`       | Issuer esperado no JWT                           |
-| `OIDC_AUDIENCE`     | Audience esperada no JWT                         |
-| `OIDC_JWKS_URL`     | URL do JWKS                                      |
-| `OIDC_TENANT_CLAIM` | Claim do tenant (padrão `tenant_id`)             |
+| `SESSAO_EXPIRACAO_HORAS` | Expiração da sessão em horas                  |
+| `NOME_COOKIE_SESSAO` | Nome do cookie de sessão                        |
 
 ---
 

@@ -48,9 +48,9 @@ POST /api/messages
 
 ### Identidade
 
-Este endpoint exige JWT Bearer válido. Sem ele, a resposta é `401`. A mensagem entra na conversa ativa **de quem enviou**, e o contexto repassado à AI é o desse usuário — nunca o de outro.
+Este endpoint exige uma sessão válida. Sem sessão, a resposta é `401`. A mensagem entra na conversa ativa **de quem enviou**, e o contexto repassado à AI é o desse usuário — nunca o de outro.
 
-> O `sub` do JWT verificado define o usuário. Ver [Identidade e multi-usuário](./Conversation.md#jwt-bearer-e-identidade).
+> O `userId` é derivado da sessão validada pelo backend. Ver [Identidade e sessão](./Conversation.md#identidade-e-sessão).
 
 ### Request Body
 
@@ -340,7 +340,7 @@ A máquina de estados completa está em [Conversation.md](./Conversation.md#conv
 - [ ] Retry com backoff no `502` do provider da AI
 - [ ] Streaming da resposta, para a AI aparecer token a token
 - [ ] Substituir o provider de teste pela AI de verdade (`providers/` foi feito para isso)
-- [ ] Integrar a UI ao provedor OIDC configurado para obter e enviar tokens (ver [Conversation.md](./Conversation.md))
+- [ ] Integrar a UI ao fluxo de sessão configurado para obter e enviar o identificador de sessão (ver [Conversation.md](./Conversation.md))
 
 ### Variáveis de Ambiente
 
