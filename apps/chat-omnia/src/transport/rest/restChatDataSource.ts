@@ -1,5 +1,5 @@
 import type { ChatDataSource } from '../ChatDataSource';
-import { parseSseStream } from '../sse/sse-parser';
+import { parseSseStream } from '../sse/sse-parser.ts';
 import type {
   ApiResponse,
   ChatRequest,
@@ -14,21 +14,28 @@ import type {
 export interface RestChatDataSourceOptions {
   baseUrl: string;
   fetcher?: typeof fetch;
+  timeoutMs?: number;
 }
+
+export type RestApiErrorCode = 'http' | 'network' | 'timeout';
 
 export class RestApiError extends Error {
   readonly status: number;
   readonly requestId: string | null;
+  readonly code: RestApiErrorCode;
 
   constructor(
     message: string,
     status: number,
     requestId: string | null = null,
+    code: RestApiErrorCode = 'http',
+    cause?: unknown,
   ) {
-    super(message);
+    super(message, { cause });
     this.name = 'RestApiError';
     this.status = status;
     this.requestId = requestId;
+    this.code = code;
   }
 }
 
@@ -205,6 +212,49 @@ export function createRestChatDataSource(
 ): ChatDataSource {
   const baseUrl = normalizeBaseUrl(options.baseUrl);
   const fetcher = options.fetcher ?? fetch;
+  const timeoutMs = Math.max(1, options.timeoutMs ?? 30_000);
+
+  async function requestWithTimeout(
+    url: string,
+    init: RequestInit,
+    timeout = timeoutMs,
+  ): Promise<Response> {
+    const timeoutController = new AbortController();
+    const timer = setTimeout(
+      () =>
+        timeoutController.abort(
+          new DOMException('Tempo de requisição excedido.', 'TimeoutError'),
+        ),
+      timeout,
+    );
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, timeoutController.signal])
+      : timeoutController.signal;
+
+    try {
+      return await fetcher(url, { ...init, signal });
+    } catch (cause) {
+      if (timeoutController.signal.aborted && !init.signal?.aborted) {
+        throw new RestApiError(
+          'A requisição excedeu o tempo limite.',
+          408,
+          null,
+          'timeout',
+          cause,
+        );
+      }
+      if (init.signal?.aborted) throw cause;
+      throw new RestApiError(
+        'Falha de comunicação com o servidor.',
+        0,
+        null,
+        'network',
+        cause,
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   async function requestJson<T>(
     path: string,
@@ -220,7 +270,7 @@ export function createRestChatDataSource(
       headers['Content-Type'] = 'application/json';
     }
 
-    const response = await fetcher(`${baseUrl}${path}`, {
+    const response = await requestWithTimeout(`${baseUrl}${path}`, {
       method: init.method,
       headers,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
@@ -291,14 +341,17 @@ export function createRestChatDataSource(
       onEvent: (event: SseMessageEvent) => void,
       signal?: AbortSignal,
     ): Promise<ChatResponse> {
-      const streamResponse = await fetcher(`${baseUrl}/api/chat/stream`, {
+      const streamResponse = await requestWithTimeout(
+        `${baseUrl}/api/chat/stream`,
+        {
         method: 'GET',
         headers: {
           Accept: 'text/event-stream',
           'X-Request-Id': request.request_id,
         },
         signal,
-      });
+        },
+      );
       if (!streamResponse.ok || !streamResponse.body) {
         throw new RestApiError(
           `Não foi possível abrir o stream (HTTP ${streamResponse.status})`,
@@ -314,31 +367,45 @@ export function createRestChatDataSource(
       let responseText = '';
       let completion:
         Extract<SseMessageEvent, { event: 'message.completed' }> | undefined;
+      const openTimeoutController = new AbortController();
+      const streamSignal = signal
+        ? AbortSignal.any([signal, openTimeoutController.signal])
+        : openTimeoutController.signal;
+      const openTimer = setTimeout(
+        () =>
+          openTimeoutController.abort(
+            new DOMException('Tempo para abrir o canal SSE excedido.', 'TimeoutError'),
+          ),
+        timeoutMs,
+      );
+      let opened = false;
 
       try {
-        for await (const frame of parseSseStream(streamResponse.body, signal)) {
+        for await (const frame of parseSseStream(streamResponse.body, streamSignal)) {
           if (frame.event === 'connection.opened') {
             if (connectionId) {
               throw new SseProtocolError('Conexão SSE aberta mais de uma vez');
             }
-            let opened: unknown;
+            let connectionPayload: unknown;
             try {
-              opened = JSON.parse(frame.data) as unknown;
+              connectionPayload = JSON.parse(frame.data) as unknown;
             } catch {
               throw new SseProtocolError('Payload de conexão SSE inválido');
             }
-            if (!isRecord(opened)) {
+            if (!isRecord(connectionPayload)) {
               throw new SseProtocolError('Payload de conexão SSE inválido');
             }
-            connectionId = requiredString(opened.connectionId, 'connectionId');
+            connectionId = requiredString(connectionPayload.connectionId, 'connectionId');
+            opened = true;
+            clearTimeout(openTimer);
             if (
-              opened.requestId !== undefined &&
-              opened.requestId !== request.request_id
+              connectionPayload.requestId !== undefined &&
+              connectionPayload.requestId !== request.request_id
             ) {
               throw new SseProtocolError('requestId da conexão SSE divergente');
             }
 
-            const postResponse = await fetcher(
+            const postResponse = await requestWithTimeout(
               `${baseUrl}/api/chat/stream/${encodeURIComponent(connectionId)}/message`,
               {
                 method: 'POST',
@@ -358,7 +425,7 @@ export function createRestChatDataSource(
               envelope = null;
             }
             if (
-              !postResponse.ok ||
+              postResponse.status !== 202 ||
               !isRecord(envelope) ||
               envelope.success !== true ||
               !isRecord(envelope.data) ||
@@ -423,7 +490,23 @@ export function createRestChatDataSource(
           suggestions: completion.data.suggestions,
           config: completion.data.config,
         };
+      } catch (error) {
+        if (
+          !opened &&
+          openTimeoutController.signal.aborted &&
+          !signal?.aborted
+        ) {
+          throw new RestApiError(
+            'O servidor não abriu o canal SSE no tempo esperado.',
+            408,
+            null,
+            'timeout',
+            error,
+          );
+        }
+        throw error;
       } finally {
+        clearTimeout(openTimer);
         if (connectionId) {
           const cleanupController = new AbortController();
           const timeout = setTimeout(() => cleanupController.abort(), 3000);

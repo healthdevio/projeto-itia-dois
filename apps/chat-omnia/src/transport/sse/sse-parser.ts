@@ -1,10 +1,12 @@
 export interface ParsedSseEvent {
   event: string;
   data: string;
+  id?: string;
 }
 
 function parseFrame(frame: string): ParsedSseEvent | null {
   let event = 'message';
+  let id: string | undefined;
   const data: string[] = [];
   const lines = frame.split(/\r\n|\r|\n/);
 
@@ -19,9 +21,12 @@ function parseFrame(frame: string): ParsedSseEvent | null {
 
     if (field === 'event') event = value;
     if (field === 'data') data.push(value);
+    if (field === 'id' && !value.includes('\0')) id = value;
   }
 
-  return data.length > 0 ? { event, data: data.join('\n') } : null;
+  return data.length > 0
+    ? { event, data: data.join('\n'), ...(id === undefined ? {} : { id }) }
+    : null;
 }
 
 function findFrameBoundary(
@@ -56,14 +61,25 @@ export async function* parseSseStream(
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  const abortRead = () => {
+    void reader.cancel(signal?.reason).catch(() => undefined);
+  };
+  signal?.addEventListener('abort', abortRead, { once: true });
 
   try {
     while (true) {
       if (signal?.aborted) {
-        throw new DOMException('Leitura SSE cancelada', 'AbortError');
+        throw signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException('Leitura SSE cancelada', 'AbortError');
       }
 
       const { value, done } = await reader.read();
+      if (signal?.aborted) {
+        throw signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException('Leitura SSE cancelada', 'AbortError');
+      }
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
 
@@ -72,7 +88,9 @@ export async function* parseSseStream(
         const frame = buffer.slice(0, boundary.start);
         buffer = buffer.slice(boundary.end);
         if (signal?.aborted) {
-          throw new DOMException('Leitura SSE cancelada', 'AbortError');
+          throw signal.reason instanceof Error
+            ? signal.reason
+            : new DOMException('Leitura SSE cancelada', 'AbortError');
         }
         const parsed = parseFrame(frame);
         if (parsed) yield parsed;
@@ -82,6 +100,7 @@ export async function* parseSseStream(
 
     decoder.decode();
   } finally {
+    signal?.removeEventListener('abort', abortRead);
     try {
       await reader.cancel();
     } catch {

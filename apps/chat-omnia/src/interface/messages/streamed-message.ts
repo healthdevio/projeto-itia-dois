@@ -7,7 +7,6 @@ export function ensureAssistantMessage(
   if (messages.some((message) => message.message_id === messageId)) {
     return messages;
   }
-
   return [...messages, { message_id: messageId, content: '', author: 'omnia' }];
 }
 
@@ -22,6 +21,5 @@ export function appendAssistantDelta(
     found = true;
     return { ...message, content: message.content + delta };
   });
-
   return found ? updated : messages;
 }

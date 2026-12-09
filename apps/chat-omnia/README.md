@@ -17,9 +17,11 @@ npm run build     # tsc -b && vite build
 npm run preview   # serve o dist
 ```
 
-A interface não tem `.env` próprio. Em produção o nginx em `apps/docker/nginx.conf`
-serve o bundle e encaminha `/api` para o Core, então o frontend chama `/api/...`
-em caminho relativo e não sabe em que host está rodando.
+A interface usa `VITE_API_BASE_URL` para selecionar o transporte REST/SSE; sem
+essa variável, usa a fonte mock local. Na imagem Docker, `Dockerfile.web` define
+`VITE_API_BASE_URL=.` durante o build. Os caminhos da API já incluem `/api`, e o
+Nginx em `apps/docker/nginx.conf` encaminha essas chamadas relativas para o Core
+na mesma origem.
 
 ## O que a tela tem
 
@@ -52,32 +54,27 @@ Quatro estados, definidos pelo tipo `ChatStateViewProps`:
 | `thinking` | indicador de carregamento               |
 | `error`    | "Não foi possível enviar sua mensagem." |
 
-O `App.tsx` mantém `state` com `useState` e **nunca muda o valor** — ele fica em
-`greeting` a vida inteira. É o que falta para a tela estar conectada: quem vai
-trocar `greeting` por `idle` ao enviar, e `idle` por `thinking` durante a
-requisição, é o mesmo lugar que vai chamar a API.
+O `App.tsx` coordena abertura/fechamento, estado da conversa, carregamento,
+envio e cancelamento. Ao enviar, cria a mensagem do usuário, muda para
+`streaming`, cria uma linha para a resposta e acrescenta cada delta recebido.
+No sucesso, atualiza estado e sugestões; erro e cancelamento encerram o fluxo.
 
-## O que ainda não está ligado à API
+## Transporte de dados
 
-`src/transport/rest/` e `src/transport/sse/` existem e estão vazios. É onde
-moram o cliente HTTP e o de streaming. O `App.tsx` hoje faz assim:
+`src/transport/createChatDataSource.ts` escolhe `mockChatDataSource` quando
+`VITE_API_BASE_URL` está vazio e `createRestChatDataSource` quando está definido.
+O datasource REST carrega conversa/histórico e sugestões, oferece envio REST
+síncrono e streaming SSE, com validação de eventos, cancelamento e limpeza do
+canal. O fluxo SSE abre `GET /api/chat/stream`, envia a mensagem após
+`connection.opened` e fecha o canal ao terminar. `App.tsx` usa o transporte
+streaming.
 
-```tsx
-const addMessage = (message: MessageProps) => {
-  setMessages((currentMessages) => [
-    ...currentMessages,
-    message,
-    { content: 'Mensagem recebida.', author: 'omnia' },
-  ]);
-};
-```
-
-A resposta é fixa e local. Nada sai para a rede. Quando o `transport` existir, é
-esse `addMessage` que passa a aguardar a resposta do Core, e o
-`{ content: 'Mensagem recebida.' }` sai de cena.
-
-O `SuggestionList` e o `HistoryPanel` devolvem `null` — estão marcados para os
-endpoints que o Core já expõe (`/api/suggestions` e `/api/conversations`).
+Para desenvolvimento com a API local, configure `VITE_API_BASE_URL` com a origem
+completa do Core, sem o sufixo `/api`, e permita a origem do Vite em
+`CORS_ORIGINS`. Na imagem web, `.` indica chamadas relativas à mesma origem;
+isso depende do proxy Nginx encaminhar `/api` para o serviço Core. O
+`SuggestionList` e o `HistoryPanel` seguem como componentes incompletos da UI,
+mesmo que os hooks/datasource já carreguem parte desses dados.
 
 ## Comandos
 
