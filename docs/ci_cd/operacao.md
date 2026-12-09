@@ -1,221 +1,119 @@
-# Operação
+# Operação do Docker Swarm e do Portainer
 
-Verificar se o deploy funcionou, diagnosticar quando não funcionou, e reverter.
+Use este guia para observar serviços, diagnosticar falhas e entender rollback/backup. Os comandos são de consulta, exceto onde indicado. Confirme o nome da stack implantada no Portainer antes de substituir `<stack>`; o prefixo dos serviços Swarm é esse nome, não necessariamente `omnia`.
 
-> A stack versionada usa `omnia_core`, `omnia_postgres` e imagem `chat-core`. Confirme no Portainer que a stack implantada foi atualizada para esta configuração antes de executar comandos de rollback.
+Para a arquitetura, Compose local, imagens, variáveis e processo de publicação, consulte [Docker e Portainer](../estrutura/docker.md). A configuração desejada está em `apps/docker/pw2c/docker-stack.yml`; este repositório não consulta o estado remoto do cluster.
 
-## Verificar
+## Verificar o estado
 
-No cluster:
-
-```bash
-docker service ls --filter name=omnia_
-```
-
-Esperado:
-
-```
-ID       NAME            MODE         REPLICAS   IMAGE
-xxxx     omnia_web       replicated   1/1        .../chat-web:develop
-xxxx     omnia_core      replicated   1/1        .../chat-core:develop
-xxxx     omnia_postgres  replicated   1/1        pgvector/pgvector:pg16
-```
-
-**`1/1` em todos.** Um `0/1` ou `Pending` é o primeiro sinal de que a stack não
-subiu.
-
-### Conferir que as tabelas existem
-
-O Postgres roda no `compute01`. O container tem nome gerado pelo Swarm, então
-descubra pelo filtro:
+No manager do Swarm:
 
 ```bash
-docker ps --filter name=omnia_postgres -q
+docker stack services <stack>
+docker stack ps <stack> --no-trunc
+docker node ls
 ```
 
-Com o id em mãos:
+Confirme que `postgres`, `core` e `web` têm o número esperado de réplicas e que suas tasks estão `Running`. Para detalhes de um serviço:
 
 ```bash
-docker exec <id> psql -U omnia_user -d omnia -c "\dt"
+docker service ps <stack>_core --no-trunc
+docker service inspect <stack>_core --pretty
 ```
 
-Devem aparecer `conversations`, `messages` e `suggestions`.
+O nome do serviço no YAML (`core`) vira `<stack>_core` no Swarm. O mesmo padrão vale para `postgres` e `web`. Use o nome efetivamente mostrado pelo comando, sobretudo quando o nome da stack for diferente.
 
-### Conferir a aplicação
+### Consultar logs
 
-No navegador, na porta da stack:
-
-```
-http://<host>:8080
-```
-
-### Conferir a API pelo proxy
-
-Prova a cadeia inteira: navegador → nginx → Backend → Postgres.
-
-```powershell
-curl.exe http://<host>:8080/api/conversations/current
+```bash
+docker service logs <stack>_core --tail 100 --follow
+docker service logs <stack>_web --tail 100 --follow
+docker service logs <stack>_postgres --tail 100 --follow
 ```
 
-```json
-{"success":true,"data":{"id":"...","state":"idle","messages":[],...}}
+O início normal do Core inclui mensagens do `entrypoint.sh` sobre aguardar o Postgres, aplicar migrations e iniciar o servidor. Não cole logs sem revisar: eles podem conter dados operacionais. A aplicação sanitiza certos logs, mas isso não substitui a revisão antes de compartilhar.
+
+### Conferir endpoints
+
+O serviço `web` publica a porta `OMNIA_WEB_PORT` (8080 por padrão). De uma máquina que alcance essa porta:
+
+```bash
+curl -i http://<host>:8080/health/live
+curl -i http://<host>:8080/health/ready
 ```
 
-Para enviar uma mensagem, o corpo vai num arquivo — aspas em linha de comando do
-PowerShell não sobrevivem:
-
-```powershell
-curl.exe -H "Content-Type: application/json" `
-  --data-binary "@C:\Users\Alec\mensagem.json" `
-  http://<host>:8080/api/messages
-```
-
-Com `AI_PROVIDER=echo`, a resposta vem com `[echo] Recebi: ...`, sem gastar cota.
+`live` verifica que o Core responde; `ready` inclui a prontidão do banco. A raiz `/` deve servir o frontend. Como smoke check da API pelo proxy, `GET /api/conversations/current` confirma a cadeia web → Nginx → Core → banco, mas retorna dados ligados à identidade configurada. As rotas de chat são descritas como temporariamente sem autenticação e usando identidade anônima compartilhada; mantenha o acesso restrito e evite expor respostas/dados em chamados.
 
 ## Diagnóstico por sintoma
 
-| Sintoma                                   | Causa provável                                                              |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| `cd.yml` não aparece na aba Actions       | não chegou na branch padrão                                                 |
-| `manifest unknown`                        | login ok; a imagem não foi publicada                                        |
-| `unauthorized` no `pull`                  | credencial do registry                                                      |
-| `no matching manifest for linux/amd64`    | a imagem foi construída para outra arch                                     |
-| `web` responde 502                        | o Backend não está no ar                                                    |
-| `core` reiniciando em loop                | banco fora, ou senha errada                                                 |
-| `relation "conversations" does not exist` | o Backend conectou num banco vazio                                          |
-| `constraint requirements not satisfied`   | nenhum nó chamado `compute01`                                               |
-| publicação verde e a aplicação não mudou  | `DEPLOY_ENABLED` está desligado, webhook falhou ou serviço não usa `latest` |
+| Sintoma | Verificações iniciais |
+|---|---|
+| Workflow CI/CD não aparece ou não iniciou | Confirme se o workflow chegou à branch padrão e se o gatilho/branch correspondem ao YAML. |
+| CD publica imagem, mas serviço não muda | Confira `DEPLOY_ENABLED`, conclusão do job `Deploy Portainer stack`, secrets de webhook, serviço selecionado no Portainer e se a stack usa a tag `latest`. O job publica antes de chamar os webhooks. |
+| `manifest unknown` ou `unauthorized` | Confirme tag no registry, credenciais de pull configuradas no Portainer/Swarm e nome da imagem em `OMNIA_CORE_IMAGE` / `OMNIA_WEB_IMAGE`. Não mostre credenciais. |
+| `no matching manifest for linux/amd64` | Verifique arquitetura pedida pelo nó e plataformas publicadas pelo workflow. |
+| Nginx responde 502 em `/api` | Inspecione `<stack>_core`, rede overlay `omnia_net`, health/logs e DNS do nome `core`. |
+| Core reinicia ou não fica saudável | Leia logs do Core; confira banco, URL formada pelo YAML, `pg_isready`, migrations e variáveis no ambiente da stack. |
+| `postgres nao respondeu apos 30 tentativas` | Core não alcançou o Postgres dentro do tempo; confira task do banco, hostname DNS `postgres`, rede overlay, credenciais e `DATABASE_URL`. |
+| `getaddrinfo ENOTFOUND postgres` | Confirme que Core e Postgres estão conectados à mesma `omnia_net` da stack implantada. |
+| `relation ... does not exist` | Verifique banco/schema de destino, resultado das migrations e em qual nó está a task do Postgres. Não rode migration manual sem confirmar o destino. |
+| Task `Pending` / constraint não satisfeita | Confirme `docker node ls` e se há nó `compute01` elegível; as constraints atuais fixam os serviços nele. |
+| Dados parecem vazios após reagendamento do Postgres | O volume Swarm é local e só existe no nó onde foi criado. Confirme a task no `compute01`; não inicialize outro banco como substituto. |
 
-### Onde ver o log de cada serviço
-
-```bash
-docker service logs omnia_core -f
-docker service logs omnia_postgres -f
-```
-
-O log do Backend começa pelo `entrypoint.sh`, que é onde a causa costuma estar:
-
-```
-[entrypoint] esperando o postgres
-[entrypoint] postgres nao respondeu apos 30 tentativas
-```
-
-Essa linha é a resposta mais direta que existe: o banco não subiu, ou o Backend
-não resolveu o nome.
-
-### Quando o Postgres não resolve
-
-Sintoma: `getaddrinfo ENOTFOUND postgres`, ou o Backend sai com
-`postgres nao respondeu apos 30 tentativas`.
-
-No Swarm, o nome vem da rede overlay. Conferir se o Backend está na mesma rede:
+Para inspecionar a rede de um serviço:
 
 ```bash
-docker service inspect omnia_core --format '{{json .Spec.TaskTemplate.Networks}}'
+docker service inspect <stack>_core --format '{{json .Spec.TaskTemplate.Networks}}'
+docker service inspect <stack>_postgres --format '{{json .Spec.TaskTemplate.Networks}}'
 ```
 
-Tem que listar `omnia_net`, e o mesmo para o Postgres.
+Ambos devem estar associados à rede da stack. Confirme a resolução de DNS dentro de um container apenas com acesso operacional apropriado; não altere serviços de produção durante diagnóstico.
 
-### Quando o banco sobe vazio
+## Atualizar configuração da stack
 
-Sintoma: `relation "conversations" does not exist`, mas o log do Backend mostra a
-migration como aplicada.
+Alterações no YAML, rede, portas, constraints, health checks e variáveis precisam ser aplicadas na stack pelo Portainer (por exemplo, **Stacks → stack → Editor → Update the stack**). Os webhooks do CD são individuais para `core` e `web`: eles redeployam os serviços configurados, mas não atualizam o Compose nem as variáveis da stack.
 
-Isso é o Postgres **não está no `compute01`**. O volume é local, e um banco em
-outro nó sobe vazio — e a migration, longe de falhar, cria o schema no lugar
-errado.
+Depois de uma alteração, confira a definição exibida no Portainer, services/tasks e endpoints. Se somente o código mudou e as imagens implantadas usam `latest`, o workflow pode acionar os webhooks quando habilitado. Se os serviços usam tags SHA, configurar uma nova tag na stack faz parte da atualização manual.
 
-```bash
-docker service ps omnia_postgres --no-trunc
+## Rollback de imagem
+
+O CD publica tags imutáveis pelo SHA aprovado, além de `main`/`latest`. Para reverter código, escolha o SHA conhecido da última versão boa e altere no Portainer as variáveis pertinentes:
+
+```text
+OMNIA_CORE_IMAGE=registry.cloud.grupopw2c.com.br/chat-core:<sha-conhecido>
+OMNIA_WEB_IMAGE=registry.cloud.grupopw2c.com.br/chat-web:<sha-conhecido>
 ```
 
-O nome do nó em `CURRENT NODE` precisa ser `compute01`.
+Reaplique a stack com pull da imagem e acompanhe as tasks. Reverta frontend e backend de modo compatível. A alteração de imagem não desfaz migrations de banco nem configurações persistidas. Migrations Drizzle não têm rollback automático garantido; se a versão antiga não suporta o schema atual, planeje recuperação do banco separadamente.
 
-## Reverter
+## Backup do Postgres
 
-Não há botão de rollback. Em **Stacks → omnia → Environment variables**, troque:
+O volume `omnia_postgres_data` é local ao nó `compute01`. Backup no mesmo volume/disco não protege contra perda desse nó. O script [`apps/docker/backup-postgres.sh`](../../apps/docker/backup-postgres.sh) requer Docker CLI, `age`, filesystem externo já montado e:
 
-```
-OMNIA_CORE_IMAGE = registry.../chat-core:<sha-antigo>
-OMNIA_WEB_IMAGE  = registry.../chat-web:<sha-antigo>
-```
+- `BACKUP_DIR`: caminho do mount externo (o script verifica com `mountpoint`).
+- `AGE_RECIPIENT`: chave pública `age` de criptografia.
+- `POSTGRES_SERVICE`: nome Swarm completo da task do Postgres (defina `<stack>_postgres` se a stack tiver outro nome; o padrão do script é `omnia_postgres`).
+- `RETENTION_DAYS`: retenção, padrão 30 dias.
 
-Depois **Update the stack** com _Re-pull image_.
-
-Vale para o **código**. Migration já aplicada não é revertida ao trocar a tag — o
-Drizzle não tem `down`. Se a versão antiga não roda com o schema novo, o rollback
-é restaurar o volume do Postgres, não só a imagem.
-
-Por isso a tag de commit é publicada: é o que torna o rollback possível.
-
-## Backup e restauração do Postgres
-
-O volume do Postgres é local ao `compute01`; uma cópia no mesmo nó não protege contra a perda dele. O script [`backup-postgres.sh`](../../apps/docker/backup-postgres.sh) cria um dump custom do serviço Swarm `omnia_postgres`, criptografa com `age` e exige que o destino seja um filesystem externo montado.
-
-No nó do Postgres, instale Docker CLI e `age`, monte um destino externo e configure a chave pública age. Há três opções práticas:
-
-1. **Pasta de rede/NFS em NAS ou servidor separado:** monte, por exemplo, `/mnt/omnia-backups`. É a opção inicial mais simples se a empresa já administra um NAS. Confirme que a montagem aponta para outro equipamento e restrinja leitura/escrita ao operador de backup.
-2. **Armazenamento de objetos compatível com S3:** bucket privado em AWS S3, MinIO ou serviço corporativo. O script atual escreve em filesystem; seria necessário adicionar uma etapa de upload (por exemplo, AWS CLI ou rclone), com credencial limitada ao bucket e política de retenção.
-3. **Postgres gerenciado com backups próprios:** reduz a operação do banco, mas requer migração de arquitetura e não é uma configuração pronta nesta stack.
-
-Para começar, recomendo NFS/NAS separado se já houver um disponível; se não, storage de objetos compatível com S3. Em ambos, mantenha a criptografia `age`, retenha cópias e guarde a chave privada fora do cluster. O script atual funciona com as opções filesystem/NFS:
+Exemplo de execução manual no nó do Postgres, após configurar e validar os valores para esse host:
 
 ```bash
 BACKUP_DIR=/mnt/omnia-backups \
 AGE_RECIPIENT=age1... \
-POSTGRES_SERVICE=omnia_postgres \
+POSTGRES_SERVICE=<stack>_postgres \
 RETENTION_DAYS=30 \
 sh /opt/omnia/backup-postgres.sh
 ```
 
-Depois do teste, agende um backup diário às 02:00 UTC pelo cron do nó. Exemplo; ajuste caminhos e a chave pública ao ambiente:
+O resultado é um `pg_dump --format=custom` cifrado em arquivo `.dump.age`; o script aplica umask restritivo, grava primeiro em arquivo temporário e remove dumps vencidos no diretório indicado. A chave privada de descriptografia deve ficar fora do cluster. O repositório não fornece um fluxo automatizado de restore: teste descriptografia e restauração em banco isolado, nunca sobre produção. Defina/agende frequência e retenção com quem opera o serviço e confira logs, espaço livre e última cópia recuperável.
 
-```cron
-0 2 * * * BACKUP_DIR=/mnt/omnia-backups AGE_RECIPIENT=age1... POSTGRES_SERVICE=omnia_postgres RETENTION_DAYS=30 /bin/sh /opt/omnia/backup-postgres.sh >> /var/log/omnia-backup.log 2>&1
-```
+## Manutenção de disco
 
-O script mantém 30 dias no destino montado. O responsável pela operação deve conferir diariamente o resultado e o espaço disponível. Guarde a chave privada age separadamente do cluster e teste a descriptografia.
+Use `docker system df` para observar uso de imagens, containers, volumes e cache. Comandos `prune` removem recursos e podem afetar capacidade de rollback ou dados se usados incorretamente; planeje e revise o alvo antes de executá-los. Nunca remova volumes do Postgres como limpeza de rotina.
 
-Faça mensalmente um ensaio de restauração em um banco isolado, nunca sobrescrevendo a base de produção durante o teste. Registre o tempo de recuperação e a data do último backup recuperável. Como ponto de partida, a rotina diária oferece RPO de até 24 horas; defina um RTO com o responsável pelo serviço.
+## Referências
 
-> Não execute uma restauração sobre produção sem uma janela aprovada e um backup atual verificado. Um restore pode substituir dados existentes.
-
-## Limpeza de disco
-
-Cada build deixa layers no nó onde rodou.
-
-```bash
-docker system df
-docker image prune          # só dangling, risco zero
-docker builder prune        # cache de build
-```
-
-**Nunca** remover `pgvector/pgvector:pg16`, `portainer/portainer-ce:lts` e as
-imagens em uso: são as dos containers rodando.
-
-## Manutenção
-
-| Ação                            | Frequência                 |
-| ------------------------------- | -------------------------- |
-| `docker system df` para ver uso | quando o disco apertar     |
-| Prune de imagens dangling       | mensal                     |
-| Verificar backup criptografado  | diariamente após 02:00 UTC |
-| Testar restauração isolada      | mensalmente                |
-| Conferir o token do registry    | a cada 90 dias             |
-| Conferir `docker node ls`       | quando o cluster mudar     |
-
-### O volume do Postgres é um ponto único
-
-O `omnia_postgres_data` é local ao `compute01`. Se aquele nó cair, o banco vai
-com ele, e a stack sobe em outro nó **com o banco vazio**.
-
-Antes de qualquer manutenção no nó, verifique se existe backup. Um
-`docker volume ls` mostra o volume; o conteúdo só existe naquele servidor.
-
-## Documentos relacionados
-
-| Documento                              | Assunto                     |
-| -------------------------------------- | --------------------------- |
-| [deploy.md](deploy.md)                 | o que acontece no cluster   |
-| [publicacao.md](publicacao.md)         | build e publicação          |
-| [pre-requisitos.md](pre-requisitos.md) | o que precisa existir antes |
+- [Docker e Portainer](../estrutura/docker.md)
+- [Publicação de imagens](publicacao.md)
+- [Pré-requisitos](pre-requisitos.md)
+- [Problemas conhecidos](problemas/README.md)

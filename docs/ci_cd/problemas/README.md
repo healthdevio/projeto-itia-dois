@@ -6,6 +6,8 @@ deles aparecer de novo.
 Este documento é o **diagnóstico**. O processo que evita cada um deles está em
 [`../ci_cd/`](../README.md).
 
+> Alguns relatos abaixo registram incidentes e desenhos antigos (inclusive uso anterior da API do Portainer). Para a configuração e os comandos atuais, consulte [Docker e Portainer](../../estrutura/docker.md) e [Operação](../operacao.md). Os nomes Swarm incluem o nome da stack (`<stack>_core`, `<stack>_postgres`, `<stack>_web`); confirme-os no cluster. Não execute comandos de remoção de serviço/volume como tentativa genérica de correção.
+
 ## Por sintoma
 
 | O que aparece                               | Problema                        | Seção                                             |
@@ -119,8 +121,8 @@ migration roda antes do servidor HTTP, e isso leva alguns segundos.
 **Como diagnosticar.**
 
 ```bash
-docker service ls --filter name=omnia_core    # deve mostrar 1/1
-docker service logs omnia_core --tail 50
+docker stack services <stack>
+docker service logs <stack>_core --tail 50
 ```
 
 **Se o Backend estiver em `0/1`**, o problema é de subida — vá ao problema 8.
@@ -170,28 +172,21 @@ outro banco.
 **Como confirmar.**
 
 ```bash
-docker service ps omnia_postgres --no-trunc
+docker service ps <stack>_postgres --no-trunc
 ```
 
 `CURRENT NODE` precisa ser `compute01`. E o log do Backend precisa mostrar a conexão
 no banco certo:
 
 ```bash
-docker service logs omnia_core --tail 50 | grep -i postgres
+docker service logs <stack>_core --tail 50 | grep -i postgres
 ```
 
-**Como resolver.**
-
-```bash
-docker service rm omnia_postgres
-```
-
-E subir de novo com a constraint corrigida. **Atenção**: o volume antigo fica
-órfão no nó anterior, com os dados. Se havia algo a preservar:
-
-```bash
-docker volume ls | grep omnia_postgres
-```
+**Como resolver.** Não remova o serviço como diagnóstico: isso pode interromper
+o banco e afetar dados. Confirme a task, nó, volume e backup. Corrija a constraint
+no YAML e atualize a stack pelo Portainer com o responsável operacional. Se o
+serviço já criou outro volume local, interrompa mudanças adicionais e identifique
+qual volume contém os dados antes de qualquer recuperação.
 
 **Prevenção.** A constraint existe para isso. Ver
 [deploy.md](../deploy.md).
@@ -212,20 +207,18 @@ docker volume ls | grep omnia_postgres
 **Como diagnosticar.**
 
 ```bash
-docker service logs omnia_core --tail 50
+docker service logs <stack>_core --tail 50
 ```
 
 **Como resolver.** Ver o problema 9 e o de senha abaixo.
 
 ### Senha errada
 
-O Backend lê a senha do secret, mas o Postgres foi criado com a senha que estava em
-`DATABASE_URL` no `docker-stack.yml`. Se as duas divergirem, o banco sobe e o
-Backend não entra.
-
-```bash
-docker exec <id-postgres> env | grep POSTGRES
-```
+O YAML da stack deriva `DATABASE_URL` do mesmo `POSTGRES_USER`, `POSTGRES_PASSWORD`
+e `POSTGRES_DB` usados no container Postgres. Compare os nomes/valores configurados
+no Portainer sem imprimir ou compartilhar a senha. Se a senha do Postgres já foi
+inicializada com outro valor, alterar a variável não a troca automaticamente nos
+dados existentes; planeje uma rotação compatível com o banco.
 
 **Prevenção.** O valor em `DATABASE_URL` precisa ser a senha real. Ver
 [pre-requisitos.md](../pre-requisitos.md).
@@ -241,8 +234,8 @@ docker exec <id-postgres> env | grep POSTGRES
 **Como diagnosticar.**
 
 ```bash
-docker service ls --filter name=omnia_postgres
-docker service inspect omnia_core --format '{{json .Spec.TaskTemplate.Networks}}'
+docker stack services <stack>
+docker service inspect <stack>_core --format '{{json .Spec.TaskTemplate.Networks}}'
 ```
 
 Os dois precisam listar `omnia_net`.
@@ -307,50 +300,34 @@ precisam de schema de migrations distintos.
 
 ## 12. Workflow verde e a aplicação não mudou
 
+Este incidente foi registrado no fluxo anterior de atualização da stack. Para o
+fluxo atual, consulte [Operação](../operacao.md): o CD publica após CI em `main`
+e só redeploya `core`/`web` com `DEPLOY_ENABLED=true` e webhooks configurados.
+
 **Sintoma.** O deploy rodou sem erro, mas a interface continua igual.
 
-**Causa.** Uma de três:
+**Causa no fluxo atual.** O job de deploy pode estar desativado/pulado, os
+webhooks podem não ter sido chamados, os serviços podem usar tags SHA ou a task
+pode não ter convergido. Confirme o resumo do workflow e a imagem/task no Portainer.
 
-| Situação                                | Como reconhecer                                      |
-| --------------------------------------- | ---------------------------------------------------- |
-| `OMNIA_CORE_IMAGE` não existe no `.Env` | o `jq` não encontrou, e avisou com `::warning::`     |
-| O Swarm não recebeu a atualização       | o `PUT` respondeu 200 mas a task não foi redesenhada |
-| A tag aplicada é a mesma                | o `.Env` aponta para `latest` e o build não rodou    |
+O restante desta seção descreve o diagnóstico histórico baseado em API/`.Env` e
+não se aplica ao `cd.yml` atual.
 
-**Como diagnosticar.**
-
-```bash
-docker service inspect omnia_core --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}'
-```
-
-Se tiver `:latest` em vez de `:develop` ou `:main`, o problema é o `.Env`.
-
-**Como resolver.** Adicionar `OMNIA_CORE_IMAGE` e `OMNIA_WEB_IMAGE` no `.Env` da
-stack, com o nome exato que o `jq` procura.
+Confira no resumo do CD se publicação e deploy foram executados. No Portainer,
+confirme a imagem configurada e o estado das tasks de `core` e `web`. Se as
+imagens usam tags SHA, a stack precisa ser atualizada para a tag nova. Consulte
+[Operação](../operacao.md).
 
 ---
 
-## 13. Serviços removidos depois do deploy
+## 13. Stack sem serviços após alteração
 
-**Sintoma.** A stack fica sem serviços depois de um `PUT`.
-
-**Causa.** O `PUT` **substitui**. Se o corpo não tiver `StackFileContent`, o Swarm
-entende que a stack ficou vazia e remove tudo.
-
-**Como resolver.** O workflow já valida isso antes de enviar:
-
-```bash
-if [ ! -s stack.yml ]; then
-  echo "::error::StackFileContent veio vazio" >&2
-  exit 1
-fi
-```
-
-Se aconteceu, o `GET` anterior falhou silenciosamente. Subir a stack de novo pelo
-Portainer com o `docker-stack.yml`.
-
-**Prevenção.** Nunca enviar `PUT` com o compose montado à mão. O fluxo
-`GET` → modifica → `PUT` existe por isso.
+O deploy automatizado atual não envia `PUT` nem `StackFileContent`; ele usa
+webhooks individuais. Se a stack ficou sem serviços após uma edição manual,
+confirme no Portainer que a stack correta está selecionada e que o YAML completo
+foi aplicado. Compare com `apps/docker/pw2c/docker-stack.yml` e consulte a pessoa
+responsável pelo cluster antes de reaplicar ou remover recursos. Atualizar uma
+stack pode recriar tasks; não remova serviços ou volumes como primeira medida.
 
 ---
 

@@ -1,29 +1,39 @@
-# Pré-requisitos para deploy
+# Pré-requisitos para Docker, Portainer e deploy
 
-Este checklist reflete o repositório atual. Ele não confirma a existência ou o estado operacional do cluster.
+Este checklist descreve o que deve ser confirmado no ambiente antes de aplicar uma stack ou habilitar redeploy automático. Não confirma a existência, configuração nem estado atual do cluster.
 
-## Verificações antes do deploy
+## Cluster Swarm
 
-- Conferir que o Dockerfile do backend, a imagem `chat-core`, o serviço `core` e o upstream nginx continuam alinhados.
-- Confirmar que a CI aprovou o commit SHA que será publicado.
-- Conferir que os secrets do registry permitem publicação e pull pelo Swarm.
-- Definir no Portainer as variáveis indicadas em [`stack.env.example`](../../apps/docker/pw2c/stack.env.example). Preencha `POSTGRES_PASSWORD` com uma senha forte fora do Git.
-- Configurar `DEPLOY_ENABLED=true` somente após cadastrar e validar os secrets `PORTAINER_WEBHOOK_CORE` e `PORTAINER_WEBHOOK_WEB` no environment `production`. O CD aciona esses webhooks após publicar as imagens.
-- A stack precisa usar `latest` para que o webhook redeploye automaticamente a imagem recém-publicada. Atualizações da configuração da stack ou uso de tags SHA continuam exigindo ação manual no Portainer.
+- Confirme que o cluster está ativo e os nós necessários estão `Ready` (`docker node ls`).
+- A stack atual fixa `postgres`, `core` e `web` no nó `compute01`; confirme que o hostname bate exatamente e que o nó ficará disponível.
+- Garanta espaço de disco e capacidade para as imagens e atualizações.
+- A rede overlay da stack é `omnia_net`; os serviços precisam permanecer nela para DNS `postgres` e `core`.
+- O serviço Postgres usa volume Docker local `omnia_postgres_data`; defina backups externos antes de considerar os dados protegidos.
 
-## Antes de aplicar a stack
+## Portainer e stack
 
-- Confirmar os nós e constraints com `docker node ls`.
-- Confirmar que o nó que armazena o volume do Postgres está definido e protegido por backup externo.
-- Configurar as variáveis de ambiente necessárias no Portainer sem versionar valores secretos.
-- Configurar credenciais do registry para que os nós consigam baixar as imagens privadas.
-- Validar as imagens publicadas e os nomes dos serviços antes de atualizar a stack.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- Confirme o environment Swarm e o nome da stack corretos.
+- Compare o YAML no Portainer com `apps/docker/pw2c/docker-stack.yml`.
+- Configure no Portainer as variáveis requeridas pela stack. A senha `POSTGRES_PASSWORD` é obrigatória; demais nomes e defaults estão em [Docker e Portainer](../estrutura/docker.md#portainer-stack-e-configuração).
+- Configure acesso de pull do registry privado para os serviços.
+- Confirme que as imagens são `chat-core` e `chat-web` e que as tags configuradas correspondem ao plano de release.
+- Confirme porta publicada web (`OMNIA_WEB_PORT`, padrão 8080) e regras de firewall/reverse proxy do ambiente.
+- Não publique Postgres nem Core diretamente. A stack publica somente o serviço `web`.
 
-## Dados persistentes
+## GitHub Actions
 
-O Postgres usa volume local no Swarm. A constraint atual aponta para `compute01`; se esse nó mudar ou ficar indisponível, o volume não acompanha automaticamente o serviço. Configure backup fora do nó e teste uma restauração antes de considerar o banco protegido.
+- Confirme CI aprovada para o SHA que deve ser publicado.
+- Cadastre `PW2C_REGISTRY_USERNAME` e `PW2C_REGISTRY_PASSWORD` como repository secrets para publicação.
+- Se houver pull privado pelo Swarm, configure também a credencial no Portainer/cluster sem expor o token.
+- Só habilite `DEPLOY_ENABLED=true` depois de criar e verificar os secrets `PORTAINER_WEBHOOK_CORE` e `PORTAINER_WEBHOOK_WEB` no environment `production`.
+- A stack precisa usar `latest` para que os webhooks acionem pull do artefato mais recente. Para tags SHA, atualize a imagem na stack manualmente.
 
-## Variáveis
+## Proteção de dados e segurança
 
-O template `apps/docker/pw2c/stack.env.example` contém nomes e valores não secretos, com senha vazia para impedir cópia acidental de uma senha padrão. Nunca inclua valores reais de `POSTGRES_PASSWORD`, tokens do registry, token do Portainer ou `NVIDIA_API_KEY` no Git.
+- Use uma credencial forte e exclusiva para o Postgres; não versionar `.env` real.
+- Configure `NVIDIA_API_KEY` como variável/secret de ambiente conforme o modelo operacional da organização. Não imprima o valor.
+- Restrinja acesso de rede à API até autenticação e isolamento por usuário/tenant estarem implementados e confirmados.
+- Defina destino de backup num filesystem externo montado, chave pública `age`, retenção e rotina de verificação. Faça teste de restore em banco isolado.
+- Mudanças de YAML e ambiente são operações distintas do webhook de serviço; planeje quando a configuração precisar mudar.
+
+Para o fluxo completo de build e operação, consulte [Docker e Portainer](../estrutura/docker.md), [Publicação](publicacao.md) e [Operação](operacao.md).
