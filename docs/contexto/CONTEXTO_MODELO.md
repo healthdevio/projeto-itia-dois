@@ -17,13 +17,13 @@ Atualizado em 8 de dezembro de 2026.
 
 ## Visão do sistema
 
-| Caminho                   | Responsabilidade                                                            | Estado conhecido                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Caminho                   | Responsabilidade                                                            | Estado conhecido                                                                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/chat-omnia`         | React, Vite, Tailwind e interface do chat                                   | REST/SSE integrado via datasource; mock local quando `VITE_API_BASE_URL` não está definido. A imagem web define `VITE_API_BASE_URL=.` para usar a mesma origem/Nginx. |
-| `apps/chat-back`          | API NestJS, TypeScript, Drizzle, PostgreSQL e integração com provider de IA | Backend atual; inclui testes e rotas de health check.                                                             |
-| `apps/packages/knowledge` | Schema, migrations, busca por similaridade, embeddings e proteção de dados | O backend tem integração com Omnia IA/RAG; a recuperação depende de `KNOWLEDGE_BASE_ID_DEFAULT` válido e configuração do banco/provider. |
-| `apps/docker`             | Dockerfiles, nginx, compose local, stack Swarm e scripts operacionais       | Configuração alinhada nesta revisão; mudanças devem manter os nomes de serviço e imagem sincronizados.            |
-| `.github/workflows`       | CI, CD, segurança e auto-merge do Dependabot                                | CD publica após CI aprovada em `main` e pode acionar webhooks Portainer; a configuração da stack continua manual. |
+| `apps/chat-back`          | API NestJS, TypeScript, Drizzle, PostgreSQL e integração com provider de IA | Backend atual; inclui testes e rotas de health check.                                                                                                                 |
+| `apps/packages/knowledge` | Schema, migrations, busca por similaridade, embeddings e proteção de dados  | O backend tem integração com Omnia IA/RAG; a recuperação depende de `KNOWLEDGE_BASE_ID_DEFAULT` válido e configuração do banco/provider.                              |
+| `apps/docker`             | Dockerfiles, nginx, compose local, stack Swarm e scripts operacionais       | Configuração alinhada nesta revisão; mudanças devem manter os nomes de serviço e imagem sincronizados.                                                                |
+| `.github/workflows`       | CI, CD, segurança e auto-merge do Dependabot                                | CD publica após CI aprovada em `main` e pode acionar webhooks Portainer; a configuração da stack continua manual.                                                     |
 
 ### Caminho de uma requisição
 

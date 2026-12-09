@@ -46,19 +46,19 @@ curl -i http://<host>:8080/health/ready
 
 ## Diagnóstico por sintoma
 
-| Sintoma | Verificações iniciais |
-|---|---|
-| Workflow CI/CD não aparece ou não iniciou | Confirme se o workflow chegou à branch padrão e se o gatilho/branch correspondem ao YAML. |
-| CD publica imagem, mas serviço não muda | Confira `DEPLOY_ENABLED`, conclusão do job `Deploy Portainer stack`, secrets de webhook, serviço selecionado no Portainer e se a stack usa a tag `latest`. O job publica antes de chamar os webhooks. |
-| `manifest unknown` ou `unauthorized` | Confirme tag no registry, credenciais de pull configuradas no Portainer/Swarm e nome da imagem em `OMNIA_CORE_IMAGE` / `OMNIA_WEB_IMAGE`. Não mostre credenciais. |
-| `no matching manifest for linux/amd64` | Verifique arquitetura pedida pelo nó e plataformas publicadas pelo workflow. |
-| Nginx responde 502 em `/api` | Inspecione `<stack>_core`, rede overlay `omnia_net`, health/logs e DNS do nome `core`. |
-| Core reinicia ou não fica saudável | Leia logs do Core; confira banco, URL formada pelo YAML, `pg_isready`, migrations e variáveis no ambiente da stack. |
-| `postgres nao respondeu apos 30 tentativas` | Core não alcançou o Postgres dentro do tempo; confira task do banco, hostname DNS `postgres`, rede overlay, credenciais e `DATABASE_URL`. |
-| `getaddrinfo ENOTFOUND postgres` | Confirme que Core e Postgres estão conectados à mesma `omnia_net` da stack implantada. |
-| `relation ... does not exist` | Verifique banco/schema de destino, resultado das migrations e em qual nó está a task do Postgres. Não rode migration manual sem confirmar o destino. |
-| Task `Pending` / constraint não satisfeita | Confirme `docker node ls` e se há nó `compute01` elegível; as constraints atuais fixam os serviços nele. |
-| Dados parecem vazios após reagendamento do Postgres | O volume Swarm é local e só existe no nó onde foi criado. Confirme a task no `compute01`; não inicialize outro banco como substituto. |
+| Sintoma                                             | Verificações iniciais                                                                                                                                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workflow CI/CD não aparece ou não iniciou           | Confirme se o workflow chegou à branch padrão e se o gatilho/branch correspondem ao YAML.                                                                                                             |
+| CD publica imagem, mas serviço não muda             | Confira `DEPLOY_ENABLED`, conclusão do job `Deploy Portainer stack`, secrets de webhook, serviço selecionado no Portainer e se a stack usa a tag `latest`. O job publica antes de chamar os webhooks. |
+| `manifest unknown` ou `unauthorized`                | Confirme tag no registry, credenciais de pull configuradas no Portainer/Swarm e nome da imagem em `OMNIA_CORE_IMAGE` / `OMNIA_WEB_IMAGE`. Não mostre credenciais.                                     |
+| `no matching manifest for linux/amd64`              | Verifique arquitetura pedida pelo nó e plataformas publicadas pelo workflow.                                                                                                                          |
+| Nginx responde 502 em `/api`                        | Inspecione `<stack>_core`, rede overlay `omnia_net`, health/logs e DNS do nome `core`.                                                                                                                |
+| Core reinicia ou não fica saudável                  | Leia logs do Core; confira banco, URL formada pelo YAML, `pg_isready`, migrations e variáveis no ambiente da stack.                                                                                   |
+| `postgres nao respondeu apos 30 tentativas`         | Core não alcançou o Postgres dentro do tempo; confira task do banco, hostname DNS `postgres`, rede overlay, credenciais e `DATABASE_URL`.                                                             |
+| `getaddrinfo ENOTFOUND postgres`                    | Confirme que Core e Postgres estão conectados à mesma `omnia_net` da stack implantada.                                                                                                                |
+| `relation ... does not exist`                       | Verifique banco/schema de destino, resultado das migrations e em qual nó está a task do Postgres. Não rode migration manual sem confirmar o destino.                                                  |
+| Task `Pending` / constraint não satisfeita          | Confirme `docker node ls` e se há nó `compute01` elegível; as constraints atuais fixam os serviços nele.                                                                                              |
+| Dados parecem vazios após reagendamento do Postgres | O volume Swarm é local e só existe no nó onde foi criado. Confirme a task no `compute01`; não inicialize outro banco como substituto.                                                                 |
 
 Para inspecionar a rede de um serviço:
 

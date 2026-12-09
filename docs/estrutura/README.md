@@ -14,14 +14,14 @@ reverter.
 
 ## Conteúdo desta pasta
 
-| Documento                                              | Assunto                                      |
-| ------------------------------------------------------ | -------------------------------------------- |
-| [ci.md](ci.md)                                         | Os 4 jobs da CI e o que cada um valida       |
+| Documento                                              | Assunto                                         |
+| ------------------------------------------------------ | ----------------------------------------------- |
+| [ci.md](ci.md)                                         | Os 4 jobs da CI e o que cada um valida          |
 | [docker.md](docker.md)                                 | Docker local, imagens, Swarm, Portainer e Nginx |
-| [ambientes.md](ambientes.md)                           | Dev local, stack e senhas                    |
-| [config_github.md](config_github.md)                   | Secrets do registry e do Portainer no GitHub |
-| [testes.md](testes.md)                                 | A suíte do Backend: o que cobre e o que não  |
-| [fluxo_de_versionamento.md](fluxo_de_versionamento.md) | Branch, PR, revisão, promoção                |
+| [ambientes.md](ambientes.md)                           | Dev local, stack e senhas                       |
+| [config_github.md](config_github.md)                   | Secrets do registry e do Portainer no GitHub    |
+| [testes.md](testes.md)                                 | A suíte do Backend: o que cobre e o que não     |
+| [fluxo_de_versionamento.md](fluxo_de_versionamento.md) | Branch, PR, revisão, promoção                   |
 
 ## Modelo do Backend
 

@@ -25,19 +25,19 @@ O Compose local e a stack Swarm têm funções diferentes. O Compose é para des
 
 ## Arquivos e responsabilidades
 
-| Arquivo | Responsabilidade |
-|---|---|
-| `apps/docker/Dockerfile.core` | Build multi-stage da API NestJS; runtime como usuário `node`, porta interna 80, health check e entrypoint. |
-| `apps/docker/entrypoint.sh` | Aguarda o PostgreSQL, executa migrations do `chat-back` e inicia a API. |
-| `apps/docker/Dockerfile.web` | Build Vite e imagem Nginx não-root que serve o frontend. |
-| `apps/docker/nginx.conf` | Serve SPA/assets; encaminha `/api/*` e endpoints `/health` para `core:80`; deixa SSE sem buffering. |
-| `apps/docker/Dockerfile` | Imagem auxiliar de migrations do pacote Knowledge usada pelo Compose local. |
-| `apps/docker/Dockerfile.knowledge` | Imagem de migrations Knowledge separada; não aparece como serviço na stack Swarm atual. |
-| `apps/docker/docker-compose.yml` | PostgreSQL local em `localhost:5433` e serviço `migrations` do Knowledge. |
-| `apps/docker/pw2c/docker-stack.yml` | Definição versionada da stack Swarm com `postgres`, `core`, `web`, rede e volume. |
-| `apps/docker/backup-postgres.sh` | Dump custom do PostgreSQL, criptografado com `age`, para filesystem externo montado. |
-| `.github/workflows/ci.yml` | Valida frontend/backend e constrói imagens para verificar os Dockerfiles. |
-| `.github/workflows/cd.yml` | Depois de CI aprovada em `main`, escaneia e publica imagens; deploy opcional por webhooks. |
+| Arquivo                             | Responsabilidade                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `apps/docker/Dockerfile.core`       | Build multi-stage da API NestJS; runtime como usuário `node`, porta interna 80, health check e entrypoint. |
+| `apps/docker/entrypoint.sh`         | Aguarda o PostgreSQL, executa migrations do `chat-back` e inicia a API.                                    |
+| `apps/docker/Dockerfile.web`        | Build Vite e imagem Nginx não-root que serve o frontend.                                                   |
+| `apps/docker/nginx.conf`            | Serve SPA/assets; encaminha `/api/*` e endpoints `/health` para `core:80`; deixa SSE sem buffering.        |
+| `apps/docker/Dockerfile`            | Imagem auxiliar de migrations do pacote Knowledge usada pelo Compose local.                                |
+| `apps/docker/Dockerfile.knowledge`  | Imagem de migrations Knowledge separada; não aparece como serviço na stack Swarm atual.                    |
+| `apps/docker/docker-compose.yml`    | PostgreSQL local em `localhost:5433` e serviço `migrations` do Knowledge.                                  |
+| `apps/docker/pw2c/docker-stack.yml` | Definição versionada da stack Swarm com `postgres`, `core`, `web`, rede e volume.                          |
+| `apps/docker/backup-postgres.sh`    | Dump custom do PostgreSQL, criptografado com `age`, para filesystem externo montado.                       |
+| `.github/workflows/ci.yml`          | Valida frontend/backend e constrói imagens para verificar os Dockerfiles.                                  |
+| `.github/workflows/cd.yml`          | Depois de CI aprovada em `main`, escaneia e publica imagens; deploy opcional por webhooks.                 |
 
 ## Desenvolvimento local com Docker Compose
 
@@ -65,11 +65,11 @@ docker compose --env-file apps/docker/.env -f apps/docker/docker-compose.yml con
 
 ## O que cada serviço Swarm faz
 
-| Serviço no YAML | Função | Rede/porta | Persistência e escala |
-|---|---|---|---|
-| `postgres` | PostgreSQL 16 com pgvector e `pg_stat_statements`. | Só na overlay `omnia_net`, porta interna 5432; não publicada no host. | Volume `omnia_postgres_data`; placement fixo no nó `compute01`; uma réplica. O volume é local ao nó. |
-| `core` | API NestJS, migrations do chat no startup, integração com provider e acesso ao banco. | Overlay `omnia_net`, porta interna 80; não publicada diretamente. | Uma réplica configurada no nó `compute01`; health check em `/health/live`. |
-| `web` | Nginx e arquivos estáticos do frontend React. | Escuta em 8080 no container; publica `OMNIA_WEB_PORT` no host em modo `host` (padrão 8080). | Uma réplica configurada no nó `compute01`; health check HTTP local em `/`. |
+| Serviço no YAML | Função                                                                                | Rede/porta                                                                                  | Persistência e escala                                                                                |
+| --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `postgres`      | PostgreSQL 16 com pgvector e `pg_stat_statements`.                                    | Só na overlay `omnia_net`, porta interna 5432; não publicada no host.                       | Volume `omnia_postgres_data`; placement fixo no nó `compute01`; uma réplica. O volume é local ao nó. |
+| `core`          | API NestJS, migrations do chat no startup, integração com provider e acesso ao banco. | Overlay `omnia_net`, porta interna 80; não publicada diretamente.                           | Uma réplica configurada no nó `compute01`; health check em `/health/live`.                           |
+| `web`           | Nginx e arquivos estáticos do frontend React.                                         | Escuta em 8080 no container; publica `OMNIA_WEB_PORT` no host em modo `host` (padrão 8080). | Uma réplica configurada no nó `compute01`; health check HTTP local em `/`.                           |
 
 O `web` encaminha `/api` e os três caminhos `/health` ao hostname DNS `core` na porta 80. A configuração de proxy desativa buffering para que as respostas SSE cheguem progressivamente e permite até 330 segundos para respostas demoradas do provider. Assets com hash recebem cache longo; `index.html` não é cacheado.
 
@@ -87,10 +87,10 @@ O Postgres não tem placement distribuído porque usa volume Docker local. Se `c
 
 O workflow de CI valida código e constrói `Dockerfile.core` e `Dockerfile.web`, sem publicar as imagens de produção. O CD é disparado pelo evento de conclusão da CI em `main` e continua apenas se a execução correspondente terminou com sucesso. Ele faz checkout do SHA aprovado, constrói imagens `linux/amd64`, executa Trivy para vulnerabilidades HIGH/CRITICAL sem correção disponível, e publica no registry privado:
 
-| Imagem | Dockerfile | Tags publicadas |
-|---|---|---|
+| Imagem                                      | Dockerfile                    | Tags publicadas                                    |
+| ------------------------------------------- | ----------------------------- | -------------------------------------------------- |
 | `registry.cloud.grupopw2c.com.br/chat-core` | `apps/docker/Dockerfile.core` | `latest`, SHA do commit e nome da branch (`main`). |
-| `registry.cloud.grupopw2c.com.br/chat-web` | `apps/docker/Dockerfile.web` | `latest`, SHA do commit e nome da branch (`main`). |
+| `registry.cloud.grupopw2c.com.br/chat-web`  | `apps/docker/Dockerfile.web`  | `latest`, SHA do commit e nome da branch (`main`). |
 
 As imagens recebem SBOM e provenance. Credenciais do registry são secrets do GitHub Actions; nunca devem ser copiadas para arquivos versionados.
 
@@ -109,14 +109,14 @@ Ao alterar a configuração da stack:
 
 Variáveis reconhecidas diretamente no YAML da stack atual:
 
-| Variável | Uso |
-|---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Credenciais/nome do banco. A senha é obrigatória (Compose falha se ausente). |
-| `OMNIA_CORE_IMAGE`, `OMNIA_WEB_IMAGE` | Imagens dos serviços; por padrão apontam para `chat-core:latest` e `chat-web:latest`. |
-| `CORE_PORT` | Usada no health check, com padrão 80; o ambiente do serviço `core` define a porta interna 80. |
-| `OMNIA_WEB_PORT` | Porta publicada pelo serviço `web`, padrão 8080. |
-| `AI_PROVIDER`, `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `NVIDIA_BASE_URL`, `NVIDIA_TIMEOUT_MS`, `NVIDIA_MAX_TOKENS` | Seleção/configuração do provider NVIDIA. Não imprima a chave em logs ou suporte. |
-| `AI_IGNORE_CONFIG`, `AI_NO_SUGGESTIONS`, `CORS_ORIGINS` | Comportamento/configuração da API. |
+| Variável                                                                                                     | Uso                                                                                           |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`                                                          | Credenciais/nome do banco. A senha é obrigatória (Compose falha se ausente).                  |
+| `OMNIA_CORE_IMAGE`, `OMNIA_WEB_IMAGE`                                                                        | Imagens dos serviços; por padrão apontam para `chat-core:latest` e `chat-web:latest`.         |
+| `CORE_PORT`                                                                                                  | Usada no health check, com padrão 80; o ambiente do serviço `core` define a porta interna 80. |
+| `OMNIA_WEB_PORT`                                                                                             | Porta publicada pelo serviço `web`, padrão 8080.                                              |
+| `AI_PROVIDER`, `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `NVIDIA_BASE_URL`, `NVIDIA_TIMEOUT_MS`, `NVIDIA_MAX_TOKENS` | Seleção/configuração do provider NVIDIA. Não imprima a chave em logs ou suporte.              |
+| `AI_IGNORE_CONFIG`, `AI_NO_SUGGESTIONS`, `CORS_ORIGINS`                                                      | Comportamento/configuração da API.                                                            |
 
 As variáveis são interpoladas pelo Compose no momento em que Portainer aplica a stack. Alterar o valor no formulário sem reaplicar a stack não modifica containers já em execução. Não assuma que uma variável usada pelo backend já é repassada pelo YAML: acrescente-a à stack conscientemente, se a aplicação depender dela.
 

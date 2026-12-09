@@ -29,7 +29,7 @@ O guia principal de arquitetura e operação dos containers é [Docker e Portain
 | [Pré-requisitos](pre-requisitos.md)                 | Configuração do cluster e credenciais                          |
 | [Publicação](publicacao.md)                         | Build e publicação de imagens                                  |
 | [Deploy](deploy.md)                                 | Arquitetura atual da stack e ciclo de atualização no Portainer |
-| [Operação](operacao.md)                             | Verificação, diagnóstico, rollback e backup                     |
+| [Operação](operacao.md)                             | Verificação, diagnóstico, rollback e backup                    |
 | [Problemas](problemas/README.md)                    | Diagnóstico por sintomas                                       |
 | [Migração de servidor](troca-de-servidor/README.md) | Registro histórico da migração da VM Oracle para Swarm         |
 
