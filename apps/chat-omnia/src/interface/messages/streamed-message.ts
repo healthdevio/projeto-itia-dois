@@ -8,7 +8,10 @@ export function ensureAssistantMessage(
     return messages;
   }
 
-  return [...messages, { message_id: messageId, content: '', author: 'omnia' }];
+  return [
+    ...messages,
+    { message_id: messageId, content: '', author: 'omnia' },
+  ];
 }
 
 export function appendAssistantDelta(
