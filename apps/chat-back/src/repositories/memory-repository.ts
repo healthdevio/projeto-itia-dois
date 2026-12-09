@@ -188,21 +188,25 @@ export async function listarMemoriasRecentes(
   return todas.slice(0, limite);
 }
 
+const CANDIDATOS_MINIMOS_MEMORIA = 50;
+
 export async function findRelevantMemories(
   userId: string,
   mensagem: string,
   limite = 5,
   db: DB = getDatabase(),
 ): Promise<RelevantMemory[]> {
+  if (limite <= 0) return [];
   const palavras = palavrasSignificativas(mensagem);
+  if (palavras.length === 0) return [];
+
+  const candidateLimit = Math.max(limite * 10, CANDIDATOS_MINIMOS_MEMORIA);
   const rows = await db
     .select()
     .from(memories)
     .where(eq(memories.userId, userId))
     .orderBy(desc(memories.importance), desc(memories.updatedAt))
-    .limit(limite);
-
-  if (palavras.length === 0) return [];
+    .limit(candidateLimit);
 
   const pontuadas = rows.map((row) => {
     const conteudo = row.content.toLowerCase();
