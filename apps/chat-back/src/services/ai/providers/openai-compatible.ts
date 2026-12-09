@@ -28,9 +28,11 @@ const DEFAULT_TIMEOUT_MS = 300_000;
 const MIN_TIMEOUT_MS = 1000;
 const MAX_TIMEOUT_MS = 600_000;
 const SUGGESTIONS_MAX_TOKENS = 300;
+const MAX_SSE_BUFFER_CHARS = 256 * 1024;
 
 export interface OpenAICompatibleOptions {
   providerName?: string;
+  displayName?: string;
   envPrefix?: string;
   defaultBaseUrl?: string;
   defaultModel?: string;
@@ -146,7 +148,7 @@ function createAbortError(cause?: unknown): AIError {
 }
 
 function classifyFetchFailure(
-  providerName: string,
+  displayName: string,
   error: unknown,
   timeoutMs: number,
   signal?: AbortSignal,
@@ -162,7 +164,7 @@ function classifyFetchFailure(
       : 'erro desconhecido';
 
   return new AIError(
-    `Falha ao chamar o provedor ${providerName}: ${reason}`,
+    `Falha ao chamar o provedor ${displayName}: ${reason}`,
     undefined,
     {
       retryable: true,
@@ -172,11 +174,27 @@ function classifyFetchFailure(
   );
 }
 
+async function buildHttpError(
+  displayName: string,
+  response: Response,
+): Promise<AIError> {
+  const errorBody = await response.text().catch(() => '');
+  const detail = errorBody.trim().slice(0, 300);
+  const retryAfter = response.headers.get('retry-after')?.trim() || undefined;
+  return new AIError(
+    `${displayName} respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
+    response.status,
+    retryAfter ? { retryAfter } : undefined,
+  );
+}
+
 export function createOpenAICompatibleProvider(
   env: NodeJS.ProcessEnv = process.env,
   options: OpenAICompatibleOptions = {},
 ): AIProvider {
   const providerName = (options.providerName ?? 'openai').trim() || 'openai';
+  const displayName =
+    (options.displayName ?? providerName).trim() || providerName;
   const config = loadConfig(env, options);
 
   async function complete(
@@ -203,16 +221,11 @@ export function createOpenAICompatibleProvider(
         signal: combinedSignal,
       });
     } catch (error) {
-      throw classifyFetchFailure(providerName, error, config.timeoutMs, signal);
+      throw classifyFetchFailure(displayName, error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
-      const errorBody = await response.text().catch(() => '');
-      const detail = errorBody.trim().slice(0, 300);
-      throw new AIError(
-        `${providerName} respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
-        response.status,
-      );
+      throw await buildHttpError(displayName, response);
     }
 
     const data = (await response.json().catch(() => null)) as {
@@ -220,7 +233,7 @@ export function createOpenAICompatibleProvider(
     } | null;
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
-      throw new AIError(`${providerName} retornou resposta vazia`, undefined, {
+      throw new AIError(`${displayName} retornou resposta vazia`, undefined, {
         retryable: true,
         code: 'empty_response',
       });
@@ -253,21 +266,16 @@ export function createOpenAICompatibleProvider(
         signal: combinedSignal,
       });
     } catch (error) {
-      throw classifyFetchFailure(providerName, error, config.timeoutMs, signal);
+      throw classifyFetchFailure(displayName, error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
-      const errorBody = await response.text().catch(() => '');
-      const detail = errorBody.trim().slice(0, 300);
-      throw new AIError(
-        `${providerName} respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
-        response.status,
-      );
+      throw await buildHttpError(displayName, response);
     }
 
     if (!response.body) {
       throw new AIError(
-        `${providerName} não retornou corpo de stream`,
+        `${displayName} não retornou corpo de stream`,
         undefined,
         {
           retryable: true,
@@ -306,13 +314,33 @@ export function createOpenAICompatibleProvider(
     try {
       while (!streamDone && !readerDone) {
         if (signal?.aborted) {
-          await reader.cancel().catch(() => undefined);
           throw createAbortError();
         }
-        const { value, done } = await reader.read();
+        let value: Uint8Array | undefined;
+        let done = false;
+        try {
+          ({ value, done } = await reader.read());
+        } catch (error) {
+          throw classifyFetchFailure(
+            displayName,
+            error,
+            config.timeoutMs,
+            signal,
+          );
+        }
         readerDone = done;
         if (value) {
           buffer += decoder.decode(value, { stream: true });
+          if (buffer.length > MAX_SSE_BUFFER_CHARS) {
+            throw new AIError(
+              `${displayName} excedeu o limite de buffer do stream SSE`,
+              undefined,
+              {
+                retryable: false,
+                code: 'stream_buffer_overflow',
+              },
+            );
+          }
           let newlineIndex: number;
           while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
             const line = buffer.slice(0, newlineIndex);
@@ -325,17 +353,19 @@ export function createOpenAICompatibleProvider(
       buffer += decoder.decode();
       if (!streamDone && buffer.length > 0) await processLine(buffer);
     } catch (error) {
-      await reader.cancel().catch(() => undefined);
       if (isCallerAbort(error, signal)) {
         throw createAbortError(error);
       }
       throw error;
     } finally {
+      if (!readerDone) {
+        await reader.cancel().catch(() => undefined);
+      }
       reader.releaseLock();
     }
 
     if (!fullContent.trim()) {
-      throw new AIError(`${providerName} retornou stream vazio`, undefined, {
+      throw new AIError(`${displayName} retornou stream vazio`, undefined, {
         retryable: true,
         code: 'empty_stream',
       });

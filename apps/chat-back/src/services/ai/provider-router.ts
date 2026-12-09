@@ -6,6 +6,7 @@ import type {
 } from './provider.js';
 
 export const DEFAULT_PROVIDER_COOLDOWN_MS = 60_000;
+export const MAX_PROVIDER_COOLDOWN_MS = 5 * 60_000;
 
 export interface ProviderRouterOptions {
   primary: AIProvider;
@@ -16,6 +17,11 @@ export interface ProviderRouterOptions {
 
 interface CooldownEntry {
   untilMs: number;
+}
+
+function clampRetryAfterMs(ms: number, fallbackMs: number): number {
+  const maxAllowed = Math.max(fallbackMs, MAX_PROVIDER_COOLDOWN_MS);
+  return Math.min(maxAllowed, Math.max(1, Math.floor(ms)));
 }
 
 function extractRetryAfterMs(
@@ -35,17 +41,17 @@ function extractRetryAfterMs(
     Number.isFinite(candidate.retryAfterMs) &&
     candidate.retryAfterMs > 0
   ) {
-    return Math.floor(candidate.retryAfterMs);
+    return clampRetryAfterMs(candidate.retryAfterMs, fallbackMs);
   }
 
   if (typeof candidate.retryAfter === 'string' && candidate.retryAfter.trim()) {
     const seconds = Number(candidate.retryAfter.trim());
     if (Number.isFinite(seconds) && seconds > 0) {
-      return Math.floor(seconds * 1000);
+      return clampRetryAfterMs(seconds * 1000, fallbackMs);
     }
     const parsedDateMs = Date.parse(candidate.retryAfter.trim());
     if (!Number.isNaN(parsedDateMs) && parsedDateMs > nowMs) {
-      return parsedDateMs - nowMs;
+      return clampRetryAfterMs(parsedDateMs - nowMs, fallbackMs);
     }
   }
 
@@ -135,7 +141,6 @@ export class ProviderRouter {
     if (available.length > 0) {
       return available;
     }
-    // Se todos os candidatos estiverem em cooldown, tenta o provedor principal como último recurso.
     return [this.primary];
   }
 
