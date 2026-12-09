@@ -5,9 +5,18 @@ interface ChatStateViewProps {
   state: ChatViewState;
   /** Quantidade de mensagens já presentes no histórico da conversa. */
   mensagensCount: number;
+  errorMessage?: string;
+  onRetry?: () => void;
+  retryWarning?: string;
 }
 
-function ChatStateView({ state, mensagensCount }: ChatStateViewProps) {
+function ChatStateView({
+  state,
+  mensagensCount,
+  errorMessage,
+  onRetry,
+  retryWarning,
+}: ChatStateViewProps) {
   const comHistorico = mensagensCount > 0;
 
   // O estado inicial existe apenas para a conversa vazia. Com mensagens, a
@@ -48,10 +57,24 @@ function ChatStateView({ state, mensagensCount }: ChatStateViewProps) {
   }
 
   return (
-    <div className={classes}>
+    <div className={`${classes} flex-col gap-2`}>
       <p role="alert" className="text-center text-sm text-destructive">
-        Não foi possível enviar sua mensagem. Tente novamente.
+        {errorMessage ?? 'Não foi possível concluir a resposta.'}
       </p>
+      {retryWarning ? (
+        <p className="max-w-md text-center text-xs text-muted-foreground">
+          {retryWarning}
+        </p>
+      ) : null}
+      {onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="min-h-11 rounded-md border px-4 py-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          Tentar novamente
+        </button>
+      ) : null}
     </div>
   );
 }

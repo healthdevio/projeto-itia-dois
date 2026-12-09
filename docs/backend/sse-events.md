@@ -131,6 +131,7 @@ Durante o processamento de uma mensagem, os eventos devem seguir esta sequência
 
 - O campo `error` deve conter apenas uma mensagem segura e adequada para consumo pelo frontend.
 - Não devem ser expostos stack traces, credenciais, tokens ou detalhes internos da infraestrutura.
-- O contrato define os nomes e os payloads dos eventos, mas não implementa o transporte SSE.
-- A implementação do streaming e a integração com os provedores de IA serão realizadas em tarefas posteriores.
+- Este documento define os nomes e os payloads; o transporte do Chat Back está implementado em `src/controllers/sse.controller.ts` e `src/services/sse/`.
+- A existência desse transporte do Chat Back não significa que exista uma API pública separada de streaming da Omnia IA. A integração com essa API depende de um contrato/provider próprio.
+- Os eventos desta versão não definem cursor de replay nem suporte a `Last-Event-ID`.
 - Os tipos definidos em `apps/chat-back/src/models/sse-events.ts` devem permanecer alinhados com este documento.

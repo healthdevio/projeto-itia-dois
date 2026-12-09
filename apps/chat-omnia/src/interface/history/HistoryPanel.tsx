@@ -9,9 +9,10 @@ interface HistoryPanelProps {
   data: LoadedData<Conversation>;
   isOpen: boolean;
   onToggle: () => void;
+  onRetry: () => void;
 }
 
-function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
+function HistoryPanel({ data, isOpen, onToggle, onRetry }: HistoryPanelProps) {
   const panelId = useId();
 
   if (data.status === 'ready' && data.items.length === 0) {
@@ -63,9 +64,18 @@ function HistoryPanel({ data, isOpen, onToggle }: HistoryPanelProps) {
             <LoadingIndicator />
           </div>
         ) : data.status === 'error' ? (
-          <p className="text-xs text-destructive">
-            Não foi possível carregar o histórico.
-          </p>
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-xs text-destructive">
+              Não foi possível carregar o histórico.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="min-h-9 rounded border px-3 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground"
+            >
+              Tentar novamente
+            </button>
+          </div>
         ) : (
           <>
             <h2 className="mb-1 text-xs font-semibold xl:mb-2">Histórico</h2>

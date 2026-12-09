@@ -39,14 +39,34 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const ComItens: Story = {
-  args: { data: historicoExemplo, isOpen: true, onToggle: fn() },
+  args: {
+    data: historicoExemplo,
+    isOpen: true,
+    onToggle: fn(),
+    onRetry: fn(),
+  },
 };
 export const Vazio: Story = {
-  args: { data: historicoVazio, isOpen: true, onToggle: fn() },
+  args: {
+    data: historicoVazio,
+    isOpen: true,
+    onToggle: fn(),
+    onRetry: fn(),
+  },
 };
 export const Carregando: Story = {
-  args: { data: historicoCarregando, isOpen: true, onToggle: fn() },
+  args: {
+    data: historicoCarregando,
+    isOpen: true,
+    onToggle: fn(),
+    onRetry: fn(),
+  },
 };
 export const Erro: Story = {
-  args: { data: historicoErro, isOpen: true, onToggle: fn() },
+  args: {
+    data: historicoErro,
+    isOpen: true,
+    onToggle: fn(),
+    onRetry: fn(),
+  },
 };

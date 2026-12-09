@@ -23,3 +23,14 @@ export function appendAssistantDelta(
   });
   return found ? updated : messages;
 }
+
+export function markAssistantMessageIncomplete(
+  messages: ChatMessage[],
+  messageId: string,
+): ChatMessage[] {
+  return messages.map((message) =>
+    message.message_id === messageId && message.author === 'omnia'
+      ? { ...message, incomplete: true }
+      : message,
+  );
+}

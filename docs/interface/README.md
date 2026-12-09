@@ -1,6 +1,6 @@
 # Documentação da Interface — Chat Omnia
 
-Esta pasta reúne a documentação da camada de Interface do Chat Omnia. O projeto é um chatbot de suporte cuja interface permite abrir o chat, alternar entre visualização compacta e expandida, apresentar mensagens e estados visuais e, em evolução, oferecer sugestões e histórico de conversas.
+Esta pasta reúne a documentação da camada de Interface do Chat Omnia. A interface permite abrir o chat, alternar entre visualização compacta e expandida, enviar mensagens pelo cliente REST/SSE, apresentar sugestões e resumir conversas anteriores.
 
 ## Como navegar
 
@@ -41,7 +41,7 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 
 ## Status e precisão
 
-A documentação distingue o registro histórico do código atual. As Tasks 08–10 têm implementação no checkout. A fonte de dados usa fixtures quando VITE_API_BASE_URL está ausente e seleciona o adaptador REST quando configurada; não há login OIDC interativo nem persistência de feedback conectada.
+A documentação distingue o registro histórico do código atual. A fonte de dados usa fixtures quando VITE_API_BASE_URL está ausente e seleciona o adaptador REST quando configurada; não há login OIDC interativo nem persistência de feedback conectada. O histórico lista conversas anteriores, mas ainda não as reabre.
 
 As descrições históricas de props e detalhes de implementação devem ser conferidas nos arquivos `.tsx` atuais antes de serem tratadas como contratos definitivos. O código atual já contém cliente REST configurável e as Tasks 08–10 implementadas; não use a descrição anterior de fixtures sem Core como estado atual. Consulte [fonte-de-dados.md](fonte-de-dados.md) e a auditoria de [acessibilidade](acessibilidade.md).
 

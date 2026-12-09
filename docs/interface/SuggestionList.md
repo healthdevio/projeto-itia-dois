@@ -1,17 +1,17 @@
 # SuggestionList
 
-## Identificação
+## Estado atual
 
-- **Task:** Front-end [08] — Implementar sugestões e histórico
-- **Arquivo:** `apps/chat-omnia/src/interface/suggestions/SuggestionList.tsx`
-- **Estado:** implementada na Interface; integração com o Core **não** está feita
+`SuggestionList` apresenta sugestões reais quando `VITE_API_BASE_URL` seleciona
+o datasource REST. Sem essa variável, o `mockChatDataSource` mantém o modo local.
+Stories usam fixtures sintéticas, sem chamadas de rede.
 
-## Objetivo
+O `useChatData` carrega `GET /api/suggestions` na abertura do app. Em falha, o
+componente mostra uma mensagem e um botão acessível para repetir a leitura; uma
+lista vazia não cria ruído visual. O botão de sugestão chama o mesmo fluxo de
+envio de mensagem usado pelo campo de texto.
 
-Apresentar as sugestões devolvidas pelo Back-end e expor a seleção ao chamador.
-O componente **não decide** o que a sugestão faz: ele apenas chama `onSelect`.
-
-## Contrato usado
+## Contrato e segurança
 
 ```ts
 interface Suggestion {
@@ -20,65 +20,26 @@ interface Suggestion {
 }
 ```
 
-Origem: `apps/chat-back/src/models/suggestion.ts`. O Back-end limita a lista a
-8 sugestões por conversa, o texto a 500 caracteres e o `suggestion_id` a 128.
-O `suggestion_id` é único **dentro da conversa**, não globalmente.
+O texto recebido é renderizado como filho textual do React, nunca como HTML. A
+lista usa `section`, `ul`, `li` e botões nativos com nome acessível e foco
+visível. O botão de recarga é operável por teclado.
 
-A fonte é `GET /api/suggestions`, cujo envelope é:
+O backend também oferece `POST /api/suggestions` e `DELETE /api/suggestions`,
+mas o frontend não os chama. As sugestões da resposta SSE são atualizadas a
+partir de `message.completed`; o backend persiste essas sugestões no próprio
+processamento da mensagem.
 
-```json
-{
-  "success": true,
-  "data": { "suggestions": [{ "suggestion_id": "sg-1", "text": "Ver meus detalhes" }] }
-}
-```
+## Estados e stories
 
-Nesta task os dados vêm de um adaptador mock (ver
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+- `loading`: região `role="status"`.
+- `ready` sem itens: componente não renderiza conteúdo.
+- `ready` com itens: chips como botões.
+- `error`: região `role="alert"` com ação "Tentar novamente".
 
-## Props
+As stories `ComItens`, `Carregando`, `Vazia` e `Erro` usam fixtures locais.
 
-```ts
-interface SuggestionListProps {
-  data: LoadedData<Suggestion>;
-  onSelect: (suggestion: Suggestion) => void;
-}
-```
+## Limites
 
-`LoadedData<T>` é estado da Interface (`src/hooks/useChatData.ts`), não contrato
-do Back-end: `{ status: 'loading' | 'ready' | 'error', items: T[], error?: string }`.
-
-| Prop       | Papel                                                                  |
-| ---------- | ---------------------------------------------------------------------- |
-| `data`     | Estado de carregamento e lista de sugestões recebida da fonte de dados |
-| `onSelect` | Callback chamado com a sugestão escolhida; o chamador decide o efeito  |
-
-## Estados
-
-| `status`                | Comportamento                                        |
-| ----------------------- | ---------------------------------------------------- |
-| `loading`               | Área com `role="status"` e `LoadingIndicator`        |
-| `ready` com lista vazia | Não renderiza nada — sem ruído visual                |
-| `ready` com itens       | `<ul>` semântica com `<button>` por sugestão         |
-| `error`                 | Área com `role="alert"` e mensagem genérica em pt-BR |
-
-## Acessibilidade e segurança
-
-- lista semântica (`section` + `ul` + `li`) e botões reais, navegáveis por Tab;
-- `aria-label` no botão (`Enviar sugestão: <texto>`) e na seção;
-- foco visível via `focus-visible:ring-2`;
-- `text` é renderizado como **texto** (nenhum `dangerouslySetInnerHTML`);
-- o conteúdo do Back-end não é interpretado como instrução nem amplia permissões.
-
-## Comportamento em `App.tsx`
-
-`onSelect` chama `addMessage({ content: suggestion.text, author: 'user' })`,
-reaproveitando o envio local já existente. Não há limpeza das sugestões nem
-chamada a `DELETE /api/suggestions`: isso depende do transporte REST.
-
-## Pendências
-
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- `POST`/`DELETE /api/suggestions` não são chamados por esta task.
-- Integração dos estados `thinking`/`error` com o Core.
-- Testes de Interface (o projeto ainda não tem framework configurado).
+A autenticação está desativada no backend; as chamadas compartilham a identidade
+`anonymous`. A verificação visual, de foco e de leitor de tela continua pendente
+na interface. Consulte [task-25.md](../tasks-frontend/task-25.md).

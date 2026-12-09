@@ -73,6 +73,15 @@ export const CaracteresEQuebras: Story = {
       '<script>alert("x")</script> & "aspas"\nLinha seguinte — ação segura.',
   },
 };
+export const TrechoIncompleto: Story = {
+  args: {
+    message_id: 'msg-incomplete',
+    author: 'omnia',
+    content:
+      'Resposta parcial: primeira linha.\n%s <script>alert("x")</script>',
+    incomplete: true,
+  },
+};
 export const ComData: Story = {
   args: {
     message_id: 'msg-date',

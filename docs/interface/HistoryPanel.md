@@ -1,99 +1,33 @@
 # HistoryPanel
 
-## Identificação
+## Estado atual
 
-- **Task:** Front-end [08] — Implementar sugestões e histórico
-- **Arquivo:** `apps/chat-omnia/src/interface/history/HistoryPanel.tsx`
-- **Estado:** implementado na Interface; integração com o Core **não** está feita
+O painel apresenta **conversas anteriores**, não as mensagens da conversa ativa.
+`GET /api/conversations/current` fornece ambos: `active_conversation.messages`
+vai para `MessageList`; `history` vai para `HistoryPanel` e contém conversas
+encerradas, em ordem decrescente de atualização, com limite atual de 20.
 
-## Objetivo
+O painel está ligado ao datasource REST quando `VITE_API_BASE_URL` está
+configurada; o modo mock continua disponível para Storybook e execução local.
+Na falha de leitura, mostra erro e ação "Tentar novamente". Em resposta vazia,
+permanece visualmente silencioso. No modo compacto, o painel pode ser aberto por
+um botão; no expandido, aparece ao lado das mensagens.
 
-Apresentar as **conversas anteriores** do usuário, em painel lateral do chat
-expandido. Não mistura mensagens da conversa ativa com conversas passadas.
+## Acessibilidade e conteúdo
 
-## O que é "histórico" no contrato
+- O controle de abrir/recolher é um botão nativo com `aria-expanded` e
+  `aria-controls`.
+- A lista usa `<ol>` e cada `HistoryItem` é um resumo informativo, não um botão.
+- Carregamento usa `role="status"`; falha usa `role="alert"` e botão de recarga.
+- Texto e prévia vindos do backend são renderizados como texto.
 
-`GET /api/conversations/current` devolve um `ConversationView` com duas listas
-distintas:
+## Limite do contrato
 
-| Campo                                                 | Conteúdo                                              | Onde aparece na Interface      |
-| ----------------------------------------------------- | ----------------------------------------------------- | ------------------------------ |
-| `data.messages` / `data.active_conversation.messages` | mensagens da conversa **ativa**                       | `MessageList`                  |
-| `data.history`                                        | conversas **anteriores**, cada uma com suas mensagens | `HistoryPanel` / `HistoryItem` |
+O backend não oferece rota para buscar ou reabrir conversa anterior por ID. O
+frontend exibe resumos, mas não permite selecioná-los. `POST
+/api/conversations/rotate` já é usado pelo botão "Nova conversa" no cabeçalho.
+Stories usam fixtures sintéticas e não fazem requests.
 
-O Back-end mantém exatamente **uma conversa ativa por usuário**; `POST
-/api/conversations/rotate` encerra a atual e cria outra. `data.history` vem da
-ordenação por `updated_at` (mais recente primeiro) com limite configurado no
-repositório.
-
-`ChatDataSource.getHistory()` mapeia `data.history`. A conversa ativa continua
-fora desta área até a task de transporte/estados do chat.
-
-## Contrato usado
-
-```ts
-interface Conversation {
-  id: string;
-  state: 'idle' | 'streaming' | 'success' | 'error';
-  messages: ConversationMessage[];
-  created_at: string;
-  updated_at: string;
-}
-```
-
-Origem: `apps/chat-back/src/models/conversation.ts`. Datas são ISO 8601 e são
-formatadas em pt-BR por `src/utils/formatDateTime.ts`, que tolera valor ausente
-ou inválido retornando `null`.
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "9f1c2a44-...",
-    "state": "idle",
-    "messages": [],
-    "active_conversation": { "...": "..." },
-    "history": [
-      {
-        "id": "4d3e913d-...",
-        "state": "idle",
-        "messages": [],
-        "created_at": "2026-09-27T10:00:00.000Z",
-        "updated_at": "2026-09-27T10:04:12.000Z"
-      }
-    ]
-  }
-}
-```
-
-## Props
-
-```ts
-interface HistoryPanelProps {
-  data: LoadedData<Conversation>;
-}
-```
-
-## Estados
-
-| `status`                | Comportamento                                                             |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `loading`               | Painel lateral com `role="status"` e `LoadingIndicator`                   |
-| `ready` com lista vazia | Não renderiza nada                                                        |
-| `ready` com itens       | `<aside aria-label="Histórico de conversas">` com `<ol>` de `HistoryItem` |
-| `error`                 | Painel com `role="alert"` e mensagem genérica em pt-BR                    |
-
-## Layout
-
-O painel aparece **somente no modo expandido**, ao lado de `MessageList`, com
-largura relativa (`w-2/5 max-w-48`). No modo compacto (`MiniChat`) ele não
-aparece, para não quebrar a janela de 320 px.
-
-## Pendências
-
-- Não há rota de "abrir conversa anterior": `HistoryItem` não é botão e não houve
-  seleção implementada.
-- Botão de rotação (`POST /api/conversations/rotate`) fica de fora: a task não
-  autoriza mexer no fluxo de conversa.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- Testes de Interface.
+A autenticação está desativada no backend; as chamadas compartilham a identidade
+`anonymous`. A validação visual e de acessibilidade no navegador continua
+pendente na interface. Consulte [task-25.md](../tasks-frontend/task-25.md).

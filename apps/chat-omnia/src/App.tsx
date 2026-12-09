@@ -11,6 +11,7 @@ import type {
 import {
   appendAssistantDelta,
   ensureAssistantMessage,
+  markAssistantMessageIncomplete,
 } from './interface/messages/streamed-message';
 import { useChatData } from './hooks/useChatData';
 import { useMessageFeedback } from './hooks/useMessageFeedback';
@@ -66,7 +67,13 @@ function App() {
   const [state, setState] = useState<ChatViewState | null>(null);
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
+  const [streamError, setStreamError] = useState<string | undefined>();
+  const [retryContent, setRetryContent] = useState<string | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const activeMessageRef = useRef<{
+    assistantMessageId: string;
+    content: string;
+  } | null>(null);
   const isRotatingConversationRef = useRef(false);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
@@ -104,7 +111,39 @@ function App() {
   }, [isOpen, isExpanded]);
 
   const toggleChat = () => {
-    setIsOpen((prev) => !prev);
+    if (isOpen) {
+      closeChat();
+    } else {
+      setIsOpen(true);
+    }
+  };
+
+  const interruptActiveRequest = () => {
+    const controller = activeRequestRef.current;
+    const activeMessage = activeMessageRef.current;
+    if (!controller) return;
+
+    controller.abort();
+    activeRequestRef.current = null;
+    activeMessageRef.current = null;
+    if (activeMessage) {
+      setMessages((previous) =>
+        markAssistantMessageIncomplete(
+          previous ?? [],
+          activeMessage.assistantMessageId,
+        ),
+      );
+      setState('error');
+      setStreamError(
+        'A resposta foi interrompida. O trecho recebido está incompleto.',
+      );
+      setRetryContent(activeMessage.content);
+    }
+  };
+
+  const closeChat = () => {
+    interruptActiveRequest();
+    setIsOpen(false);
   };
 
   const handleSendMessage = async (message: MessageProps) => {
@@ -129,9 +168,12 @@ function App() {
       author: 'user',
     };
     const assistantMessageId = `${messageId}-ai`;
+    activeMessageRef.current = { assistantMessageId, content: trimmedContent };
 
     setMessages((prev) => [...(prev ?? currentMessages), userMessage]);
     setState(stateFromConversation('streaming'));
+    setStreamError(undefined);
+    setRetryContent(null);
 
     const payload: ChatRequest = {
       request_id: requestId,
@@ -191,6 +233,8 @@ function App() {
         ),
       );
       setState(stateFromConversation(response.state));
+      setStreamError(undefined);
+      setRetryContent(null);
       chatData.updateSuggestions(response.suggestions);
       setActiveConversation((prev) => {
         const base = prev ?? chatData.activeConversation;
@@ -202,10 +246,18 @@ function App() {
       if (error instanceof Error && error.name === 'AbortError') {
         return;
       }
+      setMessages((previous) =>
+        markAssistantMessageIncomplete(previous ?? [], assistantMessageId),
+      );
       setState(stateFromConversation('error'));
+      setStreamError(
+        'Não foi possível concluir a resposta. O trecho recebido está incompleto.',
+      );
+      setRetryContent(trimmedContent);
     } finally {
       if (activeRequestRef.current === abortController) {
         activeRequestRef.current = null;
+        activeMessageRef.current = null;
       }
     }
   };
@@ -214,18 +266,11 @@ function App() {
     void handleSendMessage(message);
   };
 
-  const closeChat = () => {
-    setIsOpen(false);
-  };
-
   const handleStartNewConversation = async () => {
     if (isRotatingConversationRef.current) return;
     isRotatingConversationRef.current = true;
 
-    const interruptedRequest = activeRequestRef.current;
-    interruptedRequest?.abort();
-    activeRequestRef.current = null;
-    if (interruptedRequest) setState(stateFromConversation('error'));
+    interruptActiveRequest();
 
     try {
       const conversation = await newConversation.startNewConversation();
@@ -234,6 +279,8 @@ function App() {
       setActiveConversation(conversation);
       setMessages([]);
       setState(stateFromConversation(conversation.state));
+      setStreamError(undefined);
+      setRetryContent(null);
       messageFeedback.clear();
       void chatData.reloadHistory();
     } finally {
@@ -251,6 +298,11 @@ function App() {
 
   const handleSelectSuggestion = (suggestion: Suggestion) => {
     onSendMessage({ content: suggestion.text, author: 'user' });
+  };
+
+  const handleRetry = () => {
+    if (retryContent === null) return;
+    onSendMessage({ content: retryContent, author: 'user' });
   };
 
   const onToggleExpanded = () => {
@@ -272,9 +324,18 @@ function App() {
               messages={currentMessages}
               onSendMessage={onSendMessage}
               state={currentState}
+              errorMessage={streamError}
+              onRetry={retryContent === null ? undefined : handleRetry}
+              retryWarning={
+                retryContent === null
+                  ? undefined
+                  : 'Tentar novamente envia uma nova mensagem. A tentativa anterior pode já ter sido registrada.'
+              }
               suggestions={chatData.suggestions}
               onSelectSuggestion={handleSelectSuggestion}
+              onRetrySuggestions={chatData.reloadSuggestions}
               history={chatData.history}
+              onRetryHistory={chatData.reloadHistory}
               newConversation={newConversationControl}
               feedbackStates={messageFeedback.states}
               onFeedback={messageFeedback.select}
@@ -290,9 +351,18 @@ function App() {
               messages={currentMessages}
               onSendMessage={onSendMessage}
               state={currentState}
+              errorMessage={streamError}
+              onRetry={retryContent === null ? undefined : handleRetry}
+              retryWarning={
+                retryContent === null
+                  ? undefined
+                  : 'Tentar novamente envia uma nova mensagem. A tentativa anterior pode já ter sido registrada.'
+              }
               suggestions={chatData.suggestions}
               onSelectSuggestion={handleSelectSuggestion}
+              onRetrySuggestions={chatData.reloadSuggestions}
               history={chatData.history}
+              onRetryHistory={chatData.reloadHistory}
               newConversation={newConversationControl}
               feedbackStates={messageFeedback.states}
               onFeedback={messageFeedback.select}
