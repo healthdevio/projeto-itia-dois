@@ -24,8 +24,11 @@ if [ -n "${DATABASE_URL:-}" ]; then
   echo "[entrypoint] postgres pronto"
 fi
 
-echo "[entrypoint] aplicando migrations"
+echo "[entrypoint] aplicando migrations do Core"
 node dist/apps/chat-back/src/db/migrate.js
+
+echo "[entrypoint] aplicando migrations do Knowledge"
+node dist/apps/chat-back/src/db/migrate-knowledge.js
 
 echo "[entrypoint] iniciando o servidor na porta ${CORE_PORT}"
 exec node dist/apps/chat-back/src/main.js
