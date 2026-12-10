@@ -17,11 +17,14 @@ npm run build     # tsc -b && vite build
 npm run preview   # serve o dist
 ```
 
-A interface usa `VITE_API_BASE_URL` para selecionar o transporte REST/SSE; sem
-essa variável, usa a fonte mock local. Na imagem Docker, `Dockerfile.web` define
-`VITE_API_BASE_URL=.` durante o build. Os caminhos da API já incluem `/api`, e o
-Nginx em `apps/docker/nginx.conf` encaminha essas chamadas relativas para o Core
-na mesma origem.
+A interface usa `VITE_API_BASE_URL` para selecionar o transporte REST/SSE. Em
+desenvolvimento Vite, sem essa variável, usa `/api` relativo pelo proxy local
+para `http://127.0.0.1:3000`; configure `VITE_DEV_API_TARGET` para outro
+endereço. O mock pode ser selecionado explicitamente com
+`VITE_CHAT_DATA_SOURCE=mock`. Na imagem Docker, `Dockerfile.web` define
+`VITE_API_BASE_URL=.` durante o build. Os caminhos da API incluem `/api`, e o
+Nginx em `apps/docker/nginx.conf` encaminha essas chamadas para o Core na mesma
+origem.
 
 ## O que a tela tem
 
@@ -72,15 +75,17 @@ canal. O fluxo SSE abre `GET /api/chat/stream`, envia a mensagem após
 `connection.opened` e fecha o canal ao terminar. `App.tsx` usa o transporte
 streaming.
 
-Para desenvolvimento com a API local, configure `VITE_API_BASE_URL` com a origem
-completa do Core, sem o sufixo `/api`, e permita a origem do Vite em
-`CORS_ORIGINS`. Na imagem web, `.` indica chamadas relativas à mesma origem;
-isso depende do proxy Nginx encaminhar `/api` para o serviço Core. O
-`SuggestionList` usa `GET /api/suggestions` pelo datasource escolhido e oferece
-recarga quando a leitura falha. A lista vazia permanece silenciosa. O histórico
-exibe até 20 conversas anteriores vindas de `GET /api/conversations/current`;
-`HistoryItem` é informativo e não reabre conversa, pois não há rota para buscar
-uma conversa encerrada por ID. Sem `VITE_API_BASE_URL`, o app usa dados mock.
+Para desenvolvimento com a API local, inicie o Core na porta 3000 e execute
+`npm run dev`; o proxy do Vite encaminha `/api` preservando caminho e método.
+Opcionalmente, defina `VITE_DEV_API_TARGET` para a origem do Core (sem `/api`)
+ou `VITE_API_BASE_URL` para uma origem direta. Na imagem web, `.` indica
+chamadas relativas à mesma origem; isso depende do proxy Nginx encaminhar
+`/api` para o serviço Core. O datasource oferece consulta, adição e remoção de
+sugestões (`GET`, `POST` e `DELETE /api/suggestions`); o `SuggestionList` usa
+`GET /api/suggestions` e oferece recarga em erro. A lista vazia permanece
+silenciosa. O histórico exibe até 20 conversas anteriores vindas de
+`GET /api/conversations/current`; `HistoryItem` é informativo e não reabre
+conversa encerrada, pois não há rota para buscar uma conversa por ID.
 
 ## Comandos
 
