@@ -7,15 +7,15 @@ Este arquivo resume a stack versionada e seu ciclo de atualização. O guia [Doc
 ```mermaid
 flowchart LR
     Internet[Navegador] -->|porta OMNIA_WEB_PORT, padrão 8080| Web[web: Nginx + React]
-    Web -->|/api/* e /health -> core:80| Core[core: NestJS]
+    Web -->|/api/* e /health -> core:3000| Core[core: NestJS]
     Core -->|postgres:5432| DB[(postgres: PostgreSQL 16 + pgvector)]
     Core --> AI[Provider de IA configurado]
 ```
 
-`apps/docker/pw2c/docker-stack.yml` define os serviços `postgres`, `core` e `web` dentro de uma rede overlay chamada `omnia_net`. No Swarm, o nome completo visível dos serviços normalmente inclui o nome atribuído à stack, por exemplo `<stack>_core`; confirme-o em Portainer ou `docker stack services <stack>`.
+`apps/docker/pw2c/docker-stack.yml` define os serviços `postgres`, `core` e `web` na overlay `projeto-itia-2_omnia_net_v2` (alias Compose `omnia_net`), com subnet `10.0.16.0/24`. A stack cria essa rede. Antes de aplicar, confirme com a equipe de infraestrutura que a faixa não conflita com redes corporativas fora da lista do Portainer. A rede anterior `projeto-itia-2_omnia_net` permanece no cluster até ser removida depois da migração e da confirmação de que nenhum serviço a utiliza. No Swarm, o nome completo visível dos serviços normalmente inclui o nome atribuído à stack, por exemplo `<stack>_core`; confirme-o no Portainer.
 
 - **postgres:** usa `pgvector/pgvector:pg16`, volume nomeado `omnia_postgres_data` e health check `pg_isready`. Só é acessível pela rede interna. O volume é local, então o serviço tem placement fixo em `compute01`.
-- **core:** usa `chat-core`, executa migrations do backend e do Knowledge no entrypoint e inicia a API na porta 80. O entrypoint aguarda o Postgres e cria a extensão `vector` antes das migrations do Knowledge. Uma réplica evita concorrência das migrations no startup.
+- **core:** usa `chat-core`, executa migrations do backend e do Knowledge no entrypoint e inicia a API na porta 3000. O entrypoint aguarda o Postgres e cria a extensão `vector` antes das migrations do Knowledge. Uma réplica evita concorrência das migrations no startup.
 - **web:** usa `chat-web`, serve os assets e faz proxy para Core. Nginx escuta internamente em 8080; a porta publicada é configurável por `OMNIA_WEB_PORT` (padrão 8080). Somente este serviço publica porta no host.
 
 As regras de update/restart e health check efetivas estão no YAML versionado. O `core` testa `/health/live`; `/health/ready` existe para observar prontidão com banco. Nginx desativa proxy buffering em `/api` para suportar SSE e define timeouts longos para respostas de IA.
