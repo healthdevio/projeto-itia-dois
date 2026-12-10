@@ -98,7 +98,7 @@ O deploy do workflow só roda com a repository variable `DEPLOY_ENABLED=true` e 
 
 ## Portainer: stack e configuração
 
-No Portainer, a stack implantada tem um nome definido no ambiente; o prefixo desse nome aparece nos serviços Swarm. Assim, o YAML `services: core` pode aparecer como `<stack>_core`. A rede gerenciada pela stack é `projeto-itia-2_omnia_net_v2`; a configuração antiga usava `projeto-itia-2_omnia_net`, que permanece até a migração ser confirmada e a rede antiga não tiver mais endpoints.
+No Portainer, a stack implantada tem um nome definido no ambiente; o prefixo desse nome aparece nos serviços Swarm. Assim, o YAML `services: core` pode aparecer como `<stack>_core` em `docker service ls`. Não fixe o prefixo `omnia_` nos comandos sem confirmar o nome real da stack.
 
 Ao alterar a configuração da stack:
 

@@ -7,7 +7,7 @@ Este checklist descreve o que deve ser confirmado no ambiente antes de aplicar u
 - Confirme que o cluster está ativo e os nós necessários estão `Ready` (`docker node ls`).
 - A stack atual fixa `postgres`, `core` e `web` no nó `compute01`; confirme que o hostname bate exatamente e que o nó ficará disponível.
 - Garanta espaço de disco e capacidade para as imagens e atualizações.
-- A stack cria a overlay `projeto-itia-2_omnia_net_v2` na subnet `10.0.16.0/24`; confirme com a equipe de infraestrutura que essa faixa está livre também nas redes corporativas fora do Portainer. Os serviços precisam permanecer na mesma rede para DNS `postgres` e `core`.
+- A rede overlay da stack é `omnia_net`; os serviços precisam permanecer nela para DNS `postgres` e `core`.
 - O serviço Postgres usa volume Docker local `omnia_postgres_data`; defina backups externos antes de considerar os dados protegidos.
 
 ## Portainer e stack
