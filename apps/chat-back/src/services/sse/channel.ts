@@ -6,7 +6,7 @@ export interface SseResponseChannelOptions {
   heartbeatIntervalMs?: number;
 }
 
-const DEFAULT_HEARTBEAT_INTERVAL_MS = 25_000;
+export const DEFAULT_SSE_HEARTBEAT_INTERVAL_MS = 15_000;
 
 function sanitizeSingleLine(value: string): string {
   return value.replace(/[\r\n]+/g, '');
@@ -52,7 +52,7 @@ export class SseResponseChannel implements SseChannel {
     this.response.on('error', this.handleError);
 
     const heartbeatIntervalMs =
-      options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+      options.heartbeatIntervalMs ?? DEFAULT_SSE_HEARTBEAT_INTERVAL_MS;
     if (heartbeatIntervalMs > 0) {
       this.heartbeatTimer = setInterval(() => {
         this.writeComment('keep-alive');

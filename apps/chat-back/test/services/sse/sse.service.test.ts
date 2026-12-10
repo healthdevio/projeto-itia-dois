@@ -6,7 +6,10 @@ import {
   SseBroadcaster,
   type SseChannel,
 } from '../../../src/services/sse/broadcaster.js';
-import { SseResponseChannel } from '../../../src/services/sse/channel.js';
+import {
+  DEFAULT_SSE_HEARTBEAT_INTERVAL_MS,
+  SseResponseChannel,
+} from '../../../src/services/sse/channel.js';
 import { SseService } from '../../../src/services/sse/sse.service.js';
 import { SseEventValidatorService } from '../../../src/services/sse-event-validator.service.js';
 import type { MessageProcessingService } from '../../../src/services/message-processing/index.js';
@@ -157,6 +160,10 @@ void describe('SseBroadcaster', () => {
 });
 
 void describe('SseResponseChannel', () => {
+  void it('usa heartbeat menor que o timeout de abertura do frontend', () => {
+    assert.equal(DEFAULT_SSE_HEARTBEAT_INTERVAL_MS, 15_000);
+  });
+
   void it('configura headers SSE, faz flush e escreve eventos no formato text/event-stream', () => {
     const fake = createFakeResponse();
     const channel = new SseResponseChannel(

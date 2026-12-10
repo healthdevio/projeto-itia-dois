@@ -99,6 +99,16 @@ export class SseController {
       identity.userId,
       identity.tenantId,
     );
+    this.logger.debug(
+      JSON.stringify({
+        event: 'sse.connection_close_requested',
+        userId: sanitizeForLog(identity.userId),
+        connectionId: sanitizeForLog(connectionId),
+        requestId: rawRequestId
+          ? sanitizeForLog(sanitizeHeaderValue(rawRequestId))
+          : undefined,
+      }),
+    );
     this.sseService.closeConnection(connectionId);
 
     return {
@@ -121,6 +131,16 @@ export class SseController {
     response.setHeader(
       'X-Request-Id',
       sanitizeHeaderValue(chatRequest.request_id),
+    );
+
+    this.logger.log(
+      JSON.stringify({
+        event: 'sse.message_received',
+        userId: sanitizeForLog(userId),
+        connectionId: sanitizeForLog(connectionId),
+        requestId: sanitizeForLog(chatRequest.request_id),
+        messageId: sanitizeForLog(chatRequest.message_id),
+      }),
     );
 
     this.sseService

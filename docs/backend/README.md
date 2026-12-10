@@ -18,6 +18,7 @@ Contrato da API, para quem consome.
 | [task-24-ciclo-processamento-sse.md](task-24-ciclo-processamento-sse.md) | Integração do SSE ao ciclo de estado e processamento da Task 24.                 |
 | [AIStreaming.md](AIStreaming.md)                                         | Contrato público de geração progressiva da Omnia IA, independente do transporte. |
 | [task-26-ai-streaming.md](task-26-ai-streaming.md)                       | Levantamento e resultado da Task 26 de streaming da IA.                          |
+| [sse-proxy-troubleshooting.md](sse-proxy-troubleshooting.md)             | Diagnóstico do handshake SSE, proxy e autenticação no ambiente publicado.        |
 
 ## Camada Knowledge
 

@@ -303,6 +303,7 @@ export class SseService implements OnModuleDestroy {
     };
     let started = false;
     let terminal = false;
+    let firstDeltaLogged = false;
     const emit = async (candidate: unknown): Promise<boolean> => {
       if (terminal || signal.aborted) return false;
       const decision = this.eventValidator.validateOutgoing(
@@ -343,6 +344,26 @@ export class SseService implements OnModuleDestroy {
         return false;
       }
       if (signal.aborted) return false;
+      if (event.event === 'message.started') {
+        this.logger.debug(
+          JSON.stringify({
+            event: 'sse.message_started',
+            userId: sanitizeForLog(userId),
+            connectionId: sanitizeForLog(connectionId),
+            requestId: sanitizeForLog(request.request_id),
+          }),
+        );
+      } else if (event.event === 'message.delta' && !firstDeltaLogged) {
+        firstDeltaLogged = true;
+        this.logger.debug(
+          JSON.stringify({
+            event: 'sse.message_first_delta',
+            userId: sanitizeForLog(userId),
+            connectionId: sanitizeForLog(connectionId),
+            requestId: sanitizeForLog(request.request_id),
+          }),
+        );
+      }
       if (
         event.event === 'message.completed' ||
         event.event === 'message.error'
