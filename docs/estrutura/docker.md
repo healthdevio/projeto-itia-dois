@@ -25,19 +25,19 @@ O Compose local e a stack Swarm têm funções diferentes. O Compose é para des
 
 ## Arquivos e responsabilidades
 
-| Arquivo                             | Responsabilidade                                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `apps/docker/Dockerfile.core`       | Build multi-stage da API NestJS; runtime como usuário `node`, porta interna 80, health check e entrypoint.    |
-| `apps/docker/entrypoint.sh`         | Aguarda o PostgreSQL, executa migrations do `chat-back` e inicia a API.                                       |
-| `apps/docker/Dockerfile.web`        | Build Vite e imagem Nginx não-root que serve o frontend.                                                      |
-| `apps/docker/nginx.conf`            | Serve SPA/assets; encaminha `/api/*` e endpoints `/health` para `core:80`; deixa SSE sem buffering.           |
-| `apps/docker/Dockerfile`            | Imagem auxiliar de migrations do pacote Knowledge usada pelo Compose local.                                   |
-| `apps/docker/Dockerfile.knowledge`  | Imagem de migrations Knowledge separada; não aparece como serviço na stack Swarm atual.                       |
-| `apps/docker/docker-compose.yml`    | PostgreSQL local em `localhost:5433` e serviço `migrations` do Knowledge.                                     |
-| `apps/docker/pw2c/docker-stack.yml` | Definição versionada da stack Swarm com `postgres`, `core`, `web`, rede overlay com subnet dedicada e volume. |
-| `apps/docker/backup-postgres.sh`    | Dump custom do PostgreSQL, criptografado com `age`, para filesystem externo montado.                          |
-| `.github/workflows/ci.yml`          | Valida frontend/backend e constrói imagens para verificar os Dockerfiles.                                     |
-| `.github/workflows/cd.yml`          | Depois de CI aprovada em `main`, escaneia e publica imagens; deploy opcional por webhooks.                    |
+| Arquivo                             | Responsabilidade                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `apps/docker/Dockerfile.core`       | Build multi-stage da API NestJS; runtime como usuário `node`, porta interna 80, health check e entrypoint. |
+| `apps/docker/entrypoint.sh`         | Aguarda o PostgreSQL, executa migrations do `chat-back` e inicia a API.                                    |
+| `apps/docker/Dockerfile.web`        | Build Vite e imagem Nginx não-root que serve o frontend.                                                   |
+| `apps/docker/nginx.conf`            | Serve SPA/assets; encaminha `/api/*` e endpoints `/health` para `core:80`; deixa SSE sem buffering.        |
+| `apps/docker/Dockerfile`            | Imagem auxiliar de migrations do pacote Knowledge usada pelo Compose local.                                |
+| `apps/docker/Dockerfile.knowledge`  | Imagem de migrations Knowledge separada; não aparece como serviço na stack Swarm atual.                    |
+| `apps/docker/docker-compose.yml`    | PostgreSQL local em `localhost:5433` e serviço `migrations` do Knowledge.                                  |
+| `apps/docker/pw2c/docker-stack.yml` | Definição versionada da stack Swarm com `postgres`, `core`, `web`, rede e volume.                          |
+| `apps/docker/backup-postgres.sh`    | Dump custom do PostgreSQL, criptografado com `age`, para filesystem externo montado.                       |
+| `.github/workflows/ci.yml`          | Valida frontend/backend e constrói imagens para verificar os Dockerfiles.                                  |
+| `.github/workflows/cd.yml`          | Depois de CI aprovada em `main`, escaneia e publica imagens; deploy opcional por webhooks.                 |
 
 ## Desenvolvimento local com Docker Compose
 
@@ -65,11 +65,11 @@ docker compose --env-file apps/docker/.env -f apps/docker/docker-compose.yml con
 
 ## O que cada serviço Swarm faz
 
-| Serviço no YAML | Função                                                                                | Rede/porta                                                                                               | Persistência e escala                                                                                |
-| --------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `postgres`      | PostgreSQL 16 com pgvector e `pg_stat_statements`.                                    | Só na overlay `projeto-itia-2_omnia_net_v2` (`10.0.16.0/24`), porta interna 5432; não publicada no host. | Volume `omnia_postgres_data`; placement fixo no nó `compute01`; uma réplica. O volume é local ao nó. |
-| `core`          | API NestJS, migrations do chat no startup, integração com provider e acesso ao banco. | Overlay `projeto-itia-2_omnia_net_v2` (`10.0.16.0/24`), porta interna 80; não publicada diretamente.     | Uma réplica configurada no nó `compute01`; health check em `/health/live`.                           |
-| `web`           | Nginx e arquivos estáticos do frontend React.                                         | Overlay `projeto-itia-2_omnia_net_v2` (`10.0.16.0/24`); publica `OMNIA_WEB_PORT` no host (padrão 8080).  | Uma réplica configurada no nó `compute01`; health check HTTP local em `/`.                           |
+| Serviço no YAML | Função                                                                                | Rede/porta                                                                                  | Persistência e escala                                                                                |
+| --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `postgres`      | PostgreSQL 16 com pgvector e `pg_stat_statements`.                                    | Só na overlay `omnia_net`, porta interna 5432; não publicada no host.                       | Volume `omnia_postgres_data`; placement fixo no nó `compute01`; uma réplica. O volume é local ao nó. |
+| `core`          | API NestJS, migrations do chat no startup, integração com provider e acesso ao banco. | Overlay `omnia_net`, porta interna 80; não publicada diretamente.                           | Uma réplica configurada no nó `compute01`; health check em `/health/live`.                           |
+| `web`           | Nginx e arquivos estáticos do frontend React.                                         | Escuta em 8080 no container; publica `OMNIA_WEB_PORT` no host em modo `host` (padrão 8080). | Uma réplica configurada no nó `compute01`; health check HTTP local em `/`.                           |
 
 O `web` encaminha `/api` e os três caminhos `/health` ao hostname DNS `core` na porta 80. A configuração de proxy desativa buffering para que as respostas SSE cheguem progressivamente e permite até 330 segundos para respostas demoradas do provider. Assets com hash recebem cache longo; `index.html` não é cacheado.
 
@@ -98,7 +98,7 @@ O deploy do workflow só roda com a repository variable `DEPLOY_ENABLED=true` e 
 
 ## Portainer: stack e configuração
 
-No Portainer, a stack implantada tem um nome definido no ambiente; o prefixo desse nome aparece nos serviços Swarm. Assim, o YAML `services: core` pode aparecer como `<stack>_core`. A rede gerenciada pela stack é `projeto-itia-2_omnia_net_v2`; a configuração antiga usava `projeto-itia-2_omnia_net`, que permanece até a migração ser confirmada e a rede antiga não tiver mais endpoints.
+No Portainer, a stack implantada tem um nome definido no ambiente; o prefixo desse nome aparece nos serviços Swarm. Assim, o YAML `services: core` pode aparecer como `<stack>_core` em `docker service ls`. Não fixe o prefixo `omnia_` nos comandos sem confirmar o nome real da stack.
 
 Ao alterar a configuração da stack:
 
