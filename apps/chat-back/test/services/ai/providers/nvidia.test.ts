@@ -141,6 +141,166 @@ void describe('provider nvidia', () => {
     );
   });
 
+  void it('remonta eventos SSE divididos entre bytes UTF-8 e ignora comentários/usage', async (t) => {
+    const payload =
+      ': heartbeat\r\n\r\ndata: {"choices":[{"delta":{"content":"🌍🙂"},"finish_reason":null}]}\r\n\r\ndata: {"choices":[],"usage":{"total_tokens":2}}\r\n\r\ndata: [DONE]\r\n\r\n';
+    const bytes = new TextEncoder().encode(payload);
+    const emojiByte = bytes.findIndex((byte) => byte >= 0xf0);
+    const split = emojiByte + 2;
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(bytes.slice(0, split));
+              controller.enqueue(bytes.slice(split));
+              controller.close();
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    );
+
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'fake-test-key',
+      AI_NO_SUGGESTIONS: '1',
+    });
+    const deltas: string[] = [];
+    const result = await provider.respond({
+      message: 'oi',
+      context,
+      config: DEFAULT_CHAT_CONFIG,
+      onDelta: (delta) => deltas.push(delta),
+    });
+    assert.deepEqual(deltas, ['🌍🙂']);
+    assert.equal(result.response, '🌍🙂');
+  });
+
+  void it('transforma evento de stream inválido em erro tipado sem expor payload', async (t) => {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response('data: {"secret":"do-not-leak"}\n\ndata: [DONE]\n\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+    );
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'fake-test-key',
+      AI_NO_SUGGESTIONS: '1',
+    });
+    await assert.rejects(
+      provider.respond({
+        message: 'oi',
+        context,
+        config: DEFAULT_CHAT_CONFIG,
+        onDelta: () => undefined,
+      }),
+      (error: unknown) =>
+        error instanceof AIError &&
+        error.code === 'invalid_stream_payload' &&
+        !error.message.includes('do-not-leak'),
+    );
+  });
+
+  void it('cancela stream ocioso com código de timeout próprio', async (t) => {
+    let cancelled = false;
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    );
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'fake-test-key',
+      AI_NO_SUGGESTIONS: '1',
+      AI_STREAM_IDLE_TIMEOUT_MS: '10',
+    });
+    await assert.rejects(
+      provider.respond({
+        message: 'oi',
+        context,
+        config: DEFAULT_CHAT_CONFIG,
+        onDelta: () => undefined,
+      }),
+      (error: unknown) =>
+        error instanceof AIError && error.code === 'idle_timeout',
+    );
+    assert.equal(cancelled, true);
+  });
+
+  void it('inclui sugestões no resultado final e tolera falha na segunda chamada', async (t) => {
+    let calls = 0;
+    let failSuggestions = false;
+    t.mock.method(globalThis, 'fetch', async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"Resposta"}}]}\n\ndata: [DONE]\n\n',
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      if (failSuggestions) throw new TypeError('suggestions unavailable');
+      return new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content: '[{"text":"Pergunta seguinte?"}]' } },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+    const provider = createNvidiaProvider({ NVIDIA_API_KEY: 'fake-test-key' });
+    const result = await provider.respond({
+      message: 'oi',
+      context,
+      config: DEFAULT_CHAT_CONFIG,
+      onDelta: () => undefined,
+    });
+    assert.equal(result.response, 'Resposta');
+    assert.equal(result.suggestions?.[0]?.text, 'Pergunta seguinte?');
+    assert.equal(calls, 2);
+
+    calls = 0;
+    failSuggestions = true;
+    const fallbackProvider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'fake-test-key',
+    });
+    const fallbackResult = await fallbackProvider.respond({
+      message: 'oi',
+      context,
+      config: DEFAULT_CHAT_CONFIG,
+      onDelta: () => undefined,
+    });
+    assert.equal(fallbackResult.response, 'Resposta');
+    assert.deepEqual(fallbackResult.suggestions, []);
+
+    calls = 0;
+    failSuggestions = false;
+    const noSuggestionsProvider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'fake-test-key',
+      AI_NO_SUGGESTIONS: '1',
+    });
+    const noSuggestionsResult = await noSuggestionsProvider.respond({
+      message: 'oi',
+      context,
+      config: DEFAULT_CHAT_CONFIG,
+      onDelta: () => undefined,
+    });
+    assert.equal(noSuggestionsResult.suggestions, null);
+    assert.equal(calls, 1);
+  });
+
   void it('classifica HTTP 429 e 503 como retryable e 401 como não retryable', async (t) => {
     t.mock.method(
       globalThis,

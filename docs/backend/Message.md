@@ -341,17 +341,19 @@ A máquina de estados completa está em [Conversation.md](./Conversation.md#conv
 
 ### Variáveis de Ambiente
 
-| Variável            | Descrição                                 | Padrão                                |
-| ------------------- | ----------------------------------------- | ------------------------------------- |
-| `CORE_PORT`         | Porta do servidor Backend                 | `3001`                                |
-| `DATABASE_URL`      | Conexão Postgres que storeia as conversas | — (obrigatória)                       |
-| `AI_PROVIDER`       | Provider da AI: `nvidia` ou `echo`        | `nvidia`                              |
-| `NVIDIA_API_KEY`    | Chave do backend da Nvidia                | — (com `nvidia`)                      |
-| `NVIDIA_MODEL`      | Modelo de chat do NIM                     | `meta/llama-3.3-70b-instruct`         |
-| `NVIDIA_BASE_URL`   | Base do NIM (compatível com a OpenAI)     | `https://integrate.api.nvidia.com/v1` |
-| `NVIDIA_TIMEOUT_MS` | Teto de espera pelo modelo                | `300000` (5 min)                      |
-| `NVIDIA_MAX_TOKENS` | Tokens máximos por resposta               | `400`                                 |
-| `AI_IGNORE_CONFIG`  | `1` = ignora o `config` da interface      | — (opcional)                          |
-| `AI_NO_SUGGESTIONS` | `1` = não devolve `suggestions`           | — (opcional)                          |
+| Variável                    | Descrição                                   | Padrão                                |
+| --------------------------- | ------------------------------------------- | ------------------------------------- |
+| `CORE_PORT`                 | Porta do servidor Backend                   | `3001`                                |
+| `DATABASE_URL`              | Conexão Postgres que storeia as conversas   | — (obrigatória)                       |
+| `AI_PROVIDER`               | Provider da AI: `nvidia` ou `echo`          | `nvidia`                              |
+| `NVIDIA_API_KEY`            | Chave do backend da Nvidia                  | — (com `nvidia`)                      |
+| `NVIDIA_MODEL`              | Modelo de chat do NIM                       | `meta/llama-3.3-70b-instruct`         |
+| `NVIDIA_BASE_URL`           | Base do NIM (compatível com a OpenAI)       | `https://integrate.api.nvidia.com/v1` |
+| `NVIDIA_TIMEOUT_MS`         | Teto de espera pelo modelo                  | `300000` (5 min)                      |
+| `NVIDIA_MAX_TOKENS`         | Tokens máximos por resposta                 | `400`                                 |
+| `AI_STREAM_IDLE_TIMEOUT_MS` | Inatividade máxima entre leituras do stream | `30000` ms                            |
+| `AI_MAX_RESPONSE_CHARS`     | Máximo de caracteres acumulados na resposta | `1000000`                             |
+| `AI_IGNORE_CONFIG`          | `1` = ignora o `config` da interface        | — (opcional)                          |
+| `AI_NO_SUGGESTIONS`         | `1` = não devolve `suggestions`             | — (opcional)                          |
 
 > **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.
