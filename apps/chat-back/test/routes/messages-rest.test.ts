@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { format } from 'node:util';
 
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -28,10 +27,10 @@ interface RecordedCall {
 let app: INestApplication;
 let lastCall: RecordedCall | null = null;
 let transitionedToErrorFor: string[] = [];
-let erros: unknown[][] = [];
-let avisos: unknown[][] = [];
-const consoleErrorOriginal = console.error;
-const consoleWarnOriginal = console.warn;
+let erros: string[] = [];
+let avisos: string[] = [];
+const loggerErrorOriginal = Logger.prototype.error;
+const loggerWarnOriginal = Logger.prototype.warn;
 let nextHandler: (
   userId: string,
   req: ChatRequest,
@@ -63,14 +62,30 @@ const processingStub = {
   async transitionToError(userId: string): Promise<void> {
     transitionedToErrorFor.push(userId);
   },
+  processRestMessage(
+    userId: string,
+    req: ChatRequest,
+    tenant?: string,
+    signal?: AbortSignal,
+  ) {
+    return MessageProcessingService.prototype.processRestMessage.call(
+      this,
+      userId,
+      req,
+      tenant,
+      signal,
+    );
+  },
 };
 
 before(async () => {
-  console.error = (...args: unknown[]) => {
-    erros.push(args);
+  Logger.prototype.error = function (message: unknown, ...rest: unknown[]) {
+    erros.push(String(message));
+    return loggerErrorOriginal.call(this, message, ...rest);
   };
-  console.warn = (...args: unknown[]) => {
-    avisos.push(args);
+  Logger.prototype.warn = function (message: unknown, ...rest: unknown[]) {
+    avisos.push(String(message));
+    return loggerWarnOriginal.call(this, message, ...rest);
   };
 
   const moduleRef = await Test.createTestingModule({
@@ -93,8 +108,8 @@ before(async () => {
 
 after(async () => {
   await app.close();
-  console.error = consoleErrorOriginal;
-  console.warn = consoleWarnOriginal;
+  Logger.prototype.error = loggerErrorOriginal;
+  Logger.prototype.warn = loggerWarnOriginal;
 });
 
 beforeEach(() => {
@@ -179,22 +194,14 @@ void describe('POST /api/messages · fluxo REST completo', () => {
 
     assert.equal(response.status, 500);
     assert.equal(erros.length, 1);
-    assert.equal(
-      erros[0][0],
-      '[Core] ChatResponse inválido gerado para %s (request_id_len=%d):',
-    );
 
-    const linha = format(...erros[0]);
-    const prefixo = linha.slice(0, linha.indexOf(': ['));
-    // O array `issues` é inspecionado com quebras pelo Node; a parte com dados
-    // do cliente, porém, precisa ser uma única linha.
-    assert.equal(
-      prefixo,
-      `[Core] ChatResponse inválido gerado para anonymous (request_id_len=${ataque.length})`,
-    );
+    const parsed = JSON.parse(erros[0]) as Record<string, unknown>;
+    assert.equal(parsed.event, 'chat.invalid_response');
+    assert.equal(parsed.userId, 'anonymous');
+    assert.equal(parsed.requestIdLength, ataque.length);
     // eslint-disable-next-line no-control-regex -- verifica a ausência de quebras injetadas
-    assert.doesNotMatch(prefixo, /[\r\n]/);
-    assert.ok(!linha.includes(ataque), 'o request_id não é incluído no log');
+    assert.doesNotMatch(erros[0], /[\r\n]/);
+    assert.ok(!erros[0].includes(ataque), 'o request_id não é incluído no log');
   });
 
   void it('mapeia AIError para 502 e transita conversa para error', async () => {
@@ -241,16 +248,12 @@ void describe('POST /api/messages · fluxo REST completo', () => {
 
     assert.equal(response.status, 499);
     assert.equal(avisos.length, 1);
-    assert.equal(
-      avisos[0][0],
-      '[Core] Requisição REST cancelada pelo cliente para %s (request_id=%s)',
-    );
-    assert.equal(
-      format(...avisos[0]),
-      '[Core] Requisição REST cancelada pelo cliente para anonymous (request_id=req [Core] cancelado: %s)',
-    );
+
+    const parsed = JSON.parse(avisos[0]) as Record<string, unknown>;
+    assert.equal(parsed.event, 'http.request_aborted');
+    assert.equal(parsed.requestId, 'req [Core] cancelado: %s');
     // eslint-disable-next-line no-control-regex -- verifica a ausência de quebras no registro
-    assert.doesNotMatch(format(...avisos[0]), /[\r\n]/);
+    assert.doesNotMatch(avisos[0], /[\r\n]/);
   });
 
   void it('oculta detalhes internos em erro inesperado e retorna 500 seguro', async () => {
@@ -263,7 +266,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
     assert.equal(response.status, 500);
     assert.deepEqual(response.body, {
       success: false,
-      error: 'Erro interno ao processar mensagem',
+      error: 'Erro interno do servidor',
     });
     assert.doesNotMatch(response.body.error, /postgres|password/);
     assert.deepEqual(transitionedToErrorFor, ['anonymous']);

@@ -8,6 +8,7 @@ import { sanitizeForLog } from '../../utils/sanitize-for-log.js';
 import { MessageProcessingService } from '../message-processing/index.js';
 import { SseEventValidatorService } from '../sse-event-validator.service.js';
 import { SseBroadcaster, type SseChannel } from './broadcaster.js';
+import { SseConnectionAccessError } from '../../common/exceptions/domain-exceptions.js';
 
 export type SseEventType =
   | 'connection.opened'
@@ -165,6 +166,18 @@ export class SseService implements OnModuleDestroy {
     tenantId?: string,
   ): ConnectionAccessResult {
     return this.assertOwner(connectionId, userId, tenantId, true);
+  }
+
+  requireConnectionAccess(
+    connectionId: string,
+    userId: string,
+    tenantId?: string,
+  ): SseChannel {
+    const access = this.assertConnectionAccess(connectionId, userId, tenantId);
+    if (!access.ok) {
+      throw new SseConnectionAccessError(access.error.code);
+    }
+    return access.channel;
   }
 
   private assertOwner(
