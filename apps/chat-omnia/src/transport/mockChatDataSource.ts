@@ -73,6 +73,15 @@ export const mockChatDataSource: ChatDataSource = {
   async getSuggestions() {
     return suggestions.map((suggestion) => ({ ...suggestion }));
   },
+  async addSuggestions(nextSuggestions) {
+    suggestions.push(...nextSuggestions.map((item) => ({ ...item })));
+    return suggestions.map((suggestion) => ({ ...suggestion }));
+  },
+  async clearSuggestions() {
+    const count = suggestions.length;
+    suggestions.splice(0, suggestions.length);
+    return count;
+  },
   async getHistory() {
     return history.map(cloneConversation);
   },

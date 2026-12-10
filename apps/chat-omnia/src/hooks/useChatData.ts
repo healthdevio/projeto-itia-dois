@@ -39,9 +39,10 @@ export function useChatData(source: ChatDataSource) {
 
   useEffect(() => {
     let ativo = true;
+    const controller = new AbortController();
 
     source
-      .getSuggestions()
+      .getSuggestions(controller.signal)
       .then((items) => {
         if (ativo) setSuggestions({ status: 'ready', items });
       })
@@ -56,7 +57,7 @@ export function useChatData(source: ChatDataSource) {
       });
 
     source
-      .getCurrentConversation()
+      .getCurrentConversation(controller.signal)
       .then((view) => {
         if (!ativo) return;
         setActiveConversation(view.active_conversation);
@@ -74,6 +75,7 @@ export function useChatData(source: ChatDataSource) {
 
     return () => {
       ativo = false;
+      controller.abort();
     };
   }, [source]);
 

@@ -296,26 +296,46 @@ export function createRestChatDataSource(
   }
 
   return {
-    async getSuggestions(): Promise<Suggestion[]> {
+    async getSuggestions(signal?: AbortSignal): Promise<Suggestion[]> {
       const data = await requestJson<SuggestionsData>('/api/suggestions', {
         method: 'GET',
+        signal,
       });
       return data.suggestions;
     },
 
-    async getHistory(): Promise<Conversation[]> {
+    async addSuggestions(suggestions: Suggestion[]): Promise<Suggestion[]> {
+      const data = await requestJson<SuggestionsData>('/api/suggestions', {
+        method: 'POST',
+        body: suggestions,
+      });
+      return data.suggestions;
+    },
+
+    async clearSuggestions(): Promise<number> {
+      const data = await requestJson<{ deleted: number }>('/api/suggestions', {
+        method: 'DELETE',
+      });
+      return data.deleted;
+    },
+
+    async getHistory(signal?: AbortSignal): Promise<Conversation[]> {
       const view = await requestJson<ConversationView>(
         '/api/conversations/current',
         {
           method: 'GET',
+          signal,
         },
       );
       return view.history;
     },
 
-    async getCurrentConversation(): Promise<ConversationView> {
+    async getCurrentConversation(
+      signal?: AbortSignal,
+    ): Promise<ConversationView> {
       return requestJson<ConversationView>('/api/conversations/current', {
         method: 'GET',
+        signal,
       });
     },
 
