@@ -45,6 +45,7 @@ ENV NODE_ENV=production \
 COPY --from=deps /app/apps/chat-back/node_modules ./node_modules
 COPY --from=build /app/apps/chat-back/dist ./dist
 COPY apps/chat-back/drizzle ./drizzle
+COPY apps/packages/knowledge/drizzle ./knowledge-drizzle
 COPY apps/chat-back/package.json ./package.json
 COPY apps/docker/entrypoint.sh /entrypoint.sh
 
