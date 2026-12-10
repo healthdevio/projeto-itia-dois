@@ -15,7 +15,7 @@ flowchart LR
 `apps/docker/pw2c/docker-stack.yml` define os serviços `postgres`, `core` e `web` dentro de uma rede overlay chamada `omnia_net`. No Swarm, o nome completo visível dos serviços normalmente inclui o nome atribuído à stack, por exemplo `<stack>_core`; confirme-o em Portainer ou `docker stack services <stack>`.
 
 - **postgres:** usa `pgvector/pgvector:pg16`, volume nomeado `omnia_postgres_data` e health check `pg_isready`. Só é acessível pela rede interna. O volume é local, então o serviço tem placement fixo em `compute01`.
-- **core:** usa `chat-core`, executa migrations do backend no entrypoint e inicia a API na porta 80. O entrypoint aguarda o Postgres. Uma réplica evita concorrência das migrations no startup.
+- **core:** usa `chat-core`, executa migrations do backend e do Knowledge no entrypoint e inicia a API na porta 80. O entrypoint aguarda o Postgres e cria a extensão `vector` antes das migrations do Knowledge. Uma réplica evita concorrência das migrations no startup.
 - **web:** usa `chat-web`, serve os assets e faz proxy para Core. Nginx escuta internamente em 8080; a porta publicada é configurável por `OMNIA_WEB_PORT` (padrão 8080). Somente este serviço publica porta no host.
 
 As regras de update/restart e health check efetivas estão no YAML versionado. O `core` testa `/health/live`; `/health/ready` existe para observar prontidão com banco. Nginx desativa proxy buffering em `/api` para suportar SSE e define timeouts longos para respostas de IA.
