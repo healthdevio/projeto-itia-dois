@@ -137,6 +137,90 @@ describe('streamed message helper', () => {
 });
 
 describe('ChatDataSource REST + SSE', () => {
+  it('rotaciona conversa com POST sem payload e interpreta a resposta do backend', async () => {
+    let capturedUrl = '';
+    let capturedMethod = '';
+    let capturedBody: BodyInit | null | undefined;
+    const conversation = {
+      id: 'conv-created',
+      state: 'idle' as const,
+      messages: [],
+      created_at: '2026-12-10T12:00:00.000Z',
+      updated_at: '2026-12-10T12:00:00.000Z',
+    };
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher: async (input, init) => {
+        capturedUrl = String(input);
+        capturedMethod = init?.method ?? '';
+        capturedBody = init?.body;
+        return Response.json({ success: true, data: conversation });
+      },
+    });
+
+    assert.deepEqual(await source.startNewConversation(), conversation);
+    assert.equal(capturedUrl, 'http://localhost:3000/api/conversations/rotate');
+    assert.equal(capturedMethod, 'POST');
+    assert.equal(capturedBody, undefined);
+  });
+
+  it('usa POST e DELETE nos endpoints de gerenciamento de sugestões', async () => {
+    const calls: Array<{ url: string; method: string; body?: string }> = [];
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher: async (input, init) => {
+        const call: { url: string; method: string; body?: string } = {
+          url: String(input),
+          method: init?.method ?? '',
+        };
+        if (typeof init?.body === 'string') call.body = init.body;
+        calls.push(call);
+        return init?.method === 'POST'
+          ? Response.json({
+              success: true,
+              data: {
+                suggestions: [{ suggestion_id: 'sg-2', text: 'Suporte' }],
+              },
+            })
+          : Response.json({ success: true, data: { deleted: 1 } });
+      },
+    });
+
+    assert.deepEqual(
+      await source.addSuggestions([{ suggestion_id: 'sg-2', text: 'Suporte' }]),
+      [{ suggestion_id: 'sg-2', text: 'Suporte' }],
+    );
+    assert.equal(await source.clearSuggestions(), 1);
+    assert.deepEqual(calls, [
+      {
+        url: 'http://localhost:3000/api/suggestions',
+        method: 'POST',
+        body: '[{"suggestion_id":"sg-2","text":"Suporte"}]',
+      },
+      { url: 'http://localhost:3000/api/suggestions', method: 'DELETE' },
+    ]);
+  });
+
+  it('preserva códigos HTTP de erro para diagnóstico consistente', async () => {
+    for (const status of [400, 401, 403, 404, 405, 500]) {
+      const source = createRestChatDataSource({
+        baseUrl: 'http://localhost:3000',
+        fetcher: async () =>
+          Response.json(
+            { success: false, error: `HTTP ${status}` },
+            { status },
+          ),
+      });
+
+      await assert.rejects(
+        source.startNewConversation(),
+        (error: unknown) =>
+          error instanceof RestApiError && error.status === status,
+        `deve preservar o status ${status}`,
+      );
+    }
+  });
+
   it('carrega sugestões pelo endpoint REST sem enviar token', async () => {
     let url = '';
     let headers = new Headers();
@@ -158,6 +242,24 @@ describe('ChatDataSource REST + SSE', () => {
     ]);
     assert.equal(url, 'http://localhost:3000/api/suggestions');
     assert.equal(headers.has('Authorization'), false);
+  });
+
+  it('propaga cancelamento de leituras REST iniciais ao fetch', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let receivedSignal: AbortSignal | null | undefined;
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher: async (_input, init) => {
+        receivedSignal = init?.signal;
+        throw new DOMException('Aborted', 'AbortError');
+      },
+    });
+
+    await assert.rejects(source.getSuggestions(controller.signal), {
+      name: 'AbortError',
+    });
+    assert.equal(receivedSignal?.aborted, true);
   });
 
   it('carrega conversas anteriores do campo history de /current', async () => {
