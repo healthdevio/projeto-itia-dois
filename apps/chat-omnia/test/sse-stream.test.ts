@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import type { ChatRequest } from '../src/types/chat-contracts.ts';
+import type { SseDiagnostic } from '../src/transport/rest/restChatDataSource.ts';
 import {
   createRestChatDataSource,
   RestApiError,
   SseProtocolError,
 } from '../src/transport/rest/restChatDataSource.ts';
 import { parseSseStream } from '../src/transport/sse/sse-parser.ts';
+import { getStreamFailureMessage } from '../src/transport/sse/stream-error-message.ts';
 import {
   appendAssistantDelta,
   ensureAssistantMessage,
@@ -91,6 +93,25 @@ describe('parser SSE do Chat Omnia', () => {
       events.push(event);
     }
     assert.deepEqual(events, []);
+  });
+});
+
+describe('mensagens de erro do fluxo SSE', () => {
+  it('diferencia timeout, falha de rede e rejeição de autenticação', () => {
+    assert.match(
+      getStreamFailureMessage(
+        new RestApiError('timeout', 408, null, 'timeout'),
+      ),
+      /não abriu a tempo/i,
+    );
+    assert.match(
+      getStreamFailureMessage(new RestApiError('network', 0, null, 'network')),
+      /não foi possível conectar/i,
+    );
+    assert.match(
+      getStreamFailureMessage(new RestApiError('unauthorized', 401)),
+      /não foi autorizada/i,
+    );
   });
 });
 
@@ -338,6 +359,7 @@ describe('ChatDataSource REST + SSE', () => {
   });
 
   it('times out when connection.opened is missing', async () => {
+    const diagnostics: SseDiagnostic[] = [];
     const pendingStream = new ReadableStream<Uint8Array>({
       pull() {
         return new Promise<void>(() => undefined);
@@ -346,6 +368,7 @@ describe('ChatDataSource REST + SSE', () => {
     const source = createRestChatDataSource({
       baseUrl: 'http://localhost:3000',
       timeoutMs: 5,
+      onSseDiagnostic: (event) => diagnostics.push(event),
       fetcher: async () =>
         new Response(pendingStream, {
           status: 200,
@@ -359,6 +382,10 @@ describe('ChatDataSource REST + SSE', () => {
         error instanceof RestApiError &&
         error.status === 408 &&
         error.code === 'timeout',
+    );
+    assert.equal(
+      diagnostics.some(({ event }) => event === 'sse.open.timeout'),
+      true,
     );
   });
 });
@@ -492,6 +519,221 @@ describe('ChatDataSource REST + SSE', () => {
     assert.equal(calls[0].headers.get('X-Request-Id'), request.request_id);
     assert.equal(calls[1].headers.get('Content-Type'), 'application/json');
     assert.equal(calls[1].headers.has('Authorization'), false);
+  });
+
+  it('registra os marcos do handshake sem registrar conteúdo da mensagem', async () => {
+    const diagnostics: SseDiagnostic[] = [];
+    const connectionId = 'diagnostic-connection';
+    const frames = [
+      eventFrame('connection.opened', {
+        connectionId,
+        requestId: request.request_id,
+      }),
+      messageEvent('diagnostic-conv', 'message.started', {
+        state: 'streaming',
+      }),
+      messageEvent('diagnostic-conv', 'message.delta', {
+        delta: 'segredo da resposta',
+      }),
+      messageEvent('diagnostic-conv', 'message.completed', {
+        state: 'success',
+        suggestions: [],
+        config: {
+          language: 'pt-BR',
+          tone: 'neutral',
+          response_length: 'standard',
+        },
+      }),
+    ].join('');
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      onSseDiagnostic: (entry) => diagnostics.push(entry),
+      fetcher: async (_input, init) => {
+        if (init?.method === 'GET') {
+          return new Response(streamFrom(encodedChunks(frames)), {
+            status: 200,
+          });
+        }
+        if (init?.method === 'POST') {
+          return Response.json(
+            {
+              success: true,
+              data: { connectionId, request_id: request.request_id },
+            },
+            { status: 202 },
+          );
+        }
+        return Response.json({ success: true });
+      },
+    });
+
+    await source.sendMessageStreaming(request, () => undefined);
+
+    assert.deepEqual(
+      diagnostics.map(({ event }) => event),
+      [
+        'sse.open.requested',
+        'sse.open.response_received',
+        'sse.event.received',
+        'sse.connection_opened.parsed',
+        'sse.connection_id.validated',
+        'sse.post.requested',
+        'sse.post.response_received',
+        'sse.event.received',
+        'sse.event.received',
+        'sse.event.received',
+      ],
+    );
+    assert.equal(
+      JSON.stringify(diagnostics).includes('segredo da resposta'),
+      false,
+    );
+    assert.equal(JSON.stringify(diagnostics).includes(request.message), false);
+  });
+
+  it('não envia POST se connectionId estiver ausente ou se requestId divergir', async () => {
+    for (const openedPayload of [
+      { connectionId: '' },
+      { connectionId: 'sse-mismatch', requestId: 'outro-request' },
+    ]) {
+      const methods: string[] = [];
+      const source = createRestChatDataSource({
+        baseUrl: 'http://localhost:3000',
+        fetcher: async (_input, init) => {
+          const method = init?.method ?? 'GET';
+          methods.push(method);
+          if (method === 'GET') {
+            return new Response(
+              streamFrom(
+                encodedChunks(eventFrame('connection.opened', openedPayload)),
+              ),
+              { status: 200 },
+            );
+          }
+          return Response.json({ success: true });
+        },
+      });
+
+      await assert.rejects(
+        source.sendMessageStreaming(request, () => undefined),
+        SseProtocolError,
+      );
+      assert.equal(methods.includes('POST'), false);
+      assert.equal(methods[0], 'GET');
+    }
+  });
+
+  it('não envia POST se o GET terminar antes de connection.opened', async () => {
+    const methods: string[] = [];
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher: async (_input, init) => {
+        methods.push(init?.method ?? 'GET');
+        return new Response(streamFrom(encodedChunks(': ping\n\n')), {
+          status: 200,
+        });
+      },
+    });
+
+    await assert.rejects(
+      source.sendMessageStreaming(request, () => undefined),
+      SseProtocolError,
+    );
+    assert.deepEqual(methods, ['GET']);
+  });
+
+  it('não envia POST quando o consumidor cancela durante a abertura', async () => {
+    const methods: string[] = [];
+    const controller = new AbortController();
+    let streamController!: ReadableStreamDefaultController<Uint8Array>;
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      fetcher: async (_input, init) => {
+        methods.push(init?.method ?? 'GET');
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(stream) {
+              streamController = stream;
+            },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const completion = source.sendMessageStreaming(
+      request,
+      () => undefined,
+      controller.signal,
+    );
+    streamController.enqueue(new TextEncoder().encode(': ping\n\n'));
+    controller.abort(new DOMException('cancelled', 'AbortError'));
+    await assert.rejects(completion);
+    assert.deepEqual(methods, ['GET']);
+  });
+
+  it('aguarda o frame connection.opened completo antes do POST e ignora heartbeat', async () => {
+    const connectionId = 'sse-delayed-open';
+    const conversationId = 'conv-delayed-open';
+    let streamController!: ReadableStreamDefaultController<Uint8Array>;
+    const calls: string[] = [];
+    const source = createRestChatDataSource({
+      baseUrl: 'http://localhost:3000',
+      timeoutMs: 2_000,
+      fetcher: async (_input, init) => {
+        const method = init?.method ?? 'GET';
+        calls.push(method);
+        if (method === 'GET') {
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                streamController = controller;
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        return Response.json(
+          {
+            success: true,
+            data: { connectionId, request_id: request.request_id },
+          },
+          { status: 202 },
+        );
+      },
+    });
+
+    const completion = source.sendMessageStreaming(request, () => undefined);
+    streamController.enqueue(
+      new TextEncoder().encode(
+        `event: connection.opened\ndata: {"connectionId":"${connectionId}",`,
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(calls, ['GET']);
+
+    streamController.enqueue(
+      new TextEncoder().encode(
+        `"requestId":"${request.request_id}"}\n\n: keep-alive\n\n${messageEvent(conversationId, 'message.started', { state: 'streaming' })}${messageEvent(conversationId, 'message.delta', { delta: 'ok' })}${messageEvent(
+          conversationId,
+          'message.completed',
+          {
+            state: 'success',
+            suggestions: [],
+            config: {
+              language: 'pt-BR',
+              tone: 'neutral',
+              response_length: 'standard',
+            },
+          },
+        )}`,
+      ),
+    );
+    streamController.close();
+
+    const result = await completion;
+    assert.deepEqual(calls, ['GET', 'POST', 'DELETE']);
+    assert.equal(result.ai_response, 'ok');
   });
 
   it('rejeita correlação SSE incompatível e fecha a conexão', async () => {

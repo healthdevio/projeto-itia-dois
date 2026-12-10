@@ -17,6 +17,7 @@ import { useChatData } from './hooks/useChatData';
 import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
 import { createChatDataSource } from './transport/createChatDataSource';
+import { getStreamFailureMessage } from './transport/sse/stream-error-message';
 import type {
   ChatRequest,
   ChatViewState,
@@ -250,9 +251,7 @@ function App() {
         markAssistantMessageIncomplete(previous ?? [], assistantMessageId),
       );
       setState(stateFromConversation('error'));
-      setStreamError(
-        'Não foi possível concluir a resposta. O trecho recebido está incompleto.',
-      );
+      setStreamError(getStreamFailureMessage(error));
       setRetryContent(trimmedContent);
     } finally {
       if (activeRequestRef.current === abortController) {
