@@ -23,10 +23,14 @@ export async function readChatCompletionStream(
   signal?: AbortSignal,
 ): Promise<string> {
   if (!response.body) {
-    throw new AIError(`${displayName} não retornou corpo de stream`, undefined, {
-      retryable: true,
-      code: 'empty_stream',
-    });
+    throw new AIError(
+      `${displayName} não retornou corpo de stream`,
+      undefined,
+      {
+        retryable: true,
+        code: 'empty_stream',
+      },
+    );
   }
 
   const reader = response.body.getReader();
@@ -83,7 +87,8 @@ export async function readChatCompletionStream(
         if (isCallerAbort(error, signal)) {
           throw createAbortError(error);
         }
-        const isTimeout = error instanceof Error && error.name === 'TimeoutError';
+        const isTimeout =
+          error instanceof Error && error.name === 'TimeoutError';
         const reason = isTimeout
           ? `tempo esgotado após ${timeoutMs}ms`
           : error instanceof Error

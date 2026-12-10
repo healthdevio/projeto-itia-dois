@@ -180,7 +180,8 @@ void describe('toChatMessages', () => {
       'pergunta',
       context({
         host_context: { current_page: '/clientes' },
-        knowledge_context: 'Trechos de conhecimento recuperados:\n[1] Doc\nTexto',
+        knowledge_context:
+          'Trechos de conhecimento recuperados:\n[1] Doc\nTexto',
         history_ids: ['h1'],
         relevant_memories: [
           {

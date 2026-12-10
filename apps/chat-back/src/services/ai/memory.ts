@@ -273,7 +273,7 @@ export async function avaliarEAtualizarMemoria(
       };
     }
 
-const categoria = normalizarCategoria(
+    const categoria = normalizarCategoria(
       avaliacao.categoria ?? avaliacao.category,
     );
     const importancia = normalizarImportancia(avaliacao.importancia);

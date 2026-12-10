@@ -74,7 +74,12 @@ export function createOpenAICompatibleProvider(
     maxTokens: number,
     signal?: AbortSignal,
   ): Promise<string> {
-    const response = await requestCompletion(messages, maxTokens, false, signal);
+    const response = await requestCompletion(
+      messages,
+      maxTokens,
+      false,
+      signal,
+    );
     const data = (await response.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string | null } }>;
     } | null;
