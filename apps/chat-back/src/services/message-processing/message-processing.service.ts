@@ -184,7 +184,6 @@ export class MessageProcessingService {
     onStarted?: OnStarted,
   ): Promise<MessageProcessingResult> {
     const chatConfig = this.resolveConfig(request.config);
-    
 
     this.throwIfAborted(signal);
 

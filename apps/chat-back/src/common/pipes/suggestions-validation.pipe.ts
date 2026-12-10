@@ -6,9 +6,10 @@ import {
 } from '../../models/suggestion.js';
 
 @Injectable()
-export class SuggestionsValidationPipe
-  implements PipeTransform<unknown, Suggestion[]>
-{
+export class SuggestionsValidationPipe implements PipeTransform<
+  unknown,
+  Suggestion[]
+> {
   transform(value: unknown): Suggestion[] {
     const result = validateSuggestions(value);
     if (!result.ok) {

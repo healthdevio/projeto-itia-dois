@@ -236,7 +236,7 @@ void describe('POST /api/messages · fluxo REST completo', () => {
     assert.deepEqual(transitionedToErrorFor, ['anonymous']);
   });
 
-void it('registra cancelamento sem quebra de linha nem formato controlado (#25)', async () => {
+  void it('registra cancelamento sem quebra de linha nem formato controlado (#25)', async () => {
     nextHandler = async () => {
       const error = new Error('Operação cancelada pelo cliente');
       error.name = 'AbortError';

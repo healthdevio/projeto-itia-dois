@@ -16,7 +16,9 @@ export class ConversationsController {
   async current(
     @Identity() identity: RequestIdentity,
   ): Promise<ApiResponse<ConversationView>> {
-    const view = await this.conversationsService.getCurrentView(identity.userId);
+    const view = await this.conversationsService.getCurrentView(
+      identity.userId,
+    );
     return { success: true, data: view };
   }
 

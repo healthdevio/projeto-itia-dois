@@ -6,9 +6,10 @@ import {
 import { ContractValidationError } from '../../models/contract-validation.js';
 
 @Injectable()
-export class ChatRequestValidationPipe
-  implements PipeTransform<unknown, ValidatedChatRequest>
-{
+export class ChatRequestValidationPipe implements PipeTransform<
+  unknown,
+  ValidatedChatRequest
+> {
   transform(value: unknown): ValidatedChatRequest {
     const result = validateChatRequest(value);
     if (!result.ok) {

@@ -34,10 +34,7 @@ export class MessagesController {
     @Body(ChatRequestValidationPipe) input: ValidatedChatRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponse<ChatResponse>> {
-    response.setHeader(
-      'X-Request-Id',
-      sanitizeHeaderValue(input.request_id),
-    );
+    response.setHeader('X-Request-Id', sanitizeHeaderValue(input.request_id));
 
     const abortController = new AbortController();
     const handleClose = () => {
