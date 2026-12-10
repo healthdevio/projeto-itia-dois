@@ -10,7 +10,7 @@ O provider propaga falhas assíncronas do callback, cancela a leitura quando uma
 
 ## Contrato e dependências
 
-Esta implementação utiliza o contrato interno existente do Chat Back (`AIProviderRequest.onDelta` e `signal`) e o provider NVIDIA existente. O provider Echo continua respondendo integralmente e não gera deltas. Não foi criada uma interface fictícia para a geração da Omnia IA nem um segundo emissor SSE. A integração com uma eventual interface pública separada da Omnia IA permanece condicionada à disponibilidade de um contrato implementado; ela não é simulada aqui.
+Esta implementação utiliza o contrato do Chat Back (`AIProviderRequest.onDelta` e `signal`) e os providers NVIDIA e Echo. O Echo emite deltas quando o callback está presente, dividindo o texto por pontos de código Unicode. A interface pública da Omnia IA (`streamAI`) adapta esse mesmo caminho; não cria outra engine de provider nem outro emissor SSE. `MessageProcessingService` consome o iterador quando há callback e repassa os fragmentos ao fluxo SSE existente.
 
 ## Verificações automatizadas
 
@@ -18,6 +18,5 @@ Foram adicionados testes para a ordem e preservação exata dos deltas, espera p
 
 ## Limitações
 
-- O provider Echo não oferece streaming progressivo.
-- A camada de provider NVIDIA é quem lê a origem; não há uma fonte pública de streaming da Omnia IA neste fluxo.
+- Echo e NVIDIA oferecem deltas pelo contrato de processamento; `streamAI` normaliza o consumo em um iterador público.
 - Sugestões são obtidas após a resposta principal e não fazem parte dos deltas.

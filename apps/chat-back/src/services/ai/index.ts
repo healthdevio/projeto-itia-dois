@@ -9,6 +9,8 @@ import {
 } from './provider.js';
 import { ProviderRouter } from './provider-router.js';
 import type { AIContext } from './context.js';
+import { AIError, isAbortError } from './error.js';
+import { getMaxResponseChars } from './limits.js';
 
 export { AIError } from './error.js';
 export {
@@ -58,6 +60,118 @@ export interface AIRequest {
 export interface AIResponse {
   response: string;
   suggestions: Suggestion[] | null;
+}
+
+export type AIStreamRequest = Omit<AIRequest, 'onDelta'>;
+
+export type AIStreamEvent =
+  | { type: 'delta'; index: number; text: string }
+  | { type: 'done'; result: AIResponse };
+
+interface StreamQueueEntry<T> {
+  value: T;
+  resolve: () => void;
+  reject: (error: unknown) => void;
+}
+
+interface StreamQueueWaiter<T> {
+  resolve: (result: IteratorResult<T>) => void;
+  reject: (error: unknown) => void;
+}
+
+function createStreamQueue<T>() {
+  let pending: StreamQueueEntry<T> | undefined;
+  let waiter: StreamQueueWaiter<T> | undefined;
+  let finished = false;
+  let failure: unknown;
+
+  return {
+    push(value: T): Promise<void> {
+      if (finished) {
+        return Promise.reject(
+          failure ??
+            new AIError('O consumidor encerrou o stream', undefined, {
+              code: 'abort',
+            }),
+        );
+      }
+
+      if (waiter) {
+        const current = waiter;
+        waiter = undefined;
+        current.resolve({ done: false, value });
+        return Promise.resolve();
+      }
+
+      if (pending) {
+        return Promise.reject(
+          new AIError('Contrapressão do stream violada', undefined, {
+            code: 'stream_queue_overflow',
+          }),
+        );
+      }
+
+      return new Promise<void>((resolve, reject) => {
+        pending = { value, resolve, reject };
+      });
+    },
+
+    next(): Promise<IteratorResult<T>> {
+      if (pending) {
+        const current = pending;
+        pending = undefined;
+        current.resolve();
+        return Promise.resolve({ done: false, value: current.value });
+      }
+
+      if (finished) {
+        return failure === undefined
+          ? Promise.resolve({ done: true, value: undefined })
+          : Promise.reject(failure);
+      }
+
+      return new Promise<IteratorResult<T>>((resolve, reject) => {
+        waiter = { resolve, reject };
+      });
+    },
+
+    finish(error?: unknown): void {
+      if (finished) return;
+      finished = true;
+      failure = error;
+
+      if (error !== undefined && pending) {
+        pending.reject(error);
+        pending = undefined;
+      }
+
+      if (waiter) {
+        const current = waiter;
+        waiter = undefined;
+        if (error === undefined) {
+          current.resolve({ done: true, value: undefined });
+        } else {
+          current.reject(error);
+        }
+      }
+    },
+  };
+}
+
+function createStreamAbortError(): AIError {
+  return new AIError('Geração cancelada pelo consumidor', undefined, {
+    code: 'abort',
+    retryable: false,
+  });
+}
+
+function normalizeStreamError(error: unknown, signal?: AbortSignal): AIError {
+  if (signal?.aborted || isAbortError(error)) return createStreamAbortError();
+  if (error instanceof AIError) return error;
+  return new AIError('Falha na geração da resposta da IA', undefined, {
+    code: 'provider_error',
+    retryable: false,
+  });
 }
 
 export function parseFallbackProviderNames(
@@ -158,4 +272,113 @@ export async function sendToAI(
     onDelta: request.onDelta,
     signal: request.signal,
   });
+}
+
+/**
+ * Fluxo pull-based da geração. O provider só avança depois que o consumidor
+ * solicita o próximo item; no máximo um fragmento fica aguardando esse pull.
+ */
+export function streamAI(
+  request: AIStreamRequest,
+  provider?: AIProvider,
+): AsyncGenerator<AIStreamEvent> {
+  return streamAIEvents(request, provider);
+}
+
+async function* streamAIEvents(
+  request: AIStreamRequest,
+  provider?: AIProvider,
+): AsyncGenerator<AIStreamEvent> {
+  if (request.signal?.aborted) throw createStreamAbortError();
+
+  const localController = new AbortController();
+  const signal = request.signal
+    ? AbortSignal.any([request.signal, localController.signal])
+    : localController.signal;
+  const queue = createStreamQueue<AIStreamEvent>();
+  const maxResponseChars = getMaxResponseChars();
+  const fragments: string[] = [];
+  let responseChars = 0;
+  let index = 0;
+  let producerFinished = false;
+  let doneDelivered = false;
+
+  const emitDelta = async (text: string): Promise<void> => {
+    if (signal.aborted) throw createStreamAbortError();
+    if (typeof text !== 'string') {
+      throw new AIError('O provider emitiu um fragmento inválido', undefined, {
+        code: 'invalid_stream_fragment',
+      });
+    }
+
+    responseChars += text.length;
+    if (responseChars > maxResponseChars) {
+      throw new AIError('Resposta excedeu AI_MAX_RESPONSE_CHARS', undefined, {
+        code: 'response_too_large',
+      });
+    }
+
+    fragments.push(text);
+    await queue.push({ type: 'delta', index: index++, text });
+  };
+
+  const handleAbort = () => queue.finish(createStreamAbortError());
+  signal.addEventListener('abort', handleAbort, { once: true });
+
+  const producer = (async () => {
+    try {
+      const result = await sendToAI(
+        {
+          ...request,
+          onDelta: emitDelta,
+          signal,
+        },
+        provider,
+      );
+
+      if (signal.aborted) throw createStreamAbortError();
+
+      let streamedText = fragments.join('');
+      if (index === 0 && result.response.length > 0) {
+        await emitDelta(result.response);
+        streamedText = result.response;
+      }
+
+      if (streamedText !== result.response) {
+        throw new AIError(
+          'O texto acumulado do stream diverge do resultado final',
+          undefined,
+          { code: 'stream_result_mismatch' },
+        );
+      }
+
+      await queue.push({ type: 'done', result });
+      producerFinished = true;
+      queue.finish();
+    } catch (error) {
+      producerFinished = true;
+      queue.finish(normalizeStreamError(error, signal));
+    }
+  })();
+
+  try {
+    while (true) {
+      const next = await queue.next();
+      if (next.done) return;
+      if (next.value.type === 'done') {
+        doneDelivered = true;
+        signal.removeEventListener('abort', handleAbort);
+        yield next.value;
+        return;
+      }
+      yield next.value;
+    }
+  } finally {
+    signal.removeEventListener('abort', handleAbort);
+    if (!doneDelivered && !producerFinished && !signal.aborted) {
+      localController.abort();
+    }
+    if (!producerFinished) queue.finish(createStreamAbortError());
+    void producer.catch(() => undefined);
+  }
 }

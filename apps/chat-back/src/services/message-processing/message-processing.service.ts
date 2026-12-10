@@ -22,12 +22,14 @@ import {
 } from '../../repositories/suggestion-repository.js';
 import {
   AIError,
+  streamAI,
   avaliarEAtualizarMemoria,
   buildContext,
   injetarMemoriasNoContexto,
   recuperarMemoriaRelevante,
   sendToAI,
   withHostContext,
+  type AIResponse,
 } from '../ai/index.js';
 import type { AIProvider } from '../ai/provider.js';
 import { isHostContextEnabled } from '../host/host-context.config.js';
@@ -318,17 +320,36 @@ export class MessageProcessingService {
       knowledge_context: aiResponse.knowledgeContext ?? '',
     };
 
-    const provedorResposta = await sendToAI(
-      {
-        message,
-        context: contextoComConhecimento,
-        config: chatConfig,
-        tenant,
-        onDelta,
-        signal,
-      },
-      this.aiProvider,
-    );
+    const aiRequest = {
+      message,
+      context: contextoComConhecimento,
+      config: chatConfig,
+      tenant,
+      signal,
+    };
+    let provedorResposta: AIResponse;
+    if (onDelta) {
+      let resultadoFinal: AIResponse | undefined;
+      for await (const evento of streamAI(aiRequest, this.aiProvider)) {
+        if (evento.type === 'delta') {
+          await onDelta(evento.text);
+        } else {
+          resultadoFinal = evento.result;
+        }
+      }
+      if (!resultadoFinal) {
+        throw new AIError(
+          'O stream da IA terminou sem evento final',
+          undefined,
+          {
+            code: 'stream_missing_done',
+          },
+        );
+      }
+      provedorResposta = resultadoFinal;
+    } else {
+      provedorResposta = await sendToAI(aiRequest, this.aiProvider);
+    }
 
     const aiMessage: Message = {
       message_id: `${message.message_id}-ai`,

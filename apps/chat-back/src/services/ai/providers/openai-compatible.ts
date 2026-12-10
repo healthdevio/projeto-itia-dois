@@ -14,6 +14,7 @@ import {
   toSuggestionPrompt,
 } from '../prompt.js';
 import { resolvePrompt } from '../prompts.js';
+import { getMaxResponseChars, getStreamIdleTimeoutMs } from '../limits.js';
 import type {
   AIProvider,
   AIProviderRequest,
@@ -44,15 +45,21 @@ interface OpenAICompatibleConfig {
   model: string;
   maxTokens: number;
   timeoutMs: number;
+  streamIdleTimeoutMs: number;
+  maxResponseChars: number;
+  ignoreConfig: boolean;
   noSuggestions: boolean;
   apiKeyEnvName: string;
 }
 
 interface ChatCompletionStreamChunk {
   choices?: Array<{
+    finish_reason?: string | null;
+    index?: number;
     delta?: { content?: string | null };
     message?: { content?: string | null };
   }>;
+  usage?: unknown;
 }
 
 function parsePositiveInt(
@@ -108,6 +115,7 @@ function loadConfig(
   const noSuggestions =
     env.AI_NO_SUGGESTIONS === '1' ||
     env.AI_NO_SUGGESTIONS?.toLowerCase() === 'true';
+  const ignoreConfig = env.AI_IGNORE_CONFIG === '1';
 
   return {
     apiKey,
@@ -115,26 +123,34 @@ function loadConfig(
     model,
     maxTokens,
     timeoutMs,
+    streamIdleTimeoutMs: getStreamIdleTimeoutMs(env),
+    maxResponseChars: getMaxResponseChars(env),
+    ignoreConfig,
     noSuggestions,
     apiKeyEnvName,
   };
 }
 
+interface RequestSignals {
+  signal: AbortSignal;
+  timeoutSignal: AbortSignal;
+}
+
 function combineAbortSignals(
   timeoutMs: number,
   signal?: AbortSignal,
-): AbortSignal {
+): RequestSignals {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  if (!signal) return timeoutSignal;
-  if (signal.aborted) return signal;
-  return AbortSignal.any([timeoutSignal, signal]);
+  if (!signal) return { signal: timeoutSignal, timeoutSignal };
+  if (signal.aborted) return { signal, timeoutSignal };
+  return { signal: AbortSignal.any([timeoutSignal, signal]), timeoutSignal };
 }
 
 function isCallerAbort(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
-  if (!(error instanceof Error)) return false;
   return (
-    error.name === 'AbortError' ||
+    !!error &&
+    typeof error === 'object' &&
     (error as { code?: unknown }).code === 'abort'
   );
 }
@@ -152,11 +168,14 @@ function classifyFetchFailure(
   error: unknown,
   timeoutMs: number,
   signal?: AbortSignal,
+  timeoutSignal?: AbortSignal,
 ): AIError {
   if (isCallerAbort(error, signal)) {
     return createAbortError(error);
   }
-  const isTimeout = error instanceof Error && error.name === 'TimeoutError';
+  const isTimeout =
+    timeoutSignal?.aborted === true ||
+    (error instanceof Error && error.name === 'TimeoutError');
   const reason = isTimeout
     ? `tempo esgotado após ${timeoutMs}ms`
     : error instanceof Error
@@ -178,14 +197,40 @@ async function buildHttpError(
   displayName: string,
   response: Response,
 ): Promise<AIError> {
-  const errorBody = await response.text().catch(() => '');
-  const detail = errorBody.trim().slice(0, 300);
+  await response.body?.cancel().catch(() => undefined);
   const retryAfter = response.headers.get('retry-after')?.trim() || undefined;
   return new AIError(
-    `${displayName} respondeu HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
+    `${displayName} respondeu HTTP ${response.status}`,
     response.status,
     retryAfter ? { retryAfter } : undefined,
   );
+}
+
+function findSseFrameEnd(value: string): { start: number; end: number } | null {
+  let previousLineStart = -1;
+  let previousLineEnd = -1;
+
+  for (let index = 0; index < value.length;) {
+    const character = value[index];
+    if (character !== '\r' && character !== '\n') {
+      previousLineStart = -1;
+      previousLineEnd = -1;
+      index += 1;
+      continue;
+    }
+
+    if (character === '\r' && index + 1 === value.length) return null;
+    const end =
+      character === '\r' && value[index + 1] === '\n' ? index + 2 : index + 1;
+    if (previousLineEnd === index) {
+      return { start: previousLineStart, end };
+    }
+    previousLineStart = index;
+    previousLineEnd = end;
+    index = end;
+  }
+
+  return null;
 }
 
 export function createOpenAICompatibleProvider(
@@ -202,7 +247,7 @@ export function createOpenAICompatibleProvider(
     maxTokens: number,
     signal?: AbortSignal,
   ): Promise<string> {
-    const combinedSignal = combineAbortSignals(config.timeoutMs, signal);
+    const requestSignals = combineAbortSignals(config.timeoutMs, signal);
     let response: Response;
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -218,10 +263,16 @@ export function createOpenAICompatibleProvider(
           max_tokens: maxTokens,
           stream: false,
         }),
-        signal: combinedSignal,
+        signal: requestSignals.signal,
       });
     } catch (error) {
-      throw classifyFetchFailure(displayName, error, config.timeoutMs, signal);
+      throw classifyFetchFailure(
+        displayName,
+        error,
+        config.timeoutMs,
+        signal,
+        requestSignals.timeoutSignal,
+      );
     }
 
     if (!response.ok) {
@@ -247,7 +298,7 @@ export function createOpenAICompatibleProvider(
     onDelta?: (delta: string) => void | Promise<void>,
     signal?: AbortSignal,
   ): Promise<string> {
-    const combinedSignal = combineAbortSignals(config.timeoutMs, signal);
+    const requestSignals = combineAbortSignals(config.timeoutMs, signal);
     let response: Response;
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -263,10 +314,16 @@ export function createOpenAICompatibleProvider(
           max_tokens: maxTokens,
           stream: true,
         }),
-        signal: combinedSignal,
+        signal: requestSignals.signal,
       });
     } catch (error) {
-      throw classifyFetchFailure(displayName, error, config.timeoutMs, signal);
+      throw classifyFetchFailure(
+        displayName,
+        error,
+        config.timeoutMs,
+        signal,
+        requestSignals.timeoutSignal,
+      );
     }
 
     if (!response.ok) {
@@ -275,7 +332,7 @@ export function createOpenAICompatibleProvider(
 
     if (!response.body) {
       throw new AIError(
-        `${displayName} não retornou corpo de stream`,
+        `${displayName} retornou corpo de stream vazio`,
         undefined,
         {
           retryable: true,
@@ -287,53 +344,231 @@ export function createOpenAICompatibleProvider(
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
-    let fullContent = '';
+    const contentParts: string[] = [];
+    let responseChars = 0;
     let streamDone = false;
     let readerDone = false;
+    let finishReasonSeen = false;
 
-    const processLine = async (line: string): Promise<void> => {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) return;
-      const payload = trimmed.slice(5).trim();
+    const processFrame = async (frame: string): Promise<void> => {
+      const data: string[] = [];
+      for (const line of frame.split(/\r\n|\r|\n/)) {
+        if (!line || line.startsWith(':')) continue;
+        if (line.startsWith('data:')) {
+          data.push(line.slice(5).replace(/^ /, ''));
+        }
+      }
+      if (data.length === 0) return;
+
+      const payload = data.join('\n').trim();
       if (payload === '[DONE]') {
         streamDone = true;
         return;
       }
-      let chunk: ChatCompletionStreamChunk;
+
+      let parsed: unknown;
       try {
-        chunk = JSON.parse(payload) as ChatCompletionStreamChunk;
+        parsed = JSON.parse(payload) as unknown;
       } catch {
-        return;
+        // Compatibilidade com provedores que encerram cada linha data: sem
+        // a linha vazia exigida pelo formato SSE.
+        if (data.length > 1) {
+          const individualPayloads = data.map((item) => item.trim());
+          if (
+            individualPayloads.every(
+              (item) => item === '[DONE]' || isJsonObject(item),
+            )
+          ) {
+            for (const item of individualPayloads) {
+              await processFrame(`data: ${item}`);
+              if (streamDone) break;
+            }
+            return;
+          }
+        }
+        throw new AIError(
+          `${displayName} retornou JSON de stream inválido`,
+          undefined,
+          {
+            retryable: false,
+            code: 'invalid_stream_payload',
+          },
+        );
       }
-      const deltaContent = chunk.choices?.[0]?.delta?.content;
-      if (typeof deltaContent !== 'string' || deltaContent === '') return;
-      fullContent += deltaContent;
-      if (!signal?.aborted) await onDelta?.(deltaContent);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new AIError(
+          `${displayName} retornou evento de stream inválido`,
+          undefined,
+          {
+            retryable: false,
+            code: 'invalid_stream_payload',
+          },
+        );
+      }
+
+      const chunk = parsed as ChatCompletionStreamChunk;
+      if (chunk.choices === undefined && chunk.usage !== undefined) return;
+      if (!Array.isArray(chunk.choices)) {
+        throw new AIError(
+          `${displayName} retornou escolhas de stream inválidas`,
+          undefined,
+          {
+            retryable: false,
+            code: 'invalid_stream_payload',
+          },
+        );
+      }
+      if (chunk.choices.length === 0) return;
+
+      const choice = chunk.choices[0];
+      if (!choice || typeof choice !== 'object') {
+        throw new AIError(
+          `${displayName} retornou escolha de stream inválida`,
+          undefined,
+          {
+            retryable: false,
+            code: 'invalid_stream_payload',
+          },
+        );
+      }
+
+      const finishReason = choice.finish_reason;
+      if (
+        finishReason !== undefined &&
+        finishReason !== null &&
+        typeof finishReason !== 'string'
+      ) {
+        throw new AIError(
+          `${displayName} retornou finish_reason inválido`,
+          undefined,
+          {
+            retryable: false,
+            code: 'invalid_stream_payload',
+          },
+        );
+      }
+
+      const deltaContent = choice.delta?.content;
+      if (
+        deltaContent !== undefined &&
+        deltaContent !== null &&
+        typeof deltaContent !== 'string'
+      ) {
+        throw new AIError(`${displayName} retornou delta inválido`, undefined, {
+          retryable: false,
+          code: 'invalid_stream_payload',
+        });
+      }
+      if (finishReasonSeen && deltaContent) {
+        throw new AIError(
+          `${displayName} enviou conteúdo após finish_reason`,
+          undefined,
+          {
+            retryable: false,
+            code: 'content_after_finish',
+          },
+        );
+      }
+
+      if (typeof deltaContent === 'string' && deltaContent.length > 0) {
+        responseChars += deltaContent.length;
+        if (responseChars > config.maxResponseChars) {
+          throw new AIError(
+            'Resposta excedeu AI_MAX_RESPONSE_CHARS',
+            undefined,
+            {
+              retryable: false,
+              code: 'response_too_large',
+            },
+          );
+        }
+        contentParts.push(deltaContent);
+        if (requestSignals.signal.aborted) {
+          throw createAbortError();
+        }
+        await onDelta?.(deltaContent);
+      }
+
+      if (typeof finishReason === 'string' && finishReason.length > 0) {
+        finishReasonSeen = true;
+      }
     };
+
+    const readWithIdleTimeout = async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let idleError: AIError | undefined;
+      const idleTimeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          idleError = new AIError(
+            `Stream do ${displayName} excedeu o tempo de inatividade`,
+            undefined,
+            { retryable: true, code: 'idle_timeout' },
+          );
+          reject(idleError);
+          void reader.cancel(idleError).catch(() => undefined);
+        }, config.streamIdleTimeoutMs);
+      });
+
+      try {
+        const result = await Promise.race([reader.read(), idleTimeout]);
+        if (idleError) throw idleError;
+        return result;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    const cancelOnAbort = () => {
+      void reader.cancel().catch(() => undefined);
+    };
+    requestSignals.signal.addEventListener('abort', cancelOnAbort, {
+      once: true,
+    });
 
     try {
       while (!streamDone && !readerDone) {
-        if (signal?.aborted) {
-          throw createAbortError();
-        }
+        if (signal?.aborted) throw createAbortError();
+
         let value: Uint8Array | undefined;
-        let done = false;
         try {
-          ({ value, done } = await reader.read());
+          const read = await readWithIdleTimeout();
+          value = read.value;
+          readerDone = read.done;
         } catch (error) {
+          if (signal?.aborted) throw createAbortError(error);
+          if (requestSignals.timeoutSignal.aborted) {
+            throw new AIError(
+              `Tempo limite de ${config.timeoutMs}ms excedido`,
+              undefined,
+              {
+                retryable: true,
+                code: 'timeout',
+              },
+            );
+          }
+          if (error instanceof AIError) throw error;
           throw classifyFetchFailure(
             displayName,
             error,
             config.timeoutMs,
             signal,
+            requestSignals.timeoutSignal,
           );
         }
-        readerDone = done;
+
         if (value) {
           buffer += decoder.decode(value, { stream: true });
+          let boundary = findSseFrameEnd(buffer);
+          while (boundary) {
+            const frame = buffer.slice(0, boundary.start);
+            buffer = buffer.slice(boundary.end);
+            await processFrame(frame);
+            if (streamDone) break;
+            boundary = findSseFrameEnd(buffer);
+          }
           if (buffer.length > MAX_SSE_BUFFER_CHARS) {
             throw new AIError(
-              `${displayName} excedeu o limite de buffer do stream SSE`,
+              `${displayName} excedeu o limite de buffer do stream`,
               undefined,
               {
                 retryable: false,
@@ -341,36 +576,39 @@ export function createOpenAICompatibleProvider(
               },
             );
           }
-          let newlineIndex: number;
-          while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
-            const line = buffer.slice(0, newlineIndex);
-            buffer = buffer.slice(newlineIndex + 1);
-            await processLine(line);
-            if (streamDone) break;
-          }
         }
       }
+
       buffer += decoder.decode();
-      if (!streamDone && buffer.length > 0) await processLine(buffer);
-    } catch (error) {
-      if (isCallerAbort(error, signal)) {
-        throw createAbortError(error);
+      if (!streamDone && buffer.length > 0) {
+        await processFrame(buffer);
       }
+      if (!streamDone) {
+        throw new AIError(
+          `${displayName} encerrou o stream antes de [DONE]`,
+          undefined,
+          {
+            retryable: true,
+            code: 'stream_incomplete',
+          },
+        );
+      }
+    } catch (error) {
+      if (signal?.aborted) throw createAbortError(error);
       throw error;
     } finally {
-      if (!readerDone) {
-        await reader.cancel().catch(() => undefined);
-      }
+      requestSignals.signal.removeEventListener('abort', cancelOnAbort);
+      if (!readerDone) await reader.cancel().catch(() => undefined);
       reader.releaseLock();
     }
 
+    const fullContent = contentParts.join('');
     if (!fullContent.trim()) {
       throw new AIError(`${displayName} retornou stream vazio`, undefined, {
         retryable: true,
         code: 'empty_stream',
       });
     }
-
     return fullContent;
   }
 
@@ -386,7 +624,7 @@ export function createOpenAICompatibleProvider(
         [
           {
             role: 'user',
-            content: toSuggestionPrompt(prompt, reply, template),
+            content: toSuggestionPrompt(reply, prompt, template),
           },
         ],
         SUGGESTIONS_MAX_TOKENS,
@@ -421,6 +659,7 @@ export function createOpenAICompatibleProvider(
         input.context,
         chatConfig,
         template,
+        config.ignoreConfig,
       );
       const signal = input.signal;
       const onDelta = input.onDelta;
@@ -450,4 +689,13 @@ export function createOpenAICompatibleProvider(
       };
     },
   };
+}
+
+function isJsonObject(value: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
 }

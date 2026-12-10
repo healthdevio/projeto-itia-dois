@@ -35,6 +35,8 @@ existir; a stack Docker define `80`). Para rodar localmente sem NVIDIA, use
 | `NVIDIA_BASE_URL`              | não          | `https://integrate.api.nvidia.com/v1`   | Endpoint compatível com OpenAI                                 |
 | `NVIDIA_TIMEOUT_MS`            | não          | `300000`                                | Timeout por chamada ao provider                                |
 | `NVIDIA_MAX_TOKENS`            | não          | `400`                                   | Teto de tokens da resposta                                     |
+| `AI_STREAM_IDLE_TIMEOUT_MS`    | não          | `30000`                                 | Limite de inatividade entre leituras do stream                 |
+| `AI_MAX_RESPONSE_CHARS`        | não          | `1000000`                               | Limite do texto acumulado da resposta                          |
 | `OPENAI_API_KEY`               | com `openai` | —                                       | Chave da API do provedor OpenAI-compatible                     |
 | `OPENAI_MODEL`                 | não          | `gpt-4o-mini`                           | Modelo usado no provedor OpenAI-compatible                     |
 | `OPENAI_BASE_URL`              | não          | `https://api.openai.com/v1`             | Endpoint compatível com OpenAI                                 |
