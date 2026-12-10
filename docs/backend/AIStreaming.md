@@ -73,18 +73,21 @@ etapa.
 
 ## Composição pelo Back-end
 
-O chamador pode consumir os deltas e encaminhá-los ao transporte. Só depois de
-receber `done` deve persistir `result.response` uma vez, junto às sugestões.
-Hoje `MessageProcessingService.processMessage` continua usando `sendToAI`,
-persiste a mensagem do usuário antes da geração e salva a resposta completa
-após a geração e a etapa de sugestões. Em erro ou cancelamento, a mensagem do
-usuário já persistida permanece e a resposta do assistente não é gravada; o
-serviço registra a transição de conversa para erro quando aplicável.
+`MessageProcessingService.processMessage` mantém a assinatura existente. Quando
+recebe `onDelta`, consome `streamAI`, encaminha cada `delta.text` ao callback e
+usa o resultado de `done` para continuar o processamento. Sem callback, a rota
+REST segue usando `sendToAI` completo. O `ProviderRouter` continua no caminho,
+pois `streamAI` delega a geração a `sendToAI`.
 
-`streamAI` não altera esse fluxo nem oferece persistência incremental. Criar
-uma contraparte de streaming no `MessageProcessingService`, mapear eventos para
-SSE, gerir estado da conexão e decidir a política de persistência/cancelamento
-é trabalho do Back-end, fora desta interface.
+A mensagem do usuário é persistida antes da geração. Só depois de receber
+`done` o serviço persiste uma vez a resposta completa e processa sugestões. Em
+erro ou cancelamento, a mensagem do usuário permanece e a resposta do assistente
+não é gravada; a política de estados e o tratamento do canal continuam nos
+serviços atuais do Back-end. Não há persistência de fragmentos parciais.
+
+O `SseService` existente continua responsável pelo transporte e consome o
+callback de `processMessage`; não é necessário criar outro endpoint nem uma
+segunda implementação de persistência/estado. A camada de IA não serializa SSE.
 
 ## Verificação manual opcional com NVIDIA
 

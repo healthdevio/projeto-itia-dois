@@ -25,39 +25,39 @@
   documentação, mas não era aplicado por `toChatMessages`; foi conectado ao
   código nesta task para alinhar comportamento e documentação.
 - `MessageProcessingService.processMessage` grava a mensagem do usuário antes
-  da geração e grava a resposta do assistente após `sendToAI` retornar resposta
-  completa e sugestões. Em erro/cancelamento, a mensagem do usuário permanece,
-  sem resposta persistida; o estado pode ir para `error`.
+  da geração e grava a resposta do assistente após o resultado final e as
+  sugestões. Em erro/cancelamento, a mensagem do usuário permanece, sem
+  resposta persistida; os serviços atuais controlam a transição para `error`.
 - Os testes existentes usam provider/fetch simulados e chaves fictícias; não
   fazem chamada real à API. Nenhuma chamada NVIDIA real foi feita nesta task.
-- Divergência de docs/código adicional: documentos das tasks 23–24 descrevem
-  callback progressivo no processamento, mas não havia contrato público
-  independente de transporte. Esta task adiciona `streamAI` sem modificar
-  controllers, endpoints, SSE ou `processMessage`.
+- Divergência de docs/código adicional: task 23 dizia que Echo não emitia
+  deltas. Esta task agora implementa isso. O fluxo SSE existente já consumia
+  `onDelta`; a integração atual usa `streamAI` dentro de `processMessage` sem
+  mudar sua assinatura ou alterar controllers/endpoints.
 
 ## Alteração e escopo remanescente
 
 Foi exposto `streamAI` como iterador tipado e pull-based. `echo` gera fragmentos
 por pontos de código Unicode; NVIDIA lê SSE incremental com `TextDecoder`,
 validando payload, `[DONE]`, timeout ocioso e limite de caracteres. O fluxo
-completo `sendToAI` não teve assinatura alterada. O contrato e o uso pelo
-Back-end estão em [AIStreaming.md](AIStreaming.md).
+completo `sendToAI` não teve assinatura alterada. Quando `processMessage`
+recebe callback, consome `streamAI` e encaminha os deltas para a integração SSE
+existente; sem callback, REST continua na geração completa. O `ProviderRouter`
+permanece no fluxo. A ordem dos argumentos de sugestão também foi corrigida.
 
-Não foi implementada contraparte em `MessageProcessingService`, transporte
-SSE, emissão de eventos, estado da conexão ou persistência progressiva. Esses
-itens devem ser compostos na task do Back-end; persistir somente após `done`
-mantém uma resposta final única, e a política para mensagem do usuário em caso
-de cancelamento continua sendo a atual.
+O fluxo SSE já existente continua cuidando do transporte e estado. A resposta
+é persistida uma vez após `done`; a mensagem do usuário permanece em caso de
+cancelamento, conforme a política atual. O contrato está em
+[AIStreaming.md](AIStreaming.md).
 
 ## Validação
 
-Registrar aqui os resultados efetivamente executados antes do commit:
-
-- Baseline em `origin/develop`: `npm test` — 316 testes, 72 suítes aprovadas.
-- Resultado final: `npm test` — 325 testes, 73 suítes aprovadas (baseline
-  316/72); `npm run typecheck`, `npm run lint`, `npm run test:e2e` (1 teste),
+- Branch atualizada por rebase sobre `origin/develop` em `933471e9` (contém
+  `c96783a5`); rebase sem conflitos textuais.
+- Baseline antes da implementação: `npm test` — 316 testes, 72 suítes.
+- Após rebase e correções: `npm test` — 325 testes, 73 suítes aprovadas;
+  `npm run typecheck`, `npm run lint`, `npm run test:e2e` (1 teste),
   `npm run build`, `npm run format:check` e `git diff --check` passaram. Lint
-  mantém cinco avisos preexistentes em outros testes; nenhum aviso está nos
-  arquivos de produção ou no novo teste de contrato.
+  reporta sete avisos em testes existentes; o comando retorna sucesso.
 - API real da NVIDIA: não validada. O teste manual opcional está em
   [AIStreaming.md](AIStreaming.md) e deve ser executado localmente com opt-in.

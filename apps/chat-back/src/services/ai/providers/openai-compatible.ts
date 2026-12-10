@@ -624,7 +624,7 @@ export function createOpenAICompatibleProvider(
         [
           {
             role: 'user',
-            content: toSuggestionPrompt(prompt, reply, template),
+            content: toSuggestionPrompt(reply, prompt, template),
           },
         ],
         SUGGESTIONS_MAX_TOKENS,

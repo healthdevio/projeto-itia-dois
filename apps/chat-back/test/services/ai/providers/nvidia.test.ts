@@ -242,13 +242,20 @@ void describe('provider nvidia', () => {
   void it('inclui sugestões no resultado final e tolera falha na segunda chamada', async (t) => {
     let calls = 0;
     let failSuggestions = false;
-    t.mock.method(globalThis, 'fetch', async () => {
+    let suggestionPrompt = '';
+    t.mock.method(globalThis, 'fetch', async (_input, init?: RequestInit) => {
       calls += 1;
       if (calls === 1) {
         return new Response(
           'data: {"choices":[{"delta":{"content":"Resposta"}}]}\n\ndata: [DONE]\n\n',
           { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         );
+      }
+      if (typeof init?.body === 'string') {
+        const requestBody = JSON.parse(init.body) as {
+          messages?: { content?: string }[];
+        };
+        suggestionPrompt = requestBody.messages?.[0]?.content ?? '';
       }
       if (failSuggestions) throw new TypeError('suggestions unavailable');
       return new Response(
@@ -269,6 +276,10 @@ void describe('provider nvidia', () => {
     });
     assert.equal(result.response, 'Resposta');
     assert.equal(result.suggestions?.[0]?.text, 'Pergunta seguinte?');
+    assert.ok(
+      suggestionPrompt.indexOf('"Resposta"') < suggestionPrompt.indexOf('"oi"'),
+      'o prompt deve identificar a resposta antes da pergunta original',
+    );
     assert.equal(calls, 2);
 
     calls = 0;
