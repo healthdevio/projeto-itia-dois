@@ -1,3 +1,8 @@
+import {
+  validateChatResponse,
+  type ChatResponse,
+} from '../../models/chat-response.js';
+import { InvalidChatResponseError } from '../../common/exceptions/domain-exceptions.js';
 import { Injectable, Optional } from '@nestjs/common';
 import type { ChatConfig } from '../../models/chat-config.js';
 import type { ChatRequest } from '../../models/chat-request.js';
@@ -179,6 +184,7 @@ export class MessageProcessingService {
     onStarted?: OnStarted,
   ): Promise<MessageProcessingResult> {
     const chatConfig = this.resolveConfig(request.config);
+    
 
     this.throwIfAborted(signal);
 
@@ -359,6 +365,47 @@ export class MessageProcessingService {
       config: chatConfig,
       conversation_id: conversation.id,
     };
+  }
+
+  async processRestMessage(
+    userId: string,
+    request: ChatRequest,
+    tenant?: string,
+    signal?: AbortSignal,
+  ): Promise<ChatResponse> {
+    try {
+      const result = await this.processMessage(
+        userId,
+        request,
+        tenant,
+        undefined,
+        signal,
+      );
+
+      const candidateResponse: ChatResponse = {
+        request_id: request.request_id,
+        conversation_id: result.conversation_id,
+        message_id: result.message_id,
+        ai_response: result.ai_response,
+        state: result.state,
+        suggestions: result.suggestions,
+        config: result.config,
+      };
+
+      const responseValidation = validateChatResponse(candidateResponse);
+      if (!responseValidation.ok) {
+        throw new InvalidChatResponseError(
+          responseValidation.issues,
+          userId,
+          request.request_id.length,
+        );
+      }
+
+      return responseValidation.data;
+    } catch (error) {
+      await this.transitionToError(userId);
+      throw error;
+    }
   }
 
   /**

@@ -4,6 +4,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Inject,
   Logger,
   Param,
@@ -13,12 +15,10 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Identity } from '../common/decorators/identity.decorator.js';
+import { ChatRequestValidationPipe } from '../common/pipes/chat-request-validation.pipe.js';
 import type { RequestIdentity } from '../middleware/identity.js';
 import type { ApiResponse } from '../models/api-response.js';
-import {
-  validateChatRequest,
-  type ChatRequest,
-} from '../models/chat-request.js';
+import type { ValidatedChatRequest } from '../models/chat-request.js';
 import type { ChatResponse } from '../models/chat-response.js';
 import { SseResponseChannel } from '../services/sse/channel.js';
 import { SseService } from '../services/sse/sse.service.js';
@@ -87,75 +87,37 @@ export class SseController {
     @Identity() identity: RequestIdentity,
     @Param('connectionId') connectionId: string,
     @Req() request: Request,
-    @Res() response: Response,
-  ): Response {
-    const { userId, tenantId } = identity;
+    @Res({ passthrough: true }) response: Response,
+  ): ApiResponse<{ connectionId: string }> {
     const rawRequestId = request.header('x-request-id')?.trim();
     if (rawRequestId) {
       response.setHeader('X-Request-Id', sanitizeHeaderValue(rawRequestId));
     }
 
-    const access = this.sseService.assertConnectionAccess(
+    this.sseService.requireConnectionAccess(
       connectionId,
-      userId,
-      tenantId,
+      identity.userId,
+      identity.tenantId,
     );
-    if (!access.ok) {
-      const status = access.error.code === 'CONNECTION_NOT_OWNER' ? 403 : 404;
-      const body: ApiResponse = {
-        success: false,
-        error:
-          access.error.code === 'CONNECTION_NOT_OWNER'
-            ? 'Conexão SSE não pertence a este usuário'
-            : 'Conexão SSE não encontrada ou já encerrada',
-      };
-      return response.status(status).json(body);
-    }
-
     this.sseService.closeConnection(connectionId);
-    const body: ApiResponse<{ connectionId: string }> = {
+
+    return {
       success: true,
       data: { connectionId },
     };
-    return response.status(200).json(body);
   }
 
   @Post(':connectionId/message')
+  @HttpCode(HttpStatus.ACCEPTED)
   sendMessage(
     @Identity() identity: RequestIdentity,
     @Param('connectionId') connectionId: string,
-    @Body() parsed: unknown,
-    @Res() response: Response,
-  ): Response {
+    @Body(ChatRequestValidationPipe) chatRequest: ValidatedChatRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): ApiResponse<{ connectionId: string; request_id: string }> {
     const { userId, tenantId } = identity;
 
-    const access = this.sseService.assertConnectionAccess(
-      connectionId,
-      userId,
-      tenantId,
-    );
-    if (!access.ok) {
-      const status = access.error.code === 'CONNECTION_NOT_OWNER' ? 403 : 404;
-      const body: ApiResponse = {
-        success: false,
-        error:
-          access.error.code === 'CONNECTION_NOT_OWNER'
-            ? 'Conexão SSE não pertence a este usuário'
-            : 'Conexão SSE não encontrada ou já encerrada',
-      };
-      return response.status(status).json(body);
-    }
-
-    const requestValidation = validateChatRequest(parsed);
-    if (!requestValidation.ok) {
-      const body: ApiResponse = {
-        success: false,
-        error: requestValidation.error,
-      };
-      return response.status(400).json(body);
-    }
-
-    const chatRequest: ChatRequest = requestValidation.data;
+    this.sseService.requireConnectionAccess(connectionId, userId, tenantId);
     response.setHeader(
       'X-Request-Id',
       sanitizeHeaderValue(chatRequest.request_id),
@@ -189,10 +151,9 @@ export class SseController {
         );
       });
 
-    const body: ApiResponse<{ connectionId: string; request_id: string }> = {
+    return {
       success: true,
       data: { connectionId, request_id: chatRequest.request_id },
     };
-    return response.status(202).json(body);
   }
 }

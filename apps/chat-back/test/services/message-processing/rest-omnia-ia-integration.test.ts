@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Response } from 'express';
+import { APP_FILTER } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { ApiExceptionFilter } from '../../../src/common/filters/api-exception.filter.js';
 import { MessagesController } from '../../../src/controllers/messages.controller.js';
-import type { RequestIdentity } from '../../../src/middleware/identity.js';
 import type { ApiResponse } from '../../../src/models/api-response.js';
 import type { ChatRequest } from '../../../src/models/chat-request.js';
 import type { ChatResponse } from '../../../src/models/chat-response.js';
@@ -23,56 +25,6 @@ import type {
   AIOrchestrationResponse,
 } from '../../../../packages/sdk/contracts/index.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
-
-function createMockResponse() {
-  const headers = new Map<string, string>();
-  const listeners = new Map<string, Array<() => void>>();
-  let statusCode = 200;
-  let body: unknown;
-
-  const res = {
-    writableEnded: false,
-    setHeader(name: string, value: string) {
-      headers.set(name.toLowerCase(), value);
-      return this;
-    },
-    on(event: string, cb: () => void) {
-      const list = listeners.get(event) ?? [];
-      list.push(cb);
-      listeners.set(event, list);
-      return this;
-    },
-    off(event: string, cb: () => void) {
-      const list = listeners.get(event) ?? [];
-      listeners.set(
-        event,
-        list.filter((fn) => fn !== cb),
-      );
-      return this;
-    },
-    status(code: number) {
-      statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      body = payload;
-      this.writableEnded = true;
-      return this;
-    },
-    emitClose() {
-      for (const cb of listeners.get('close') ?? []) {
-        cb();
-      }
-    },
-  };
-
-  return {
-    res: res as unknown as Response & { emitClose: () => void },
-    headers,
-    getStatus: () => statusCode,
-    getBody: () => body,
-  };
-}
 
 function createFakeRepositories(
   conv: Conversation,
@@ -118,6 +70,20 @@ const baseRequest: ChatRequest = {
   origin: 'frontend',
 };
 
+async function createRestTestApp(service: MessageProcessingService) {
+  const moduleRef = await Test.createTestingModule({
+    controllers: [MessagesController],
+    providers: [
+      { provide: APP_FILTER, useClass: ApiExceptionFilter },
+      { provide: MessageProcessingService, useValue: service },
+    ],
+  }).compile();
+
+  const app = moduleRef.createNestApplication();
+  await app.init();
+  return app;
+}
+
 describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
   it('encaminha solicitação válida pelo fluxo REST até ChatResponse preservando correlação', async () => {
     const previousProvider = process.env.AI_PROVIDER;
@@ -138,25 +104,25 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
       },
     };
 
+    const service = new MessageProcessingService(mockHostContext, {
+      orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
+      repositories: createFakeRepositories(conv),
+    });
+    const app = await createRestTestApp(service);
+
     try {
-      const service = new MessageProcessingService(mockHostContext, {
-        orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
-        repositories: createFakeRepositories(conv),
-      });
-      const controller = new MessagesController(service);
-      const { res, headers, getStatus, getBody } = createMockResponse();
-      const identity: RequestIdentity = { userId: 'test-user-rest' };
+      const response = await request(app.getHttpServer())
+        .post('/api/messages')
+        .send(baseRequest);
 
-      await controller.create(identity, baseRequest, res);
-
-      assert.equal(getStatus(), 200);
-      assert.equal(headers.get('x-request-id'), 'req-task-20-001');
+      assert.equal(response.status, 200);
+      assert.equal(response.headers['x-request-id'], 'req-task-20-001');
       assert.ok(capturedRequest);
-      assert.equal(capturedRequest.userId, 'test-user-rest');
+      assert.equal(capturedRequest.userId, 'anonymous');
       assert.equal(capturedRequest.message.message_id, 'msg-task-20-001');
       assert.ok(capturedRequest.signal);
 
-      const envelope = getBody() as ApiResponse<ChatResponse>;
+      const envelope = response.body as ApiResponse<ChatResponse>;
       assert.equal(envelope.success, true);
       assert.ok(envelope.data);
       assert.equal(envelope.data.request_id, 'req-task-20-001');
@@ -167,6 +133,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
         envelope.data.ai_response.includes('Qual o status da integração REST?'),
       );
     } finally {
+      await app.close();
       if (previousProvider === undefined) {
         delete process.env.AI_PROVIDER;
       } else {
@@ -175,7 +142,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
     }
   });
 
-  it('retorna 499 quando a requisição é cancelada via fechamento da resposta / AbortSignal', async () => {
+  it('propaga AbortError e transita conversa para error quando cancelada via AbortSignal', async () => {
     const previousProvider = process.env.AI_PROVIDER;
     process.env.AI_PROVIDER = 'echo';
 
@@ -218,18 +185,22 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
         orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
         repositories: createFakeRepositories(conv),
       });
-      const controller = new MessagesController(service);
-      const { res, getStatus, getBody } = createMockResponse();
-      const identity: RequestIdentity = { userId: 'test-user-abort' };
+      const abortController = new AbortController();
 
-      const promise = controller.create(identity, baseRequest, res);
+      const promise = service.processRestMessage(
+        'test-user-abort',
+        baseRequest,
+        undefined,
+        abortController.signal,
+      );
       await orchestratorStarted;
-      res.emitClose();
-      await promise;
+      abortController.abort();
 
-      assert.equal(getStatus(), 499);
-      const envelope = getBody() as ApiResponse;
-      assert.equal(envelope.success, false);
+      await assert.rejects(
+        () => promise,
+        (err: unknown) => err instanceof Error && err.name === 'AbortError',
+      );
+      assert.equal(conv.state, 'error');
     } finally {
       if (previousProvider === undefined) {
         delete process.env.AI_PROVIDER;
@@ -250,24 +221,26 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
       },
     };
 
+    const service = new MessageProcessingService(mockHostContext, {
+      orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
+      repositories: createFakeRepositories(conv),
+    });
+    const app = await createRestTestApp(service);
+
     try {
-      const service = new MessageProcessingService(mockHostContext, {
-        orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
-        repositories: createFakeRepositories(conv),
-      });
-      const controller = new MessagesController(service);
-      const { res, getStatus, getBody } = createMockResponse();
-      const identity: RequestIdentity = { userId: 'test-user-error' };
+      const response = await request(app.getHttpServer())
+        .post('/api/messages')
+        .send(baseRequest);
 
-      await controller.create(identity, baseRequest, res);
-
-      assert.equal(getStatus(), 502);
-      const envelope = getBody() as ApiResponse;
+      assert.equal(response.status, 502);
+      const envelope = response.body as ApiResponse;
       assert.equal(envelope.success, false);
       assert.ok(
         typeof envelope.error === 'string' && envelope.error.length > 0,
       );
+      assert.equal(conv.state, 'error');
     } finally {
+      await app.close();
       if (previousProvider === undefined) {
         delete process.env.AI_PROVIDER;
       } else {
