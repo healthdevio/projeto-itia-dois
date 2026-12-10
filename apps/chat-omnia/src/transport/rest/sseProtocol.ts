@@ -4,7 +4,7 @@ import type {
   SseMessageEvent,
   Suggestion,
 } from '../../types/chat-contracts';
-import { SseProtocolError } from './restApiErrors';
+import { SseProtocolError } from './restApiErrors.ts';
 
 type JsonRecord = Record<string, unknown>;
 

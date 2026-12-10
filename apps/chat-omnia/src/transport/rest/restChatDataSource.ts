@@ -8,15 +8,15 @@ import type {
   Suggestion,
   SuggestionsData,
 } from '../../types/chat-contracts';
-import { RestApiError } from './restApiErrors';
+import { RestApiError } from './restApiErrors.ts';
 import {
   createSseDiagnosticReporter,
   type SseDiagnostic,
-} from './sseDiagnostics';
-import { createSseMessageTransport } from './sseMessageTransport';
+} from './sseDiagnostics.ts';
+import { createSseMessageTransport } from './sseMessageTransport.ts';
 
-export { RestApiError, SseProtocolError } from './restApiErrors';
-export type { SseDiagnostic, SseDiagnosticName } from './sseDiagnostics';
+export { RestApiError, SseProtocolError } from './restApiErrors.ts';
+export type { SseDiagnostic, SseDiagnosticName } from './sseDiagnostics.ts';
 
 export interface RestChatDataSourceOptions {
   baseUrl: string;

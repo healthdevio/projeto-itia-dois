@@ -8,14 +8,14 @@ import {
   RestApiError,
   SseMessageError,
   SseProtocolError,
-} from './restApiErrors';
+} from './restApiErrors.ts';
 import {
   decodeMessageEvent,
   isRecord,
   knownSseEventName,
   requiredString,
-} from './sseProtocol';
-import type { SseDiagnosticReporter } from './sseDiagnostics';
+} from './sseProtocol.ts';
+import type { SseDiagnosticReporter } from './sseDiagnostics.ts';
 
 interface SseMessageTransportOptions {
   baseUrl: string;
