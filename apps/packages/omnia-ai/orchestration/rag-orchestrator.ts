@@ -1,6 +1,7 @@
 import type {
   KnowledgeRequest,
   KnowledgeResponse,
+  KnowledgeSource,
 } from '../../sdk/contracts/index.js';
 
 /**
@@ -29,12 +30,16 @@ export class RagOrchestrator {
     }
 
     const { retrieveRagContext } = await import('../../knowledge/rag/index.js');
-    const result = await retrieveRagContext(request.query, {
+    const result: unknown = await retrieveRagContext(request.query, {
       knowledgeBaseId: request.knowledgeBaseId,
       documentId: request.documentId,
       minSimilarity: request.minSimilarity,
       limit: request.limit,
     });
+
+    if (!isKnowledgeResponse(result)) {
+      throw new InvalidKnowledgeResponseError();
+    }
 
     return {
       context: result.context,
@@ -78,4 +83,60 @@ export class RagOrchestrator {
       },
     };
   }
+}
+
+export class InvalidKnowledgeResponseError extends Error {
+  constructor() {
+    super('A camada de conhecimento retornou uma resposta inválida.');
+    this.name = 'InvalidKnowledgeResponseError';
+  }
+}
+
+function isKnowledgeResponse(value: unknown): value is {
+  context: string;
+  sources: KnowledgeSource[];
+  stats: KnowledgeResponse['stats'];
+} {
+  if (!value || typeof value !== 'object') return false;
+  const response = value as Record<string, unknown>;
+  if (
+    typeof response.context !== 'string' ||
+    !Array.isArray(response.sources)
+  ) {
+    return false;
+  }
+  if (!response.stats || typeof response.stats !== 'object') return false;
+  const stats = response.stats as Record<string, unknown>;
+  const counters = [
+    'candidates',
+    'included',
+    'skipped',
+    'maxContextChars',
+    'contextChars',
+  ];
+  if (
+    !counters.every((key) => Number.isFinite(stats[key])) ||
+    typeof stats.truncated !== 'boolean'
+  ) {
+    return false;
+  }
+  return response.sources.every((source) => {
+    if (!source || typeof source !== 'object') return false;
+    const item = source as Record<string, unknown>;
+    return (
+      Number.isFinite(item.rank) &&
+      typeof item.chunkId === 'string' &&
+      typeof item.documentId === 'string' &&
+      typeof item.knowledgeBaseId === 'string' &&
+      typeof item.knowledgeBaseName === 'string' &&
+      typeof item.documentTitle === 'string' &&
+      (typeof item.documentSource === 'string' ||
+        item.documentSource === null) &&
+      Number.isFinite(item.chunkIndex) &&
+      Number.isFinite(item.similarity) &&
+      typeof item.content === 'string' &&
+      Number.isFinite(item.chars) &&
+      typeof item.truncated === 'boolean'
+    );
+  });
 }

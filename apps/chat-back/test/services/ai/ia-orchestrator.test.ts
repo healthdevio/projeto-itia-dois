@@ -74,6 +74,11 @@ void describe('IAOrchestrator', () => {
     try {
       const result = await new IAOrchestrator().processar(
         request({
+          message: {
+            message_id: 'm1',
+            message: 'Segundo o documento, explique o cadastro.',
+            origin: 'frontend',
+          },
           knowledgeRequest: {
             query: 'como cadastro um cliente?',
             knowledgeBaseId: 'base-1',
@@ -91,24 +96,132 @@ void describe('IAOrchestrator', () => {
   });
 
   void it('mantém o contrato completo quando a recuperação volta vazia', async () => {
-    const result = await new IAOrchestrator().processar(
+    const original = RagOrchestrator.prototype.retrieve;
+    RagOrchestrator.prototype.retrieve = async () => ({
+      context: '',
+      sources: [],
+      stats: {
+        candidates: 0,
+        included: 0,
+        skipped: 0,
+        truncated: false,
+        maxContextChars: 0,
+        contextChars: 0,
+      },
+    });
+    try {
+      const result = await new IAOrchestrator().processar(
+        request({
+          message: {
+            message_id: 'm1',
+            message: 'Segundo o documento, o que consta?',
+            origin: 'frontend',
+          },
+          knowledgeRequest: {
+            query: 'consulta de teste',
+            knowledgeBaseId: 'base-1',
+            userId: 'user-1',
+          },
+        }),
+      );
+
+      assert.equal(result.knowledgeContext, '');
+      assert.deepEqual(result.knowledgeSources, []);
+      assert.deepEqual(result.knowledgeStats, {
+        candidates: 0,
+        included: 0,
+        skipped: 0,
+        truncated: false,
+        maxContextChars: 0,
+        contextChars: 0,
+      });
+    } finally {
+      RagOrchestrator.prototype.retrieve = original;
+    }
+  });
+
+  void it('gera Tool Call por planner injetado e valida argumentos pelo schema anunciado', async () => {
+    const tool = {
+      name: 'search_customers',
+      description: 'Busca clientes por nome',
+      input_schema: {
+        type: 'object',
+        required: ['query'],
+        properties: { query: { type: 'string' } },
+        additionalProperties: false,
+      },
+    };
+    const orchestrator = new IAOrchestrator({
+      createToolCall: async ({ conversationId }) => ({
+        id: 'call-1',
+        tool_name: 'search_customers',
+        arguments: { query: 'Ana' },
+        context: { conversation_id: conversationId },
+      }),
+    });
+    const result = await orchestrator.processar(
       request({
-        knowledgeRequest: {
-          query: 'consulta de teste',
-          userId: 'user-1',
+        message: {
+          message_id: 'm1',
+          message: 'Busque clientes pelo nome Ana',
+          origin: 'frontend',
         },
+        availableTools: [tool],
       }),
     );
+    assert.equal(result.decision?.capability, 'tool');
+    assert.equal(result.toolCall?.id, 'call-1');
+    assert.deepEqual(result.toolCall?.arguments, { query: 'Ana' });
 
-    assert.equal(result.knowledgeContext, '');
-    assert.deepEqual(result.knowledgeSources, []);
-    assert.deepEqual(result.knowledgeStats, {
-      candidates: 0,
-      included: 0,
-      skipped: 0,
-      truncated: false,
-      maxContextChars: 0,
-      contextChars: 0,
+    const invalid = new IAOrchestrator({
+      createToolCall: async ({ conversationId }) => ({
+        id: 'call-2',
+        tool_name: 'search_customers',
+        arguments: {},
+        context: { conversation_id: conversationId },
+      }),
     });
+    const invalidResult = await invalid.processar(
+      request({
+        message: {
+          message_id: 'm2',
+          message: 'Busque clientes pelo nome Ana',
+          origin: 'frontend',
+        },
+        availableTools: [tool],
+      }),
+    );
+    assert.equal(invalidResult.toolCall, undefined);
+  });
+
+  void it('registra falha RAG com correlação e sem bloquear a resposta do chat', async () => {
+    const original = RagOrchestrator.prototype.retrieve;
+    RagOrchestrator.prototype.retrieve = async () => {
+      throw new Error('database secret');
+    };
+    try {
+      const result = await new IAOrchestrator().processar(
+        request({
+          message: {
+            message_id: 'm-fail',
+            message: 'Segundo o documento, explique.',
+            origin: 'frontend',
+          },
+          knowledgeRequest: {
+            query: 'explique',
+            knowledgeBaseId: 'base-1',
+            userId: 'user-1',
+          },
+        }),
+      );
+      assert.deepEqual(result.knowledgeRetrieval, {
+        requestId: 'm-fail',
+        status: 'failed',
+        error: 'A camada de conhecimento não concluiu a recuperação.',
+      });
+      assert.equal(result.knowledgeContext, undefined);
+    } finally {
+      RagOrchestrator.prototype.retrieve = original;
+    }
   });
 });

@@ -268,6 +268,7 @@ export class MessageProcessingService {
           content: m.message,
         })),
         knowledgeRequest: {
+          requestId: message.message_id,
           query: request.message,
           knowledgeBaseId,
           userId,

@@ -1,4 +1,7 @@
 export interface KnowledgeRequest {
+  /** Identificador de correlação do turno que originou a recuperação. */
+  requestId?: string;
+
   /** Texto da consulta do usuário. */
   query: string;
 
