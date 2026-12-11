@@ -172,7 +172,9 @@ void describe('provider nvidia', () => {
       message: 'oi',
       context,
       config: DEFAULT_CHAT_CONFIG,
-      onDelta: (delta) => deltas.push(delta),
+      onDelta: (delta) => {
+        deltas.push(delta);
+      },
     });
     assert.deepEqual(deltas, ['🌍🙂']);
     assert.equal(result.response, '🌍🙂');
@@ -243,30 +245,34 @@ void describe('provider nvidia', () => {
     let calls = 0;
     let failSuggestions = false;
     let suggestionPrompt = '';
-    t.mock.method(globalThis, 'fetch', async (_input, init?: RequestInit) => {
-      calls += 1;
-      if (calls === 1) {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async (_input: unknown, init?: RequestInit) => {
+        calls += 1;
+        if (calls === 1) {
+          return new Response(
+            'data: {"choices":[{"delta":{"content":"Resposta"}}]}\n\ndata: [DONE]\n\n',
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        if (typeof init?.body === 'string') {
+          const requestBody = JSON.parse(init.body) as {
+            messages?: { content?: string }[];
+          };
+          suggestionPrompt = requestBody.messages?.[0]?.content ?? '';
+        }
+        if (failSuggestions) throw new TypeError('suggestions unavailable');
         return new Response(
-          'data: {"choices":[{"delta":{"content":"Resposta"}}]}\n\ndata: [DONE]\n\n',
-          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          JSON.stringify({
+            choices: [
+              { message: { content: '[{"text":"Pergunta seguinte?"}]' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
-      }
-      if (typeof init?.body === 'string') {
-        const requestBody = JSON.parse(init.body) as {
-          messages?: { content?: string }[];
-        };
-        suggestionPrompt = requestBody.messages?.[0]?.content ?? '';
-      }
-      if (failSuggestions) throw new TypeError('suggestions unavailable');
-      return new Response(
-        JSON.stringify({
-          choices: [
-            { message: { content: '[{"text":"Pergunta seguinte?"}]' } },
-          ],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    });
+      },
+    );
     const provider = createNvidiaProvider({ NVIDIA_API_KEY: 'fake-test-key' });
     const result = await provider.respond({
       message: 'oi',

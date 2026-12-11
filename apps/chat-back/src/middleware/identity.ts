@@ -1,12 +1,164 @@
-/**
- * Identidade temporária enquanto o projeto não define o novo mecanismo
- * de autenticação. Todas as requisições públicas compartilham este usuário.
- */
+import {
+  createHmac,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Injectable, type NestMiddleware } from '@nestjs/common';
+
 export type RequestIdentity = {
   userId: string;
   tenantId?: string;
 };
 
+export type AuthenticatedRequest = IncomingMessage & {
+  identity?: RequestIdentity;
+};
+
 export const ANONYMOUS_IDENTITY: RequestIdentity = {
   userId: 'anonymous',
 };
+
+export const SESSION_COOKIE_NAME = 'omnia_sid';
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 dias
+const UUID_V4_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const EPHEMERAL_DEV_SECRET = randomBytes(32);
+
+function resolveSessionSecret(
+  env: NodeJS.ProcessEnv = process.env,
+): Buffer | string {
+  const configured = env.SESSION_SECRET?.trim();
+  if (configured) {
+    if (env.NODE_ENV === 'production' && configured.length < 32) {
+      throw new Error(
+        'SESSION_SECRET deve ter pelo menos 32 caracteres em produção.',
+      );
+    }
+    return configured;
+  }
+
+  if (env.NODE_ENV === 'production') {
+    throw new Error(
+      'SESSION_SECRET é obrigatória em produção para assinar sessões de usuário.',
+    );
+  }
+
+  return EPHEMERAL_DEV_SECRET;
+}
+
+function signUserId(userId: string, secret: Buffer | string): string {
+  return createHmac('sha256', secret).update(userId).digest('base64url');
+}
+
+export function createSessionCookieValue(
+  userId: string,
+  secret: Buffer | string = resolveSessionSecret(),
+): string {
+  return `${userId}.${signUserId(userId, secret)}`;
+}
+
+export function verifySessionCookieValue(
+  rawValue: string | undefined,
+  secret: Buffer | string = resolveSessionSecret(),
+): string | null {
+  if (!rawValue) return null;
+  const dotIndex = rawValue.indexOf('.');
+  if (dotIndex <= 0) return null;
+
+  const userId = rawValue.slice(0, dotIndex);
+  const signature = rawValue.slice(dotIndex + 1);
+  if (!UUID_V4_PATTERN.test(userId) || !signature) return null;
+
+  const expected = signUserId(userId, secret);
+  const actualBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expected);
+
+  if (actualBuf.length !== expectedBuf.length) return null;
+  if (!timingSafeEqual(actualBuf, expectedBuf)) return null;
+
+  return userId;
+}
+
+function parseCookies(
+  cookieHeader: string | undefined,
+): Record<string, string> {
+  if (!cookieHeader) return {};
+  const cookies: Record<string, string> = {};
+
+  for (const part of cookieHeader.split(';')) {
+    const eqIndex = part.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const key = part.slice(0, eqIndex).trim();
+    const value = part.slice(eqIndex + 1).trim();
+    if (key) {
+      cookies[key] = value;
+    }
+  }
+
+  return cookies;
+}
+
+function appendSetCookie(res: ServerResponse, cookie: string): void {
+  const existing = res.getHeader('Set-Cookie');
+  if (Array.isArray(existing)) {
+    res.setHeader('Set-Cookie', [...existing.map(String), cookie]);
+    return;
+  }
+  if (existing) {
+    res.setHeader('Set-Cookie', [String(existing), cookie]);
+    return;
+  }
+  res.setHeader('Set-Cookie', cookie);
+}
+
+export function resolveRequestIdentity(
+  req: AuthenticatedRequest,
+  res: ServerResponse,
+  secret: Buffer | string = resolveSessionSecret(),
+): RequestIdentity {
+  const cookies = parseCookies(req.headers.cookie);
+  const verifiedUserId = verifySessionCookieValue(
+    cookies[SESSION_COOKIE_NAME],
+    secret,
+  );
+
+  if (verifiedUserId) {
+    const identity: RequestIdentity = { userId: verifiedUserId };
+    req.identity = identity;
+    return identity;
+  }
+
+  const newUserId = randomUUID();
+  const signedValue = createSessionCookieValue(newUserId, secret);
+  const isHttps =
+    process.env.NODE_ENV === 'production' ||
+    req.headers['x-forwarded-proto'] === 'https';
+
+  const attributes = [
+    `${SESSION_COOKIE_NAME}=${signedValue}`,
+    'HttpOnly',
+    'SameSite=Lax',
+    'Path=/',
+    `Max-Age=${SESSION_MAX_AGE_SECONDS}`,
+    ...(isHttps ? ['Secure'] : []),
+  ];
+
+  appendSetCookie(res, attributes.join('; '));
+
+  const identity: RequestIdentity = { userId: newUserId };
+  req.identity = identity;
+  return identity;
+}
+
+@Injectable()
+export class IdentityMiddleware implements NestMiddleware {
+  private readonly secret = resolveSessionSecret();
+
+  use(req: AuthenticatedRequest, res: ServerResponse, next: () => void): void {
+    resolveRequestIdentity(req, res, this.secret);
+    next();
+  }
+}
