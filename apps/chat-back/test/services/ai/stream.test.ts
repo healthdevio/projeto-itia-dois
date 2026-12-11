@@ -15,7 +15,12 @@ const context: AIContext = {
   history_ids: [],
   max_context_messages: 20,
 };
-const message = { content: 'oi' } as unknown as Message;
+
+const message: Message = {
+  message_id: 'msg-1',
+  message: 'oi',
+  origin: 'frontend',
+};
 
 function fakeProvider(
   response: string,
