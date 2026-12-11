@@ -103,7 +103,7 @@ export function createOpenAICompatibleProvider(
     return readChatCompletionStream(
       response,
       displayName,
-      config.timeoutMs,
+      config.streamIdleTimeoutMs,
       onDelta,
       signal,
     );

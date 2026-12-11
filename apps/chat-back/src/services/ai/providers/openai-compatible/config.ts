@@ -1,4 +1,5 @@
 import { AIError } from '../../error.js';
+import { getStreamIdleTimeoutMs } from '../../limits.js';
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
@@ -23,6 +24,7 @@ export interface OpenAICompatibleConfig {
   model: string;
   maxTokens: number;
   timeoutMs: number;
+  streamIdleTimeoutMs: number;
   noSuggestions: boolean;
   ignoreConfig: boolean;
   apiKeyEnvName: string;
@@ -94,6 +96,7 @@ export function loadOpenAICompatibleConfig(
     model,
     maxTokens,
     timeoutMs,
+    streamIdleTimeoutMs: getStreamIdleTimeoutMs(env),
     noSuggestions,
     ignoreConfig,
     apiKeyEnvName,

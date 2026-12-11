@@ -9,6 +9,7 @@ interface ChatCompletionStreamChunk {
     code?: string | number;
     status?: number;
   };
+  usage?: unknown;
   choices?: Array<{
     delta?: { content?: string | null };
     message?: { content?: string | null };
@@ -40,6 +41,33 @@ export async function readChatCompletionStream(
   let streamDone = false;
   let readerDone = false;
 
+  const invalidPayload = () =>
+    new AIError(`${displayName} retornou evento de stream inválido`, undefined, {
+      retryable: false,
+      code: 'invalid_stream_payload',
+    });
+
+  const readWithIdleTimeout = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const idleTimeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        const error = new AIError(
+          `Stream do ${displayName} excedeu o tempo de inatividade`,
+          undefined,
+          { retryable: true, code: 'idle_timeout' },
+        );
+        reject(error);
+        void reader.cancel(error).catch(() => undefined);
+      }, timeoutMs);
+    });
+
+    try {
+      return await Promise.race([reader.read(), idleTimeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
   const processLine = async (line: string): Promise<void> => {
     const trimmed = line.trim();
     if (!trimmed.startsWith('data:')) return;
@@ -53,7 +81,11 @@ export async function readChatCompletionStream(
     try {
       chunk = JSON.parse(payload) as ChatCompletionStreamChunk;
     } catch {
-      return;
+      throw invalidPayload();
+    }
+
+    if (!chunk || typeof chunk !== 'object' || Array.isArray(chunk)) {
+      throw invalidPayload();
     }
 
     if (chunk.error) {
@@ -68,7 +100,27 @@ export async function readChatCompletionStream(
       });
     }
 
-    const deltaContent = chunk.choices?.[0]?.delta?.content;
+    if (chunk.choices === undefined && chunk.usage !== undefined) return;
+    if (!Array.isArray(chunk.choices)) throw invalidPayload();
+    if (chunk.choices.length === 0) return;
+
+    const choice = chunk.choices[0];
+    if (!choice || typeof choice !== 'object' || Array.isArray(choice)) {
+      throw invalidPayload();
+    }
+    const delta = choice.delta;
+    if (delta !== undefined && delta !== null && typeof delta !== 'object') {
+      throw invalidPayload();
+    }
+
+    const deltaContent = delta?.content;
+    if (
+      deltaContent !== undefined &&
+      deltaContent !== null &&
+      typeof deltaContent !== 'string'
+    ) {
+      throw invalidPayload();
+    }
     if (typeof deltaContent !== 'string' || deltaContent === '') return;
     fullContent += deltaContent;
     if (!signal?.aborted) await onDelta?.(deltaContent);
@@ -82,10 +134,13 @@ export async function readChatCompletionStream(
       let value: Uint8Array | undefined;
       let done = false;
       try {
-        ({ value, done } = await reader.read());
+        ({ value, done } = await readWithIdleTimeout());
       } catch (error) {
         if (isCallerAbort(error, signal)) {
           throw createAbortError(error);
+        }
+        if (error instanceof AIError && error.code === 'idle_timeout') {
+          throw error;
         }
         const isTimeout =
           error instanceof Error && error.name === 'TimeoutError';
