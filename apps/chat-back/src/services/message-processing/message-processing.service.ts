@@ -1,15 +1,15 @@
+import { Injectable, Optional } from '@nestjs/common';
+import { InvalidChatResponseError } from '../../common/exceptions/domain-exceptions.js';
+import type { ChatConfig } from '../../models/chat-config.js';
+import { validateChatConfig } from '../../models/chat-config.js';
+import type { ChatRequest } from '../../models/chat-request.js';
 import {
   validateChatResponse,
   type ChatResponse,
 } from '../../models/chat-response.js';
-import { InvalidChatResponseError } from '../../common/exceptions/domain-exceptions.js';
-import { Injectable, Optional } from '@nestjs/common';
-import type { ChatConfig } from '../../models/chat-config.js';
-import type { ChatRequest } from '../../models/chat-request.js';
 import type { ConversationState } from '../../models/conversation.js';
 import type { Message } from '../../models/message.js';
 import type { Suggestion } from '../../models/suggestion.js';
-import { validateChatConfig } from '../../models/chat-config.js';
 import {
   appendMessage,
   getHistoryIds,
@@ -22,14 +22,12 @@ import {
 } from '../../repositories/suggestion-repository.js';
 import {
   AIError,
-  streamAI,
   avaliarEAtualizarMemoria,
   buildContext,
   injetarMemoriasNoContexto,
   recuperarMemoriaRelevante,
   sendToAI,
   withHostContext,
-  type AIResponse,
 } from '../ai/index.js';
 import type { AIProvider } from '../ai/provider.js';
 import { isHostContextEnabled } from '../host/host-context.config.js';
@@ -42,6 +40,9 @@ type OnStarted = (conversationId: string) => void | Promise<void>;
 
 const UUID_PATTERN =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+const TRIVIAL_MEMORY_PATTERN =
+  /^(oi|olá|ola|opa|ei|bom dia|boa tarde|boa noite|tudo bem|ok|okay|certo|entendi|beleza|valeu|obrigado|obrigada|tchau)[!?.…\s]*$/i;
 
 /**
  * Resolve o identificador da base de conhecimento a ser utilizada pelo
@@ -114,13 +115,9 @@ export interface MessageProcessingDependencies {
  * - persistir a mensagem do usuário e a resposta da IA;
  * - controlar os estados da conversa;
  * - resolver as sugestões da conversa;
- * - avaliar e atualizar memória permanente após a resposta (I.A [11]).
+ * - avaliar e atualizar memória permanente sem bloquear a resposta (I.A [11]);
  * - transmitir deltas incrementais da resposta da IA (quando fornecido `onDelta`);
  * - suportar cancelamento via `AbortSignal`.
- *
- * Não lida com transporte (HTTP nem SSE): apenas com a lógica de processamento.
- * Os componentes de transporte (`MessagesController`, `SseService`) ficam
- * responsáveis por expor esse processamento nos seus respectivos canais.
  */
 @Injectable()
 export class MessageProcessingService {
@@ -166,16 +163,6 @@ export class MessageProcessingService {
 
   /**
    * Processa uma mensagem de chat do ponto de vista da persistência e da IA.
-   *
-   * Pressupõe que `request` já foi validado (config e campos obrigatórios)
-   * pelo componente de transporte que chamou este serviço.
-   *
-   * @param userId identificador do usuário autenticado (isolamento obrigatório)
-   * @param request dados da requisição de chat já validados
-   * @param tenant tenant opcional para seleção de prompt
-   * @param onDelta callback opcional para deltas incrementais da resposta da IA
-   * @param signal sinal de abort para cancelamento na desconexão do cliente
-   * @returns resultado estruturado com resposta da IA, estado e sugestões
    */
   async processMessage(
     userId: string,
@@ -320,36 +307,17 @@ export class MessageProcessingService {
       knowledge_context: aiResponse.knowledgeContext ?? '',
     };
 
-    const aiRequest = {
-      message,
-      context: contextoComConhecimento,
-      config: chatConfig,
-      tenant,
-      signal,
-    };
-    let provedorResposta: AIResponse;
-    if (onDelta) {
-      let resultadoFinal: AIResponse | undefined;
-      for await (const evento of streamAI(aiRequest, this.aiProvider)) {
-        if (evento.type === 'delta') {
-          await onDelta(evento.text);
-        } else {
-          resultadoFinal = evento.result;
-        }
-      }
-      if (!resultadoFinal) {
-        throw new AIError(
-          'O stream da IA terminou sem evento final',
-          undefined,
-          {
-            code: 'stream_missing_done',
-          },
-        );
-      }
-      provedorResposta = resultadoFinal;
-    } else {
-      provedorResposta = await sendToAI(aiRequest, this.aiProvider);
-    }
+    const provedorResposta = await sendToAI(
+      {
+        message,
+        context: contextoComConhecimento,
+        config: chatConfig,
+        tenant,
+        onDelta,
+        signal,
+      },
+      this.aiProvider,
+    );
 
     const aiMessage: Message = {
       message_id: `${message.message_id}-ai`,
@@ -366,15 +334,18 @@ export class MessageProcessingService {
 
     await setConvState(userId, 'success');
 
-    // I.A [11] — Avaliar e atualizar memória permanente após a resposta da IA.
-    await avaliarEAtualizarMemoria(
-      userId,
-      request.message,
-      provedorResposta.response,
-      contextoComConhecimento,
-      chatConfig,
-      tenant,
-    );
+    // I.A [11] — Avaliar memória permanente sem bloquear o retorno HTTP/SSE.
+    if (!TRIVIAL_MEMORY_PATTERN.test(request.message.trim())) {
+      void avaliarEAtualizarMemoria(
+        userId,
+        request.message,
+        provedorResposta.response,
+        contextoComConhecimento,
+        chatConfig,
+        tenant,
+        this.aiProvider,
+      ).catch(() => undefined);
+    }
 
     return {
       message_id: message.message_id,
@@ -387,6 +358,10 @@ export class MessageProcessingService {
     };
   }
 
+  /**
+   * Executa o fluxo REST completo: processa a mensagem, valida o contrato
+   * `ChatResponse` e garante a transição para `error` em qualquer falha.
+   */
   async processRestMessage(
     userId: string,
     request: ChatRequest,
