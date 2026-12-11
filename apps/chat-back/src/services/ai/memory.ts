@@ -8,7 +8,7 @@ import {
   type RelevantMemory,
 } from '../../repositories/memory-repository.js';
 import { getProvider } from './index.js';
-import type { AIContext, AIProviderRequest } from './index.js';
+import type { AIContext, AIProvider, AIProviderRequest } from './index.js';
 import type { ChatConfig } from '../../models/chat-config.js';
 import { DEFAULT_CHAT_CONFIG } from '../../models/chat-config.js';
 
@@ -223,6 +223,7 @@ export async function avaliarEAtualizarMemoria(
   contexto: AIContext,
   config: ChatConfig = DEFAULT_CHAT_CONFIG,
   tenant?: string,
+  provider?: AIProvider,
 ): Promise<{
   acao: 'criar' | 'atualizar' | 'ignorar';
   memoria?: Memory;
@@ -235,7 +236,7 @@ export async function avaliarEAtualizarMemoria(
       MEMORIAS_SIMILARES_MAX,
     );
 
-    const provider = await getProvider();
+    const activeProvider = provider ?? (await getProvider());
     const avaliacaoRequest: AIProviderRequest = {
       message: promptAvaliacao(mensagemUsuario, respostaIA, memóriasRelevantes),
       context: {
@@ -247,7 +248,7 @@ export async function avaliarEAtualizarMemoria(
       tenant,
     };
 
-    const resposta = await provider.respond(avaliacaoRequest);
+    const resposta = await activeProvider.respond(avaliacaoRequest);
     const avaliacao = extrairObjetoJson(resposta.response);
     if (!avaliacao) {
       return {
@@ -272,7 +273,9 @@ export async function avaliarEAtualizarMemoria(
       };
     }
 
-    const categoria = normalizarCategoria(avaliacao.category);
+    const categoria = normalizarCategoria(
+      avaliacao.categoria ?? avaliacao.category,
+    );
     const importancia = normalizarImportancia(avaliacao.importancia);
 
     if (acao === 'atualizar') {
