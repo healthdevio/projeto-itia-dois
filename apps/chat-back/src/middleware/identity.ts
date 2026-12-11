@@ -82,23 +82,22 @@ export function verifySessionCookieValue(
   return userId;
 }
 
-function parseCookies(
+function readCookieValue(
   cookieHeader: string | undefined,
-): Record<string, string> {
-  if (!cookieHeader) return {};
-  const cookies: Record<string, string> = {};
+  cookieName: string,
+): string | undefined {
+  if (!cookieHeader) return undefined;
 
   for (const part of cookieHeader.split(';')) {
     const eqIndex = part.indexOf('=');
     if (eqIndex <= 0) continue;
     const key = part.slice(0, eqIndex).trim();
-    const value = part.slice(eqIndex + 1).trim();
-    if (key) {
-      cookies[key] = value;
+    if (key === cookieName) {
+      return part.slice(eqIndex + 1).trim();
     }
   }
 
-  return cookies;
+  return undefined;
 }
 
 function appendSetCookie(res: ServerResponse, cookie: string): void {
@@ -119,11 +118,8 @@ export function resolveRequestIdentity(
   res: ServerResponse,
   secret: Buffer | string = resolveSessionSecret(),
 ): RequestIdentity {
-  const cookies = parseCookies(req.headers.cookie);
-  const verifiedUserId = verifySessionCookieValue(
-    cookies[SESSION_COOKIE_NAME],
-    secret,
-  );
+  const rawCookie = readCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
+  const verifiedUserId = verifySessionCookieValue(rawCookie, secret);
 
   if (verifiedUserId) {
     const identity: RequestIdentity = { userId: verifiedUserId };
