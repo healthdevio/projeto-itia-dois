@@ -42,10 +42,14 @@ export async function readChatCompletionStream(
   let readerDone = false;
 
   const invalidPayload = () =>
-    new AIError(`${displayName} retornou evento de stream inválido`, undefined, {
-      retryable: false,
-      code: 'invalid_stream_payload',
-    });
+    new AIError(
+      `${displayName} retornou evento de stream inválido`,
+      undefined,
+      {
+        retryable: false,
+        code: 'invalid_stream_payload',
+      },
+    );
 
   const readWithIdleTimeout = async () => {
     let timer: ReturnType<typeof setTimeout> | undefined;
