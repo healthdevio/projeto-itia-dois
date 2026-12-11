@@ -16,7 +16,6 @@ const context: AIContext = {
   max_context_messages: 20,
 };
 
-
 void describe('createProvider', () => {
   void it('resolve echo pelo nome', async () => {
     const { createProvider } =
