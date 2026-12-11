@@ -16,11 +16,6 @@ const context: AIContext = {
   max_context_messages: 20,
 };
 
-function respond(config: ChatConfig = DEFAULT_CHAT_CONFIG, env = {}) {
-  const provider = createEchoProvider(env);
-
-  return provider.respond({ message: 'oi', context, config });
-}
 
 void describe('createProvider', () => {
   void it('resolve echo pelo nome', async () => {
