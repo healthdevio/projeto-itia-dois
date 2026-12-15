@@ -47,6 +47,7 @@ export function toChatMessages(
   const systemSections: string[] = [
     systemPrompt(config, template, ignoreConfig),
   ];
+  const messages: ChatMessage[] = [];
   const mandatory = context.mandatory_guidance;
   if (
     !mandatory?.content ||
@@ -93,9 +94,7 @@ export function toChatMessages(
     );
   }
 
-  const messages: ChatMessage[] = [
-    { role: 'system', content: systemSections.join('\n\n---\n\n') },
-  ];
+  messages.push({ role: 'system', content: systemSections.join('\n\n---\n\n') });
 
   for (const previous of context.previous_messages) {
     if (typeof previous.message !== 'string') continue;
