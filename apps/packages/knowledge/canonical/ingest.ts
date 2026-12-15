@@ -1,5 +1,8 @@
 import { loadCanonicalGuidance } from './source.js';
-import { ingestKnowledgeDocument, type IngestKnowledgeDocumentInput } from '../ingestion/ingest-document.js';
+import {
+  ingestKnowledgeDocument,
+  type IngestKnowledgeDocumentInput,
+} from '../ingestion/ingest-document.js';
 
 export async function ingestCanonicalGuidance(input: {
   knowledgeBaseId: string;

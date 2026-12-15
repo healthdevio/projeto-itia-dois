@@ -48,17 +48,25 @@ export function resolverKnowledgeHostId(
   const deploymentMode = env.KNOWLEDGE_HOST_DEPLOYMENT_MODE;
   if (deploymentMode === 'shared') {
     const authorized = identity.knowledgeHostId?.trim();
-    return authorized && isValidKnowledgeHostId(authorized) ? authorized : undefined;
+    return authorized && isValidKnowledgeHostId(authorized)
+      ? authorized
+      : undefined;
   }
 
   if (deploymentMode === 'exclusive') {
     const configured = env.KNOWLEDGE_HOST_ID?.trim();
     const deploymentId = env.KNOWLEDGE_HOST_DEPLOYMENT_ID?.trim();
     const ingressRestricted = env.KNOWLEDGE_HOST_INGRESS_RESTRICTED === '1';
-    if (!configured || !isValidKnowledgeHostId(configured) || !deploymentId || !ingressRestricted) {
+    if (
+      !configured ||
+      !isValidKnowledgeHostId(configured) ||
+      !deploymentId ||
+      !ingressRestricted
+    ) {
       return undefined;
     }
-    if (identity.knowledgeHostId && identity.knowledgeHostId !== configured) return undefined;
+    if (identity.knowledgeHostId && identity.knowledgeHostId !== configured)
+      return undefined;
     return configured;
   }
 
@@ -77,9 +85,8 @@ export async function resolverSnapshotKnowledge(
   mandatoryGuidance: import('../../../../packages/sdk/contracts/knowledge-request.js').ResolvedMandatoryGuidance;
 }> {
   const authorizedHostId = resolverKnowledgeHostId(identity);
-  const { resolveKnowledgeSnapshot } = await import(
-    '../../../../packages/knowledge/rag/publication-resolver.js'
-  );
+  const { resolveKnowledgeSnapshot } =
+    await import('../../../../packages/knowledge/rag/publication-resolver.js');
   try {
     return await resolveKnowledgeSnapshot({ authorizedHostId });
   } catch (cause) {
@@ -153,7 +160,8 @@ export class MessageProcessingService {
     this.injectedOrchestrator = deps?.orchestrator;
     this.repositories = deps?.repositories;
     this.aiProvider = deps?.aiProvider;
-    this.resolveSnapshot = deps?.resolveKnowledgeSnapshot ?? resolverSnapshotKnowledge;
+    this.resolveSnapshot =
+      deps?.resolveKnowledgeSnapshot ?? resolverSnapshotKnowledge;
   }
 
   private async getOrchestrator(): Promise<IAOrchestrator> {
@@ -194,10 +202,14 @@ export class MessageProcessingService {
     identity?: RequestIdentity,
   ): Promise<MessageProcessingResult> {
     if (identity && identity.userId !== userId) {
-      throw new AIError('A identidade confiável não corresponde ao usuário do processamento.', undefined, {
-        code: 'identity_mismatch',
-        retryable: false,
-      });
+      throw new AIError(
+        'A identidade confiável não corresponde ao usuário do processamento.',
+        undefined,
+        {
+          code: 'identity_mismatch',
+          retryable: false,
+        },
+      );
     }
     const chatConfig = this.resolveConfig(request.config);
 
@@ -280,7 +292,9 @@ export class MessageProcessingService {
 
     // A orientação integral é obrigatória. Se publicação/hash/fonte não puder
     // ser resolvida, a requisição falha antes de chamar o provider.
-    const knowledgeSnapshot = await this.resolveSnapshot(identity ?? { userId });
+    const knowledgeSnapshot = await this.resolveSnapshot(
+      identity ?? { userId },
+    );
     const { publications, mandatoryGuidance } = knowledgeSnapshot;
 
     const orchestrator = await this.getOrchestrator();

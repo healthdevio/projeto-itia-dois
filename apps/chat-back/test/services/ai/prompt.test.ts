@@ -179,7 +179,18 @@ void describe('toChatMessages', () => {
 
   void it('recusa orientação cujo conteúdo não corresponde ao hash persistido', () => {
     assert.throws(
-      () => toChatMessages('oi', context({ mandatory_guidance: { ...TEST_MANDATORY_GUIDANCE, content: 'alterado' } }), config, DEFAULT_PROMPT),
+      () =>
+        toChatMessages(
+          'oi',
+          context({
+            mandatory_guidance: {
+              ...TEST_MANDATORY_GUIDANCE,
+              content: 'alterado',
+            },
+          }),
+          config,
+          DEFAULT_PROMPT,
+        ),
       /diverge do hash/,
     );
   });
@@ -233,7 +244,11 @@ void describe('toChatMessages', () => {
 
     assert.deepEqual(
       messages.map((m) => m.content),
-      [systemPrompt(config, DEFAULT_PROMPT), 'Documento obrigatório integral de teste.', 'agora'],
+      [
+        systemPrompt(config, DEFAULT_PROMPT),
+        'Documento obrigatório integral de teste.',
+        'agora',
+      ],
     );
   });
 });

@@ -2,7 +2,8 @@ import { AIError } from './error.js';
 
 export const DEFAULT_MAX_RESPONSE_CHARS = 1_000_000;
 export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 30_000;
-export const BYTE_UPPER_BOUND_METHOD = 'utf8-bytes-plus-verified-template-overhead-v1';
+export const BYTE_UPPER_BOUND_METHOD =
+  'utf8-bytes-plus-verified-template-overhead-v1';
 
 function parsePositiveInteger(
   value: string | undefined,
@@ -19,12 +20,24 @@ function parsePositiveInteger(
   return parsed;
 }
 
-export function getMaxResponseChars(env: NodeJS.ProcessEnv = process.env): number {
-  return parsePositiveInteger(env.AI_MAX_RESPONSE_CHARS, DEFAULT_MAX_RESPONSE_CHARS, 'AI_MAX_RESPONSE_CHARS');
+export function getMaxResponseChars(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  return parsePositiveInteger(
+    env.AI_MAX_RESPONSE_CHARS,
+    DEFAULT_MAX_RESPONSE_CHARS,
+    'AI_MAX_RESPONSE_CHARS',
+  );
 }
 
-export function getStreamIdleTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
-  return parsePositiveInteger(env.AI_STREAM_IDLE_TIMEOUT_MS, DEFAULT_STREAM_IDLE_TIMEOUT_MS, 'AI_STREAM_IDLE_TIMEOUT_MS');
+export function getStreamIdleTimeoutMs(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  return parsePositiveInteger(
+    env.AI_STREAM_IDLE_TIMEOUT_MS,
+    DEFAULT_STREAM_IDLE_TIMEOUT_MS,
+    'AI_STREAM_IDLE_TIMEOUT_MS',
+  );
 }
 
 export interface BudgetedChatMessage {
@@ -81,33 +94,63 @@ export function assertDeploymentContextBudget(
     );
   }
 
-  const contextWindow = parsePositiveInteger(env[`${prefix}_CONTEXT_WINDOW_TOKENS`], 0, `${prefix}_CONTEXT_WINDOW_TOKENS`);
-  const maxInput = parsePositiveInteger(env[`${prefix}_MAX_INPUT_TOKENS`], 0, `${prefix}_MAX_INPUT_TOKENS`);
-  const maxOutput = parsePositiveInteger(env[`${prefix}_MAX_OUTPUT_TOKENS`], 0, `${prefix}_MAX_OUTPUT_TOKENS`);
-  const fixedTemplateOverhead = Number(env[`${prefix}_CHAT_TEMPLATE_OVERHEAD_TOKENS`]);
-  const perMessageTemplateOverhead = Number(env[`${prefix}_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS`]);
+  const contextWindow = parsePositiveInteger(
+    env[`${prefix}_CONTEXT_WINDOW_TOKENS`],
+    0,
+    `${prefix}_CONTEXT_WINDOW_TOKENS`,
+  );
+  const maxInput = parsePositiveInteger(
+    env[`${prefix}_MAX_INPUT_TOKENS`],
+    0,
+    `${prefix}_MAX_INPUT_TOKENS`,
+  );
+  const maxOutput = parsePositiveInteger(
+    env[`${prefix}_MAX_OUTPUT_TOKENS`],
+    0,
+    `${prefix}_MAX_OUTPUT_TOKENS`,
+  );
+  const fixedTemplateOverhead = Number(
+    env[`${prefix}_CHAT_TEMPLATE_OVERHEAD_TOKENS`],
+  );
+  const perMessageTemplateOverhead = Number(
+    env[`${prefix}_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS`],
+  );
   if (
-    !Number.isSafeInteger(fixedTemplateOverhead) || fixedTemplateOverhead < 0 ||
-    !Number.isSafeInteger(perMessageTemplateOverhead) || perMessageTemplateOverhead < 0
+    !Number.isSafeInteger(fixedTemplateOverhead) ||
+    fixedTemplateOverhead < 0 ||
+    !Number.isSafeInteger(perMessageTemplateOverhead) ||
+    perMessageTemplateOverhead < 0
   ) {
-    throw new AIError('Overhead do template do deployment deve conter limites inteiros não negativos validados.', undefined, {
-      code: 'invalid_context_budget',
-      retryable: false,
-    });
+    throw new AIError(
+      'Overhead do template do deployment deve conter limites inteiros não negativos validados.',
+      undefined,
+      {
+        code: 'invalid_context_budget',
+        retryable: false,
+      },
+    );
   }
 
   const reasoningMode = env[`${prefix}_REASONING_MODE`];
   if (reasoningMode !== 'enabled' && reasoningMode !== 'disabled') {
-    throw new AIError(`${prefix}_REASONING_MODE deve ser enabled ou disabled.`, undefined, {
-      code: 'invalid_configuration',
-      retryable: false,
-    });
+    throw new AIError(
+      `${prefix}_REASONING_MODE deve ser enabled ou disabled.`,
+      undefined,
+      {
+        code: 'invalid_configuration',
+        retryable: false,
+      },
+    );
   }
   if (reasoningMode === 'enabled' && reasoningTransport === 'unsupported') {
-    throw new AIError(`O provider ${prefix} não implementa transporte seguro de reasoning_budget.`, undefined, {
-      code: 'reasoning_transport_unsupported',
-      retryable: false,
-    });
+    throw new AIError(
+      `O provider ${prefix} não implementa transporte seguro de reasoning_budget.`,
+      undefined,
+      {
+        code: 'reasoning_transport_unsupported',
+        retryable: false,
+      },
+    );
   }
 
   let reasoningBudget = 0;
@@ -120,62 +163,107 @@ export function assertDeploymentContextBudget(
     const rawMaxReasoning = env[maxReasoningName]?.trim();
     const rawAccounting = env[accountingName];
     if (!rawBudget || !rawMaxReasoning || !rawAccounting) {
-      throw new AIError(`Reasoning habilitado exige ${budgetName}, ${maxReasoningName} e ${accountingName}.`, undefined, {
-        code: 'context_budget_unverified',
-        retryable: false,
-      });
+      throw new AIError(
+        `Reasoning habilitado exige ${budgetName}, ${maxReasoningName} e ${accountingName}.`,
+        undefined,
+        {
+          code: 'context_budget_unverified',
+          retryable: false,
+        },
+      );
     }
     reasoningBudget = parsePositiveInteger(rawBudget, 0, budgetName);
-    const maxReasoning = parsePositiveInteger(rawMaxReasoning, 0, maxReasoningName);
+    const maxReasoning = parsePositiveInteger(
+      rawMaxReasoning,
+      0,
+      maxReasoningName,
+    );
     if (reasoningBudget > maxReasoning) {
-      throw new AIError(`${budgetName} excede o limite verificado ${maxReasoning}.`, undefined, {
-        code: 'invalid_context_budget',
-        retryable: false,
-      });
+      throw new AIError(
+        `${budgetName} excede o limite verificado ${maxReasoning}.`,
+        undefined,
+        {
+          code: 'invalid_context_budget',
+          retryable: false,
+        },
+      );
     }
     if (rawAccounting !== 'within-output' && rawAccounting !== 'additional') {
-      throw new AIError(`${accountingName} deve ser within-output ou additional.`, undefined, {
-        code: 'invalid_configuration',
-        retryable: false,
-      });
+      throw new AIError(
+        `${accountingName} deve ser within-output ou additional.`,
+        undefined,
+        {
+          code: 'invalid_configuration',
+          retryable: false,
+        },
+      );
     }
     reasoningAccounting = rawAccounting;
     if (reasoningAccounting === 'within-output') {
       reasoningBudget = Math.min(reasoningBudget, requestedOutputTokens);
     }
-  } else if (
-    (env[`${prefix}_REASONING_BUDGET_TOKENS`] ?? '0') !== '0'
-  ) {
-    throw new AIError(`Reasoning desabilitado exige ${prefix}_REASONING_BUDGET_TOKENS=0 ou ausente.`, undefined, {
-      code: 'invalid_context_budget',
-      retryable: false,
-    });
+  } else if ((env[`${prefix}_REASONING_BUDGET_TOKENS`] ?? '0') !== '0') {
+    throw new AIError(
+      `Reasoning desabilitado exige ${prefix}_REASONING_BUDGET_TOKENS=0 ou ausente.`,
+      undefined,
+      {
+        code: 'invalid_context_budget',
+        retryable: false,
+      },
+    );
   }
 
-  const reservedGenerationTokens = requestedOutputTokens +
-    (reasoningMode === 'enabled' && reasoningAccounting === 'additional' ? reasoningBudget : 0);
-  if (maxInput + maxOutput + (reasoningMode === 'enabled' && reasoningAccounting === 'additional' ? reasoningBudget : 0) > contextWindow) {
-    throw new AIError(`Limites de ${prefix} excedem a janela de contexto configurada.`, undefined, {
-      code: 'invalid_context_budget',
-      retryable: false,
-    });
+  const reservedGenerationTokens =
+    requestedOutputTokens +
+    (reasoningMode === 'enabled' && reasoningAccounting === 'additional'
+      ? reasoningBudget
+      : 0);
+  if (
+    maxInput +
+      maxOutput +
+      (reasoningMode === 'enabled' && reasoningAccounting === 'additional'
+        ? reasoningBudget
+        : 0) >
+    contextWindow
+  ) {
+    throw new AIError(
+      `Limites de ${prefix} excedem a janela de contexto configurada.`,
+      undefined,
+      {
+        code: 'invalid_context_budget',
+        retryable: false,
+      },
+    );
   }
   if (requestedOutputTokens > maxOutput) {
-    throw new AIError(`A reserva de saída (${requestedOutputTokens}) excede ${maxOutput} para ${prefix}.`, undefined, {
-      code: 'invalid_context_budget',
-      retryable: false,
-    });
+    throw new AIError(
+      `A reserva de saída (${requestedOutputTokens}) excede ${maxOutput} para ${prefix}.`,
+      undefined,
+      {
+        code: 'invalid_context_budget',
+        retryable: false,
+      },
+    );
   }
 
   // A estratégia conta cada byte UTF-8 do conteúdo e papel como um token
   // máximo e soma overhead de template medido/verificado para esse deployment.
   // Se tokenizer ou overhead não forem comprovados, a configuração falha acima.
   const payloadBytes = messages.reduce(
-    (total, message) => total + Buffer.byteLength(message.role, 'utf8') + Buffer.byteLength(message.content, 'utf8'),
+    (total, message) =>
+      total +
+      Buffer.byteLength(message.role, 'utf8') +
+      Buffer.byteLength(message.content, 'utf8'),
     0,
   );
-  const inputUpperBound = payloadBytes + fixedTemplateOverhead + messages.length * perMessageTemplateOverhead;
-  if (inputUpperBound > maxInput || inputUpperBound + reservedGenerationTokens > contextWindow) {
+  const inputUpperBound =
+    payloadBytes +
+    fixedTemplateOverhead +
+    messages.length * perMessageTemplateOverhead;
+  if (
+    inputUpperBound > maxInput ||
+    inputUpperBound + reservedGenerationTokens > contextWindow
+  ) {
     throw new AIError(
       `O limite superior verificado de ${prefix} não comporta o payload integral; o documento obrigatório não foi reduzido.`,
       undefined,

@@ -15,7 +15,9 @@ export type RequestIdentity = {
 };
 
 /** Server-side request slot. It cannot be populated from JSON, query, or headers. */
-export const VERIFIED_REQUEST_IDENTITY = Symbol('omnia.verified-request-identity');
+export const VERIFIED_REQUEST_IDENTITY = Symbol(
+  'omnia.verified-request-identity',
+);
 
 export interface RequestWithVerifiedIdentity {
   [VERIFIED_REQUEST_IDENTITY]?: RequestIdentity;
@@ -32,7 +34,11 @@ export function getVerifiedRequestIdentity(
   request: RequestWithVerifiedIdentity,
 ): RequestIdentity | undefined {
   const identity = request[VERIFIED_REQUEST_IDENTITY];
-  if (!identity || typeof identity.userId !== 'string' || !identity.userId.trim()) {
+  if (
+    !identity ||
+    typeof identity.userId !== 'string' ||
+    !identity.userId.trim()
+  ) {
     return undefined;
   }
   return identity;

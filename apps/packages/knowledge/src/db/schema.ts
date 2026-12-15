@@ -16,56 +16,54 @@ import {
 
 export type KnowledgeBaseScope = 'global' | 'host';
 export type KnowledgeReleaseStatus =
-  | 'building'
-  | 'validated'
-  | 'published'
-  | 'superseded'
-  | 'failed';
+  'building' | 'validated' | 'published' | 'superseded' | 'failed';
 export type KnowledgeDocumentRole =
-  | 'mandatory_global_guidance'
-  | 'complementary';
+  'mandatory_global_guidance' | 'complementary';
 
 /** Chave canônica estável para a orientação global integral do Omnia. */
-export const OMNIA_GLOBAL_GUIDANCE_SOURCE_KEY =
-  'omnia/global/core-guidance';
+export const OMNIA_GLOBAL_GUIDANCE_SOURCE_KEY = 'omnia/global/core-guidance';
 
-export const knowledgeBases = pgTable('knowledge_bases', {
-  id: uuid('id').defaultRandom().primaryKey(),
+export const knowledgeBases = pgTable(
+  'knowledge_bases',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
 
-  name: text('name').notNull(),
+    name: text('name').notNull(),
 
-  description: text('description'),
+    description: text('description'),
 
-  // Nullable only to preserve pre-existing, not-yet-classified bases.
-  // New inserts are required to provide a valid scope by the migration trigger.
-  scope: text('scope').$type<KnowledgeBaseScope | null>(),
+    // Nullable only to preserve pre-existing, not-yet-classified bases.
+    // New inserts are required to provide a valid scope by the migration trigger.
+    scope: text('scope').$type<KnowledgeBaseScope | null>(),
 
-  // Host identifiers are stable text values such as `host_01`, not tenant IDs.
-  hostId: text('host_id'),
+    // Host identifiers are stable text values such as `host_01`, not tenant IDs.
+    hostId: text('host_id'),
 
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
 
-  updatedAt: timestamp('updated_at', {
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-}, (table) => [
-  check(
-    'knowledge_bases_scope_host_consistency_check',
-    sql`${table.scope} is null or (${table.scope} = 'global' and ${table.hostId} is null) or (${table.scope} = 'host' and ${table.hostId} is not null and length(btrim(${table.hostId})) > 0)`,
-  ),
-  uniqueIndex('knowledge_bases_single_global_uq')
-    .on(table.scope)
-    .where(sql`${table.scope} = 'global'`),
-  uniqueIndex('knowledge_bases_single_host_uq')
-    .on(table.hostId)
-    .where(sql`${table.scope} = 'host'`),
-]);
+    updatedAt: timestamp('updated_at', {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check(
+      'knowledge_bases_scope_host_consistency_check',
+      sql`${table.scope} is null or (${table.scope} = 'global' and ${table.hostId} is null) or (${table.scope} = 'host' and ${table.hostId} is not null and length(btrim(${table.hostId})) > 0)`,
+    ),
+    uniqueIndex('knowledge_bases_single_global_uq')
+      .on(table.scope)
+      .where(sql`${table.scope} = 'global'`),
+    uniqueIndex('knowledge_bases_single_host_uq')
+      .on(table.hostId)
+      .where(sql`${table.scope} = 'host'`),
+  ],
+);
 
 /**
  * Immutable snapshot boundary for one knowledge base. `published` is the
@@ -128,71 +126,79 @@ export const knowledgeBaseReleases = pgTable(
   ],
 );
 
-export const knowledgeDocuments = pgTable('knowledge_documents', {
-  id: uuid('id').defaultRandom().primaryKey(),
+export const knowledgeDocuments = pgTable(
+  'knowledge_documents',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
 
-  knowledgeBaseId: uuid('knowledge_base_id')
-    .notNull()
-    .references(() => knowledgeBases.id, {
-      onDelete: 'cascade',
-    }),
+    knowledgeBaseId: uuid('knowledge_base_id')
+      .notNull()
+      .references(() => knowledgeBases.id, {
+        onDelete: 'cascade',
+      }),
 
-  // Null is retained for legacy documents; new versioned documents must set it.
-  releaseId: uuid('release_id'),
+    // Null is retained for legacy documents; new versioned documents must set it.
+    releaseId: uuid('release_id'),
 
-  // Stable identity across releases; uniqueness is scoped to each release.
-  sourceKey: text('source_key'),
+    // Stable identity across releases; uniqueness is scoped to each release.
+    sourceKey: text('source_key'),
 
-  role: text('role').$type<KnowledgeDocumentRole | null>(),
+    role: text('role').$type<KnowledgeDocumentRole | null>(),
 
-  sourceVersion: text('source_version'),
+    sourceVersion: text('source_version'),
 
-  /** SHA-256 of the original source bytes, before parsing or chunking. */
-  contentHash: text('content_hash'),
+    /** SHA-256 of the original source bytes, before parsing or chunking. */
+    contentHash: text('content_hash'),
 
-  title: text('title').notNull(),
+    title: text('title').notNull(),
 
-  source: text('source'),
+    source: text('source'),
 
-  content: text('content').notNull(),
+    content: text('content').notNull(),
 
-  metadata: jsonb('metadata'),
+    metadata: jsonb('metadata'),
 
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
 
-  updatedAt: timestamp('updated_at', {
-    withTimezone: true,
-  })
-    .defaultNow()
-    .notNull(),
-}, (table) => [
-  foreignKey({
-    name: 'knowledge_documents_release_base_fk',
-    columns: [table.releaseId, table.knowledgeBaseId],
-    foreignColumns: [
-      knowledgeBaseReleases.id,
-      knowledgeBaseReleases.knowledgeBaseId,
-    ],
-  }).onDelete('restrict'),
-  uniqueIndex('knowledge_documents_release_source_key_uq')
-    .on(table.releaseId, table.sourceKey)
-    .where(sql`${table.releaseId} is not null and ${table.sourceKey} is not null`),
-  uniqueIndex('knowledge_documents_release_mandatory_guidance_uq')
-    .on(table.releaseId)
-    .where(sql`${table.releaseId} is not null and ${table.role} = 'mandatory_global_guidance'`),
-  check(
-    'knowledge_documents_release_metadata_check',
-    sql`${table.releaseId} is null or (${table.sourceKey} is not null and length(btrim(${table.sourceKey})) > 0 and ${table.role} is not null and ${table.role} in ('mandatory_global_guidance', 'complementary') and ${table.sourceVersion} is not null and length(btrim(${table.sourceVersion})) > 0 and ${table.contentHash} is not null and ${table.contentHash} ~ '^[0-9a-f]{64}$')`,
-  ),
-  check(
-    'knowledge_documents_mandatory_source_key_check',
-    sql`${table.role} is distinct from 'mandatory_global_guidance' or ${table.sourceKey} = ${sql.raw(`'${OMNIA_GLOBAL_GUIDANCE_SOURCE_KEY}'`)}`,
-  ),
-]);
+    updatedAt: timestamp('updated_at', {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'knowledge_documents_release_base_fk',
+      columns: [table.releaseId, table.knowledgeBaseId],
+      foreignColumns: [
+        knowledgeBaseReleases.id,
+        knowledgeBaseReleases.knowledgeBaseId,
+      ],
+    }).onDelete('restrict'),
+    uniqueIndex('knowledge_documents_release_source_key_uq')
+      .on(table.releaseId, table.sourceKey)
+      .where(
+        sql`${table.releaseId} is not null and ${table.sourceKey} is not null`,
+      ),
+    uniqueIndex('knowledge_documents_release_mandatory_guidance_uq')
+      .on(table.releaseId)
+      .where(
+        sql`${table.releaseId} is not null and ${table.role} = 'mandatory_global_guidance'`,
+      ),
+    check(
+      'knowledge_documents_release_metadata_check',
+      sql`${table.releaseId} is null or (${table.sourceKey} is not null and length(btrim(${table.sourceKey})) > 0 and ${table.role} is not null and ${table.role} in ('mandatory_global_guidance', 'complementary') and ${table.sourceVersion} is not null and length(btrim(${table.sourceVersion})) > 0 and ${table.contentHash} is not null and ${table.contentHash} ~ '^[0-9a-f]{64}$')`,
+    ),
+    check(
+      'knowledge_documents_mandatory_source_key_check',
+      sql`${table.role} is distinct from 'mandatory_global_guidance' or ${table.sourceKey} = ${sql.raw(`'${OMNIA_GLOBAL_GUIDANCE_SOURCE_KEY}'`)}`,
+    ),
+  ],
+);
 
 export const knowledgeChunks = pgTable(
   'knowledge_chunks',

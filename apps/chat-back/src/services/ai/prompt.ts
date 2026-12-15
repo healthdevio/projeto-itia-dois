@@ -48,12 +48,22 @@ export function toChatMessages(
     systemPrompt(config, template, ignoreConfig),
   ];
   const mandatory = context.mandatory_guidance;
-  if (!mandatory?.content || !mandatory.releaseId || mandatory.sourceKey !== 'omnia/global/core-guidance') {
-    throw new Error('A orientação integral obrigatória da Base Global não foi resolvida.');
+  if (
+    !mandatory?.content ||
+    !mandatory.releaseId ||
+    mandatory.sourceKey !== 'omnia/global/core-guidance'
+  ) {
+    throw new Error(
+      'A orientação integral obrigatória da Base Global não foi resolvida.',
+    );
   }
-  const hash = createHash('sha256').update(Buffer.from(mandatory.content, 'utf8')).digest('hex');
+  const hash = createHash('sha256')
+    .update(Buffer.from(mandatory.content, 'utf8'))
+    .digest('hex');
   if (hash !== mandatory.contentHash) {
-    throw new Error('A orientação integral obrigatória diverge do hash da publicação resolvida.');
+    throw new Error(
+      'A orientação integral obrigatória diverge do hash da publicação resolvida.',
+    );
   }
   messages.push({ role: 'system', content: mandatory.content });
   const hostContext = hostContextPrompt(context.host_context);

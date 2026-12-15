@@ -17,7 +17,11 @@ const context: AIContext = {
   max_context_messages: 20,
   mandatory_guidance: TEST_MANDATORY_GUIDANCE,
 };
-const message: Message = { message_id: 'stream-test-message', message: 'oi', origin: 'frontend' };
+const message: Message = {
+  message_id: 'stream-test-message',
+  message: 'oi',
+  origin: 'frontend',
+};
 
 function fakeProvider(
   response: string,

@@ -22,11 +22,15 @@ const testFiles: Record<string, string> = {
   ),
 };
 
-function run(command: string, args: string[], options: {
-  cwd: string;
-  env?: NodeJS.ProcessEnv;
-  timeoutMs?: number;
-}): string {
+function run(
+  command: string,
+  args: string[],
+  options: {
+    cwd: string;
+    env?: NodeJS.ProcessEnv;
+    timeoutMs?: number;
+  },
+): string {
   const result = spawnSync(command, args, {
     cwd: options.cwd,
     env: options.env,
@@ -38,7 +42,9 @@ function run(command: string, args: string[], options: {
   if (output.trim()) process.stdout.write(output);
   if (result.error) throw result.error;
   if (result.status !== 0) {
-    throw new Error(`${command} terminou com status ${result.status ?? 'desconhecido'}.`);
+    throw new Error(
+      `${command} terminou com status ${result.status ?? 'desconhecido'}.`,
+    );
   }
   return result.stdout.trim();
 }
@@ -47,18 +53,34 @@ function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, milliseconds));
 }
 
-async function waitUntilPostgresReady(container: string, nonce: string): Promise<void> {
+async function waitUntilPostgresReady(
+  container: string,
+  nonce: string,
+): Promise<void> {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
-    const probe = spawnSync('docker', [
-      'exec', container, 'psql', '-U', 'postgres', '-d', 'postgres',
-      '-v', 'ON_ERROR_STOP=1', '-tAc', 'SELECT 1',
-    ], {
-      cwd: repoRoot,
-      env: process.env,
-      encoding: 'utf8',
-      timeout: 5000,
-    });
+    const probe = spawnSync(
+      'docker',
+      [
+        'exec',
+        container,
+        'psql',
+        '-U',
+        'postgres',
+        '-d',
+        'postgres',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-tAc',
+        'SELECT 1',
+      ],
+      {
+        cwd: repoRoot,
+        env: process.env,
+        encoding: 'utf8',
+        timeout: 5000,
+      },
+    );
     if (probe.status === 0) return;
     if (probe.error) throw probe.error;
     await sleep(500);
@@ -70,7 +92,9 @@ async function main(): Promise<void> {
   const testName = process.argv[2];
   const testFile = testName ? testFiles[testName] : undefined;
   if (!testFile) {
-    throw new Error(`Informe um teste permitido: ${Object.keys(testFiles).join(', ')}.`);
+    throw new Error(
+      `Informe um teste permitido: ${Object.keys(testFiles).join(', ')}.`,
+    );
   }
 
   const suffix = randomBytes(6).toString('hex');
@@ -80,14 +104,26 @@ async function main(): Promise<void> {
   let containerCreated = false;
 
   try {
-    run('docker', [
-      'run', '--rm', '-d', '--name', container,
-      '--label', 'omnia.knowledge.test=disposable',
-      '-p', '127.0.0.1::5432',
-      '-e', `POSTGRES_PASSWORD=${nonce}`,
-      '-e', 'POSTGRES_DB=postgres',
-      'pgvector/pgvector:pg16',
-    ], { cwd: repoRoot, env: process.env, timeoutMs: 120_000 });
+    run(
+      'docker',
+      [
+        'run',
+        '--rm',
+        '-d',
+        '--name',
+        container,
+        '--label',
+        'omnia.knowledge.test=disposable',
+        '-p',
+        '127.0.0.1::5432',
+        '-e',
+        `POSTGRES_PASSWORD=${nonce}`,
+        '-e',
+        'POSTGRES_DB=postgres',
+        'pgvector/pgvector:pg16',
+      ],
+      { cwd: repoRoot, env: process.env, timeoutMs: 120_000 },
+    );
     containerCreated = true;
 
     const mapping = run('docker', ['port', container, '5432/tcp'], {
@@ -95,21 +131,51 @@ async function main(): Promise<void> {
       env: process.env,
     }).split(/\r?\n/)[0];
     const port = mapping?.match(/^127\.0\.0\.1:(\d+)$/)?.[1];
-    if (!port) throw new Error('Docker não publicou PostgreSQL apenas em loopback.');
+    if (!port)
+      throw new Error('Docker não publicou PostgreSQL apenas em loopback.');
 
     await waitUntilPostgresReady(container, nonce);
-    run('docker', [
-      'exec', container, 'psql', '-U', 'postgres', '-d', 'postgres',
-      '-v', 'ON_ERROR_STOP=1', '-c', `CREATE DATABASE ${databaseName}`,
-    ], { cwd: repoRoot, env: process.env });
-    run('docker', [
-      'exec', container, 'psql', '-U', 'postgres', '-d', 'postgres',
-      '-v', 'ON_ERROR_STOP=1', '-c',
-      `COMMENT ON DATABASE ${databaseName} IS 'omnia-knowledge-test:${nonce}'`,
-    ], { cwd: repoRoot, env: process.env });
+    run(
+      'docker',
+      [
+        'exec',
+        container,
+        'psql',
+        '-U',
+        'postgres',
+        '-d',
+        'postgres',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `CREATE DATABASE ${databaseName}`,
+      ],
+      { cwd: repoRoot, env: process.env },
+    );
+    run(
+      'docker',
+      [
+        'exec',
+        container,
+        'psql',
+        '-U',
+        'postgres',
+        '-d',
+        'postgres',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-c',
+        `COMMENT ON DATABASE ${databaseName} IS 'omnia-knowledge-test:${nonce}'`,
+      ],
+      { cwd: repoRoot, env: process.env },
+    );
 
     const databaseUrl = `postgresql://postgres:${nonce}@127.0.0.1:${port}/${databaseName}`;
-    const cleanEnv: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: databaseUrl, DOTENV_CONFIG_PATH: '/dev/null' };
+    const cleanEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      DOTENV_CONFIG_PATH: '/dev/null',
+    };
     delete cleanEnv.KNOWLEDGE_TEST_DATABASE;
     delete cleanEnv.KNOWLEDGE_TEST_DATABASE_NAME;
     delete cleanEnv.KNOWLEDGE_TEST_DATABASE_NONCE;
@@ -144,7 +210,9 @@ async function main(): Promise<void> {
           timeoutMs: 30_000,
         });
       } catch (error) {
-        process.stderr.write('Falha ao descartar PostgreSQL temporário; remova somente o container desta execução.\n');
+        process.stderr.write(
+          'Falha ao descartar PostgreSQL temporário; remova somente o container desta execução.\n',
+        );
         throw error;
       }
     }
@@ -152,6 +220,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(
+    `${error instanceof Error ? error.message : String(error)}\n`,
+  );
   process.exitCode = 1;
 });

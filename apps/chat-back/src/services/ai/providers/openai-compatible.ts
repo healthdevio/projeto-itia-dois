@@ -253,15 +253,30 @@ export function createOpenAICompatibleProvider(
   const reasoningTransport = options.reasoningTransport ?? 'unsupported';
   const config = loadConfig(env, options);
 
-  function deploymentBudget(messages: ChatMessage[], maxTokens: number): DeploymentContextBudget {
-    return assertDeploymentContextBudget(messages, env, contextEnvPrefix, maxTokens, reasoningTransport);
+  function deploymentBudget(
+    messages: ChatMessage[],
+    maxTokens: number,
+  ): DeploymentContextBudget {
+    return assertDeploymentContextBudget(
+      messages,
+      env,
+      contextEnvPrefix,
+      maxTokens,
+      reasoningTransport,
+    );
   }
 
-  function reasoningFields(budget: DeploymentContextBudget): Record<string, unknown> {
+  function reasoningFields(
+    budget: DeploymentContextBudget,
+  ): Record<string, unknown> {
     if (reasoningTransport !== 'nvidia-chat-template') return {};
     return {
-      chat_template_kwargs: { enable_thinking: budget.reasoningMode === 'enabled' },
-      ...(budget.reasoningMode === 'enabled' ? { reasoning_budget: budget.reasoningBudget } : {}),
+      chat_template_kwargs: {
+        enable_thinking: budget.reasoningMode === 'enabled',
+      },
+      ...(budget.reasoningMode === 'enabled'
+        ? { reasoning_budget: budget.reasoningBudget }
+        : {}),
     };
   }
 

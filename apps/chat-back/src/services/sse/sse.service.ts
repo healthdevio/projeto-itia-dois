@@ -256,7 +256,13 @@ export class SseService implements OnModuleDestroy {
   ): Promise<ChatResponse> {
     const previous = this.streamQueues.get(connectionId) ?? Promise.resolve();
     const operation = previous.then(() =>
-      this.processStreamMessage(userId, request, connectionId, tenantId, identity),
+      this.processStreamMessage(
+        userId,
+        request,
+        connectionId,
+        tenantId,
+        identity,
+      ),
     );
     const queueTail = operation.then(
       () => undefined,

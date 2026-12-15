@@ -7,7 +7,9 @@ import {
 
 export const Identity = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest<RequestWithVerifiedIdentity>();
+    const request = ctx
+      .switchToHttp()
+      .getRequest<RequestWithVerifiedIdentity>();
     return getVerifiedRequestIdentity(request) ?? ANONYMOUS_IDENTITY;
   },
 );

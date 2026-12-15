@@ -1,4 +1,8 @@
-export type { KnowledgeRequest, ResolvedKnowledgePublication, ResolvedMandatoryGuidance } from './knowledge-request.js';
+export type {
+  KnowledgeRequest,
+  ResolvedKnowledgePublication,
+  ResolvedMandatoryGuidance,
+} from './knowledge-request.js';
 
 export type {
   KnowledgeResponse,
