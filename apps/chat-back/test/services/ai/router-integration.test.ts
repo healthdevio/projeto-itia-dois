@@ -9,6 +9,7 @@ import {
   resolveConfiguredProvider,
   sendToAI,
 } from '../../../src/services/ai/index.js';
+import { TEST_MANDATORY_GUIDANCE } from '../../helpers/knowledge-fixtures.js';
 
 const context: AIContext = {
   conversation_id: 'c1',
@@ -16,6 +17,7 @@ const context: AIContext = {
   previous_messages: [],
   history_ids: [],
   max_context_messages: 20,
+  mandatory_guidance: TEST_MANDATORY_GUIDANCE,
 };
 
 const message: Message = {
@@ -64,7 +66,22 @@ void describe('integração do roteador no serviço de IA', () => {
       AI_PROVIDER: 'nvidia',
       AI_PROVIDER_FALLBACKS: 'openai',
       NVIDIA_API_KEY: 'nv-key',
+      NVIDIA_CONTEXT_WINDOW_TOKENS: '1000000',
+      NVIDIA_MAX_INPUT_TOKENS: '900000',
+      NVIDIA_MAX_OUTPUT_TOKENS: '100000',
+      NVIDIA_TOKEN_BUDGET_METHOD: 'utf8-bytes-plus-verified-template-overhead-v1',
+      NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS: '128',
+      NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: '8',
+      NVIDIA_REASONING_MODE: 'disabled',
+      NVIDIA_REASONING_BUDGET_TOKENS: '0',
       OPENAI_API_KEY: 'oa-key',
+      OPENAI_CONTEXT_WINDOW_TOKENS: '1000000',
+      OPENAI_MAX_INPUT_TOKENS: '900000',
+      OPENAI_MAX_OUTPUT_TOKENS: '100000',
+      OPENAI_TOKEN_BUDGET_METHOD: 'utf8-bytes-plus-verified-template-overhead-v1',
+      OPENAI_CHAT_TEMPLATE_OVERHEAD_TOKENS: '128',
+      OPENAI_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: '8',
+      OPENAI_REASONING_MODE: 'disabled',
       AI_NO_SUGGESTIONS: '1',
     });
 

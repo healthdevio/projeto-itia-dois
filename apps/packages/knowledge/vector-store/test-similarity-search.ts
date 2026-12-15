@@ -1,11 +1,14 @@
 import 'dotenv/config';
-import { inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { closeDb, db } from '../src/db/index.js';
 import {
   knowledgeBases,
+  knowledgeBaseReleases,
   knowledgeChunks,
   knowledgeDocuments,
 } from '../src/db/schema.js';
+import { resolveKnowledgePublications } from '../rag/publication-resolver.js';
+import { assertDisposableKnowledgeDatabase } from '../test-utils/isolation.js';
 import {
   EMBEDDING_DIMENSIONS,
   searchSimilarChunksByEmbedding,
@@ -59,15 +62,12 @@ function describeResults(
 }
 
 async function main() {
+  await assertDisposableKnowledgeDatabase();
   let createdBaseIds: string[] = [];
 
   const cleanup = async () => {
     if (createdBaseIds.length > 0) {
-      await db
-        .delete(knowledgeBases)
-        .where(inArray(knowledgeBases.id, createdBaseIds));
-
-      console.log('Dados sintéticos removidos.');
+      console.log('Fixtures mantidos até o descarte do PostgreSQL descartável.');
       createdBaseIds = [];
     }
   };
@@ -109,6 +109,7 @@ async function main() {
       .values({
         name: 'Teste de similaridade — base A',
         description: 'Base temporária criada pelo teste de integração.',
+        scope: 'global',
       })
       .returning();
 
@@ -117,6 +118,8 @@ async function main() {
       .values({
         name: 'Teste de similaridade — base B',
         description: 'Base temporária criada pelo teste de integração.',
+        scope: 'host',
+        hostId: 'test_host_b',
       })
       .returning();
 
@@ -126,25 +129,56 @@ async function main() {
 
     createdBaseIds = [baseA.id, baseB.id];
 
+    const [releaseA] = await db.insert(knowledgeBaseReleases).values({
+      knowledgeBaseId: baseA.id,
+      version: `test-${Date.now()}-a`,
+    }).returning();
+    const [releaseB] = await db.insert(knowledgeBaseReleases).values({
+      knowledgeBaseId: baseB.id,
+      version: `test-${Date.now()}-b`,
+    }).returning();
+    assert(releaseA && releaseB, 'Não foi possível criar releases de teste.');
+
     const [documentA] = await db
       .insert(knowledgeDocuments)
       .values({
         knowledgeBaseId: baseA.id,
+        releaseId: releaseA.id,
+        sourceKey: 'test/document-a',
+        role: 'complementary',
+        sourceVersion: '1',
+        contentHash: 'a'.repeat(64),
         title: 'Documento A',
         content: 'Documento temporário sobre cadastro e relatórios.',
       })
       .returning();
 
+    const [mandatoryDocument] = await db.insert(knowledgeDocuments).values({
+      knowledgeBaseId: baseA.id,
+      releaseId: releaseA.id,
+      sourceKey: 'omnia/global/core-guidance',
+      role: 'mandatory_global_guidance',
+      sourceVersion: '1',
+      contentHash: 'f'.repeat(64),
+      title: 'Orientação integral obrigatória',
+      content: 'Documento integral de orientação do fixture.',
+    }).returning();
+
     const [documentB] = await db
       .insert(knowledgeDocuments)
       .values({
         knowledgeBaseId: baseB.id,
+        releaseId: releaseB.id,
+        sourceKey: 'test/document-b',
+        role: 'complementary',
+        sourceVersion: '1',
+        contentHash: 'b'.repeat(64),
         title: 'Documento B',
         content: 'Documento temporário sobre faturamento.',
       })
       .returning();
 
-    if (!documentA || !documentB) {
+    if (!documentA || !documentB || !mandatoryDocument) {
       throw new Error('Não foi possível criar os documentos de teste.');
     }
 
@@ -178,9 +212,28 @@ async function main() {
       })
       .returning();
 
-    if (!chunkA || !chunkB || !chunkC) {
+    const [mandatoryChunk] = await db.insert(knowledgeChunks).values({
+      documentId: mandatoryDocument.id,
+      content: 'Orientação integral não participa do RAG.',
+      chunkIndex: 0,
+      embedding: combine([0, 0.8], [1, 0.6]),
+    }).returning();
+
+    if (!chunkA || !chunkB || !chunkC || !mandatoryChunk) {
       throw new Error('Não foi possível criar os chunks de teste.');
     }
+
+    for (const release of [releaseA, releaseB]) {
+      await db.update(knowledgeBaseReleases).set({
+        manifestHash: 'c'.repeat(64), status: 'validated',
+      }).where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
+      await db.update(knowledgeBaseReleases).set({ status: 'published' })
+        .where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
+    }
+    const publications = [
+      { knowledgeBaseId: baseA.id, releaseId: releaseA.id, scope: 'global' as const, hostId: null },
+      { knowledgeBaseId: baseB.id, releaseId: releaseB.id, scope: 'host' as const, hostId: 'test_host_b' },
+    ];
 
     // A consulta fica mais próxima do chunk A (0,8) e depois do chunk B (0,6).
     const queryEmbedding = combine([0, 0.8], [1, 0.6]);
@@ -189,6 +242,7 @@ async function main() {
 
     const allResults = await searchSimilarChunksByEmbedding({
       embedding: queryEmbedding,
+      publications,
       limit: 3,
     });
 
@@ -224,7 +278,8 @@ async function main() {
 
     const baseResults = await searchSimilarChunksByEmbedding({
       embedding: queryEmbedding,
-      knowledgeBaseId: baseA.id,
+      publications,
+      documentId: documentA.id,
       limit: 10,
     });
 
@@ -240,6 +295,7 @@ async function main() {
 
     const documentResults = await searchSimilarChunksByEmbedding({
       embedding: queryEmbedding,
+      publications,
       documentId: documentB.id,
       limit: 10,
     });
@@ -255,6 +311,7 @@ async function main() {
 
     const thresholdResults = await searchSimilarChunksByEmbedding({
       embedding: queryEmbedding,
+      publications,
       minSimilarity: 0.7,
       limit: 10,
     });
@@ -277,6 +334,7 @@ async function main() {
       console.log(`\nBuscando por texto: "${textQuery}"`);
 
       const textResults = await searchSimilarChunksByText(textQuery, {
+        publications: await resolveKnowledgePublications(),
         limit: Number(process.env.TEST_LIMIT ?? 5),
       });
 

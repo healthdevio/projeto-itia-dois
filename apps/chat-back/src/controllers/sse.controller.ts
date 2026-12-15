@@ -124,7 +124,7 @@ export class SseController {
     );
 
     this.sseService
-      .streamMessage(userId, chatRequest, connectionId, tenantId)
+      .streamMessage(userId, chatRequest, connectionId, tenantId, identity)
       .then((chatResponse: ChatResponse) => {
         this.logger.log(
           JSON.stringify({

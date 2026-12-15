@@ -13,6 +13,9 @@
     "embeddings/**/*.ts",
     "rag/**/*.ts",
     "vector-store/**/*.ts",
+    "ingestion/**/*.ts",
+    "canonical/**/*.ts",
+    "test-utils/**/*.ts",
     "drizzle.config.ts"
   ]
 }

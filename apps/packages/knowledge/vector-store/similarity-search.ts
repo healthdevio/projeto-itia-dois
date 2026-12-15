@@ -1,11 +1,13 @@
-import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { generateEmbedding } from '../embeddings/nvidia-embeddings.js';
 import { db } from '../src/db/index.js';
 import {
   knowledgeBases,
   knowledgeChunks,
+  knowledgeBaseReleases,
   knowledgeDocuments,
 } from '../src/db/schema.js';
+import type { ResolvedKnowledgePublication } from '../../sdk/contracts/knowledge-request.js';
 
 /** Dimensão dos embeddings gerados pelo modelo configurado da NVIDIA. */
 export const EMBEDDING_DIMENSIONS = 2048;
@@ -14,8 +16,8 @@ const DEFAULT_LIMIT = 5;
 const MAX_LIMIT = 100;
 
 export interface SimilaritySearchFilters {
-  /** Restringe a busca a uma base de conhecimento. */
-  knowledgeBaseId?: string;
+  /** Publicações ativas resolvidas e autorizadas pelo backend. Obrigatório. */
+  publications: ResolvedKnowledgePublication[];
   /** Restringe a busca a um documento específico. */
   documentId?: string;
   /** Similaridade de cosseno mínima aceita, entre -1 e 1. */
@@ -48,6 +50,13 @@ export interface SimilarChunk {
   distance: number;
   /** Similaridade de cosseno: `1 - distance`. */
   similarity: number;
+}
+
+export class ActiveKnowledgeSnapshotExpiredError extends Error {
+  constructor() {
+    super('A publicação resolvida deixou de estar ativa antes do início da recuperação.');
+    this.name = 'ActiveKnowledgeSnapshotExpiredError';
+  }
 }
 
 // O cast para halfvec precisa casar com o índice HNSW (migration 0008).
@@ -108,6 +117,7 @@ function normalizeMinSimilarity(
 export async function searchSimilarChunksByEmbedding(
   options: SearchByEmbeddingOptions,
 ): Promise<SimilarChunk[]> {
+  validatePublications(options.publications);
   validateEmbedding(options.embedding);
 
   const limit = normalizeLimit(options.limit);
@@ -115,13 +125,22 @@ export async function searchSimilarChunksByEmbedding(
 
   const distance = cosineDistance(options.embedding);
 
-  const conditions: SQL[] = [isNotNull(knowledgeChunks.embedding)];
-
-  if (options.knowledgeBaseId) {
-    conditions.push(
-      eq(knowledgeDocuments.knowledgeBaseId, options.knowledgeBaseId),
-    );
-  }
+  const publicationConditions = options.publications.map((publication) =>
+    and(
+      eq(knowledgeDocuments.knowledgeBaseId, publication.knowledgeBaseId),
+      eq(knowledgeDocuments.releaseId, publication.releaseId),
+      eq(knowledgeBaseReleases.status, 'published'),
+      eq(knowledgeBases.scope, publication.scope),
+      publication.scope === 'global'
+        ? sql`${knowledgeBases.hostId} IS NULL`
+        : eq(knowledgeBases.hostId, publication.hostId!),
+      sql`${knowledgeDocuments.role} IS DISTINCT FROM 'mandatory_global_guidance'`,
+    ),
+  );
+  const conditions: SQL[] = [
+    isNotNull(knowledgeChunks.embedding),
+    or(...publicationConditions)!,
+  ];
 
   if (options.documentId) {
     conditions.push(eq(knowledgeChunks.documentId, options.documentId));
@@ -131,7 +150,21 @@ export async function searchSimilarChunksByEmbedding(
     conditions.push(sql`(1 - ${distance}) >= ${minSimilarity}`);
   }
 
-  const rows = await db
+  const rows = await db.transaction(async (tx) => {
+    // Hold shared row locks for the exact releases throughout vector retrieval.
+    // A publisher takes an update lock before changing the active release, so it
+    // waits for queries already using this publication to finish.
+    for (const publication of [...options.publications].sort((a, b) => a.releaseId.localeCompare(b.releaseId))) {
+      const active = await tx.execute(sql`
+        SELECT id FROM knowledge_base_releases
+        WHERE id = ${publication.releaseId}
+          AND knowledge_base_id = ${publication.knowledgeBaseId}
+          AND status = 'published'
+        FOR SHARE
+      `);
+      if (active.rows.length !== 1) throw new ActiveKnowledgeSnapshotExpiredError();
+    }
+    return tx
     .select({
       chunkId: knowledgeChunks.id,
       documentId: knowledgeChunks.documentId,
@@ -153,9 +186,14 @@ export async function searchSimilarChunksByEmbedding(
       knowledgeBases,
       eq(knowledgeDocuments.knowledgeBaseId, knowledgeBases.id),
     )
+    .innerJoin(
+      knowledgeBaseReleases,
+      eq(knowledgeDocuments.releaseId, knowledgeBaseReleases.id),
+    )
     .where(and(...conditions))
     .orderBy(distance)
     .limit(limit);
+  });
 
   return rows.map((row) => ({
     ...row,
@@ -163,10 +201,44 @@ export async function searchSimilarChunksByEmbedding(
   }));
 }
 
+function validatePublications(
+  publications: ResolvedKnowledgePublication[] | undefined,
+): asserts publications is ResolvedKnowledgePublication[] {
+  if (!Array.isArray(publications) || publications.length === 0) {
+    throw new Error('A recuperação exige publicações autorizadas resolvidas pelo backend.');
+  }
+  const seen = new Set<string>();
+  const seenBases = new Set<string>();
+  let globalCount = 0;
+  let hostCount = 0;
+  for (const publication of publications) {
+    if (
+      !publication ||
+      !/^[0-9a-f-]{36}$/i.test(publication.knowledgeBaseId) ||
+      !/^[0-9a-f-]{36}$/i.test(publication.releaseId) ||
+      (publication.scope !== 'global' && publication.scope !== 'host') ||
+      (publication.scope === 'global' && publication.hostId !== null) ||
+      (publication.scope === 'host' && !publication.hostId?.trim())
+    ) {
+      throw new Error('A publicação resolvida contém filtros de segurança inválidos.');
+    }
+    const key = `${publication.knowledgeBaseId}:${publication.releaseId}`;
+    if (seen.has(key)) throw new Error('Publicação duplicada na autorização da busca.');
+    if (seenBases.has(publication.knowledgeBaseId)) throw new Error('Uma base só pode contribuir com uma publicação por consulta.');
+    seen.add(key);
+    seenBases.add(publication.knowledgeBaseId);
+    if (publication.scope === 'global') globalCount += 1;
+    else hostCount += 1;
+  }
+  if (globalCount !== 1 || hostCount > 1) {
+    throw new Error('A recuperação exige exatamente uma publicação Global e no máximo uma publicação do hospedeiro autorizado.');
+  }
+}
+
 // Ponto de entrada recomendado para a IA.
 export async function searchSimilarChunksByText(
   query: string,
-  options: SearchByTextOptions = {},
+  options: SearchByTextOptions,
 ): Promise<SimilarChunk[]> {
   if (!query.trim()) {
     throw new Error('A consulta de busca não pode estar vazia.');

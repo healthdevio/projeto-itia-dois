@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type {
   KnowledgeRequest,
   KnowledgeResponse,
@@ -14,7 +15,7 @@ import type {
  */
 export class RagOrchestrator {
   async retrieve(request: KnowledgeRequest): Promise<KnowledgeResponse> {
-    if (!request.query?.trim() || !request.knowledgeBaseId?.trim()) {
+    if (!request.query?.trim()) {
       return {
         context: '',
         sources: [],
@@ -28,10 +29,24 @@ export class RagOrchestrator {
         },
       };
     }
+    if (!Array.isArray(request.publications) || request.publications.length === 0) {
+      throw new Error('A recuperação exige publicações autorizadas resolvidas pelo backend.');
+    }
+    const globalPublication = request.publications.filter((publication) => publication.scope === 'global');
+    const guidance = request.mandatoryGuidance;
+    if (
+      globalPublication.length !== 1 ||
+      !guidance ||
+      guidance.releaseId !== globalPublication[0]?.releaseId ||
+      guidance.sourceKey !== 'omnia/global/core-guidance' ||
+      createHash('sha256').update(Buffer.from(guidance.content, 'utf8')).digest('hex') !== guidance.contentHash
+    ) {
+      throw new Error('A orientação obrigatória não corresponde à publicação Global autorizada.');
+    }
 
     const { retrieveRagContext } = await import('../../knowledge/rag/index.js');
     const result: unknown = await retrieveRagContext(request.query, {
-      knowledgeBaseId: request.knowledgeBaseId,
+      publications: request.publications,
       documentId: request.documentId,
       minSimilarity: request.minSimilarity,
       limit: request.limit,

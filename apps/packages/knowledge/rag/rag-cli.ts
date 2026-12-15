@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { closeDb } from '../src/db/index.js';
 import { retrieveRagContext } from './index.js';
+import { resolveKnowledgePublications } from './publication-resolver.js';
 
 function envNumber(name: string): number | undefined {
   const raw = process.env[name]?.trim();
@@ -38,11 +39,11 @@ async function main() {
   }
 
   const result = await retrieveRagContext(query, {
+    publications: await resolveKnowledgePublications(),
     limit: envNumber('RAG_LIMIT'),
     minSimilarity: envNumber('RAG_MIN_SIMILARITY'),
     maxContextChars: envNumber('RAG_MAX_CONTEXT_CHARS'),
     maxChunksPerDocument: envNumber('RAG_MAX_CHUNKS_PER_DOCUMENT'),
-    knowledgeBaseId: envText('RAG_KNOWLEDGE_BASE_ID'),
     documentId: envText('RAG_DOCUMENT_ID'),
   });
 

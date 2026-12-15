@@ -10,6 +10,7 @@ import type {
   AIProviderResponse,
 } from '../../../src/services/ai/provider.js';
 import { ProviderRouter } from '../../../src/services/ai/provider-router.js';
+import { TEST_MANDATORY_GUIDANCE } from '../../helpers/knowledge-fixtures.js';
 
 const baseContext: AIContext = {
   conversation_id: 'c1',
@@ -17,6 +18,7 @@ const baseContext: AIContext = {
   previous_messages: [],
   history_ids: [],
   max_context_messages: 20,
+  mandatory_guidance: TEST_MANDATORY_GUIDANCE,
 };
 
 function makeProvider(

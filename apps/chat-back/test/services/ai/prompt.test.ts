@@ -13,6 +13,7 @@ import {
 } from '../../../src/models/chat-config.js';
 import { DEFAULT_PROMPT } from '../../../src/models/prompt-template.js';
 import type { AIContext } from '../../../src/services/ai/context.js';
+import { TEST_MANDATORY_GUIDANCE } from '../../helpers/knowledge-fixtures.js';
 
 function context(overrides: Partial<AIContext> = {}): AIContext {
   return {
@@ -21,6 +22,7 @@ function context(overrides: Partial<AIContext> = {}): AIContext {
     previous_messages: [],
     history_ids: [],
     max_context_messages: 20,
+    mandatory_guidance: TEST_MANDATORY_GUIDANCE,
     ...overrides,
   };
 }
@@ -118,6 +120,7 @@ void describe('toChatMessages', () => {
       messages.map((m) => [m.role, m.content]),
       [
         ['system', systemPrompt(config, DEFAULT_PROMPT)],
+        ['system', 'Documento obrigatório integral de teste.'],
         ['user', 'antes'],
         ['assistant', 'resposta'],
         ['user', 'agora'],
@@ -133,7 +136,7 @@ void describe('toChatMessages', () => {
       DEFAULT_PROMPT,
     );
 
-    const aviso = messages[1];
+    const aviso = messages[2];
 
     assert.equal(aviso.role, 'system');
     assert.match(aviso.content, /2 vez/);
@@ -145,7 +148,7 @@ void describe('toChatMessages', () => {
   void it('não cria a aviso de histórico quando não há conversa anterior', () => {
     const messages = toChatMessages('oi', context(), config, DEFAULT_PROMPT);
 
-    assert.equal(messages.filter((m) => m.role === 'system').length, 1);
+    assert.equal(messages.filter((m) => m.role === 'system').length, 2);
   });
 
   void it('injeta o contexto completo do Knowledge como mensagem de sistema', () => {
@@ -176,7 +179,14 @@ void describe('toChatMessages', () => {
       DEFAULT_PROMPT,
     );
 
-    assert.equal(messages.filter((m) => m.role === 'system').length, 1);
+    assert.equal(messages.filter((m) => m.role === 'system').length, 2);
+  });
+
+  void it('recusa orientação cujo conteúdo não corresponde ao hash persistido', () => {
+    assert.throws(
+      () => toChatMessages('oi', context({ mandatory_guidance: { ...TEST_MANDATORY_GUIDANCE, content: 'alterado' } }), config, DEFAULT_PROMPT),
+      /diverge do hash/,
+    );
   });
 
   void it('descarta mensagem anterior sem texto, sem quebrar a montagem', () => {
@@ -198,7 +208,7 @@ void describe('toChatMessages', () => {
 
     assert.deepEqual(
       messages.map((m) => m.content),
-      [systemPrompt(config, DEFAULT_PROMPT), 'agora'],
+      [systemPrompt(config, DEFAULT_PROMPT), 'Documento obrigatório integral de teste.', 'agora'],
     );
   });
 });

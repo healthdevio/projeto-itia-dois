@@ -50,6 +50,7 @@ export class MessagesController {
         input,
         identity.tenantId,
         abortController.signal,
+        identity,
       );
       return { success: true, data };
     } finally {

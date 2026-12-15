@@ -14,7 +14,13 @@ import {
   toSuggestionPrompt,
 } from '../prompt.js';
 import { resolvePrompt } from '../prompts.js';
-import { getMaxResponseChars, getStreamIdleTimeoutMs } from '../limits.js';
+import {
+  assertDeploymentContextBudget,
+  getMaxResponseChars,
+  getStreamIdleTimeoutMs,
+  type DeploymentContextBudget,
+  type ReasoningTransport,
+} from '../limits.js';
 import type {
   AIProvider,
   AIProviderRequest,
@@ -24,7 +30,7 @@ import type {
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
-const DEFAULT_MAX_TOKENS = 1024;
+const DEFAULT_MAX_TOKENS = 16_384;
 const DEFAULT_TIMEOUT_MS = 300_000;
 const MIN_TIMEOUT_MS = 1000;
 const MAX_TIMEOUT_MS = 600_000;
@@ -37,6 +43,7 @@ export interface OpenAICompatibleOptions {
   envPrefix?: string;
   defaultBaseUrl?: string;
   defaultModel?: string;
+  reasoningTransport?: ReasoningTransport;
 }
 
 interface OpenAICompatibleConfig {
@@ -240,13 +247,28 @@ export function createOpenAICompatibleProvider(
   const providerName = (options.providerName ?? 'openai').trim() || 'openai';
   const displayName =
     (options.displayName ?? providerName).trim() || providerName;
+  const contextEnvPrefix = (options.envPrefix ?? 'OPENAI').trim();
+  const reasoningTransport = options.reasoningTransport ?? 'unsupported';
   const config = loadConfig(env, options);
+
+  function deploymentBudget(messages: ChatMessage[], maxTokens: number): DeploymentContextBudget {
+    return assertDeploymentContextBudget(messages, env, contextEnvPrefix, maxTokens, reasoningTransport);
+  }
+
+  function reasoningFields(budget: DeploymentContextBudget): Record<string, unknown> {
+    if (reasoningTransport !== 'nvidia-chat-template') return {};
+    return {
+      chat_template_kwargs: { enable_thinking: budget.reasoningMode === 'enabled' },
+      ...(budget.reasoningMode === 'enabled' ? { reasoning_budget: budget.reasoningBudget } : {}),
+    };
+  }
 
   async function complete(
     messages: ChatMessage[],
     maxTokens: number,
     signal?: AbortSignal,
   ): Promise<string> {
+    const budget = deploymentBudget(messages, maxTokens);
     const requestSignals = combineAbortSignals(config.timeoutMs, signal);
     let response: Response;
     try {
@@ -261,6 +283,7 @@ export function createOpenAICompatibleProvider(
           model: config.model,
           messages,
           max_tokens: maxTokens,
+          ...reasoningFields(budget),
           stream: false,
         }),
         signal: requestSignals.signal,
@@ -298,6 +321,7 @@ export function createOpenAICompatibleProvider(
     onDelta?: (delta: string) => void | Promise<void>,
     signal?: AbortSignal,
   ): Promise<string> {
+    const budget = deploymentBudget(messages, maxTokens);
     const requestSignals = combineAbortSignals(config.timeoutMs, signal);
     let response: Response;
     try {
@@ -312,6 +336,7 @@ export function createOpenAICompatibleProvider(
           model: config.model,
           messages,
           max_tokens: maxTokens,
+          ...reasoningFields(budget),
           stream: true,
         }),
         signal: requestSignals.signal,
@@ -616,12 +641,14 @@ export function createOpenAICompatibleProvider(
     prompt: string,
     reply: string,
     template: ResolvedPromptTemplate,
+    mandatoryGuidance: string,
     signal?: AbortSignal,
   ): Promise<Suggestion[] | null> {
     if (config.noSuggestions) return null;
     try {
       const raw = await complete(
         [
+          { role: 'system', content: mandatoryGuidance },
           {
             role: 'user',
             content: toSuggestionPrompt(reply, prompt, template),
@@ -680,6 +707,7 @@ export function createOpenAICompatibleProvider(
         input.message,
         response,
         template,
+        input.context.mandatory_guidance!.content,
         signal,
       );
 

@@ -7,6 +7,7 @@ import type { AIContext } from '../../../src/services/ai/context.js';
 import { AIError } from '../../../src/services/ai/error.js';
 import { sendToAI, streamAI } from '../../../src/services/ai/index.js';
 import type { AIProvider } from '../../../src/services/ai/provider.js';
+import { TEST_MANDATORY_GUIDANCE } from '../../helpers/knowledge-fixtures.js';
 
 const context: AIContext = {
   conversation_id: 'stream-test',
@@ -14,8 +15,9 @@ const context: AIContext = {
   previous_messages: [],
   history_ids: [],
   max_context_messages: 20,
+  mandatory_guidance: TEST_MANDATORY_GUIDANCE,
 };
-const message = { content: 'oi' } as Message;
+const message: Message = { message_id: 'stream-test-message', message: 'oi', origin: 'frontend' };
 
 function fakeProvider(
   response: string,

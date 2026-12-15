@@ -107,6 +107,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
     const service = new MessageProcessingService(mockHostContext, {
       orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
       repositories: createFakeRepositories(conv),
+      resolveKnowledgeSnapshot: async () => ({ publications: [], mandatoryGuidance: { releaseId: '00000000-0000-0000-0000-000000000001', sourceKey: 'omnia/global/core-guidance', sourceVersion: 'test', contentHash: 'a'.repeat(64), content: 'test guidance' } }),
     });
     const app = await createRestTestApp(service);
 
@@ -184,6 +185,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
       const service = new MessageProcessingService(mockHostContext, {
         orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
         repositories: createFakeRepositories(conv),
+        resolveKnowledgeSnapshot: async () => ({ publications: [], mandatoryGuidance: { releaseId: '00000000-0000-0000-0000-000000000001', sourceKey: 'omnia/global/core-guidance', sourceVersion: 'test', contentHash: 'a'.repeat(64), content: 'test guidance' } }),
       });
       const abortController = new AbortController();
 
@@ -224,6 +226,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
     const service = new MessageProcessingService(mockHostContext, {
       orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
       repositories: createFakeRepositories(conv),
+      resolveKnowledgeSnapshot: async () => ({ publications: [], mandatoryGuidance: { releaseId: '00000000-0000-0000-0000-000000000001', sourceKey: 'omnia/global/core-guidance', sourceVersion: 'test', contentHash: 'a'.repeat(64), content: 'test guidance' } }),
     });
     const app = await createRestTestApp(service);
 
