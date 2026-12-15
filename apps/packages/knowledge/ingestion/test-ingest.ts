@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
 import { closeDb, db } from '../src/db/index.js';
 import { knowledgeChunks, knowledgeDocuments } from '../src/db/schema.js';
