@@ -314,8 +314,12 @@ void describe('provider nvidia', () => {
       calls += 1;
       if (calls === 1) {
         return new Response(
-          'data: {"choices":[{"delta":{"content":"Resposta"}}]}\n\ndata: [DONE]\n\n',
-          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          JSON.stringify({
+            choices: [
+              { message: { content: '[{"text":"Pergunta seguinte?"}]' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
       if (typeof init?.body === 'string') {

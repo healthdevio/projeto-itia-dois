@@ -10,6 +10,7 @@
 | Preparar e operar CI/CD                                            | [Guia de CI/CD](ci_cd/README.md) e [ativação e operação](ci_cd/ativacao-e-operacao.md)                                                  |
 | Investigar falhas de operação                                      | [Operação](ci_cd/operacao.md) e [problemas conhecidos](ci_cd/problemas/README.md)                                                       |
 | Entender a API e seus contratos                                    | [README do backend](../apps/chat-back/README.md) e [contratos do Backend](backend/README.md)                                            |
+| Integrar sistemas consumidores ou implementar um adaptador Host    | [SDK de integração](sdk/README.md) e [README do pacote](../apps/packages/sdk/README.md)                                                 |
 | Consumir respostas progressivas da Omnia IA                        | [Contrato de streaming da IA](backend/AIStreaming.md)                                                                                   |
 | Entender a busca por similaridade                                  | [Busca por similaridade na camada Knowledge](backend/knowledge-similarity-search.md)                                                    |
 | Entender o fluxo RAG                                               | [Fluxo RAG na camada Knowledge](backend/knowledge-rag-flow.md)                                                                          |
@@ -29,6 +30,7 @@
 | `apps/chat-omnia/`         | Interface React/Vite; a conexão local com a API depende de `VITE_API_BASE_URL` no ambiente. Consulte [a integração local de IA](ia-frankstein/README.md). |
 | `apps/chat-back/`          | API NestJS, persistência PostgreSQL, migrations e testes.                                                                                                 |
 | `apps/packages/knowledge/` | Schema e migrations preliminares da base de conhecimento; ainda não integrada ao fluxo principal.                                                         |
+| `apps/packages/sdk/`       | SDK ESM para Client REST/SSE e contratos tipados para adaptadores Host; não implementa transporte ou autorização Host.                                    |
 | `apps/docker/`             | Dockerfiles, Nginx, Compose local, stack Swarm e scripts operacionais.                                                                                    |
 | `.github/workflows/`       | CI, CD, CodeQL, Dependency Review, Gitleaks, auditoria dos workflows e auto-merge do Dependabot.                                                          |
 
@@ -53,6 +55,7 @@ Consulte [visão geral da CI/CD](ci_cd/visao-geral.md), [operação](ci_cd/ativa
 | [implementacao-nova-seguranca/](implementacao-nova-seguranca/README.md)                                    | Registro da implementação original dos controles de segurança           |
 | [estrutura/](estrutura/README.md)                                                                          | CI, Docker, ambientes, testes e versionamento                           |
 | [backend/](backend/README.md)                                                                              | Contratos e comportamento da API                                        |
+| [sdk/](sdk/README.md)                                                                                      | SDK modular para Client e Host, compatibilidade e limitações            |
 | [Task 01 — Contrato com o Sistema Host](tasks-devops/integracao-com-host/task-01/Definir-contrato.md)      | Processo e contrato da integração com o Host                            |
 | [Task 02 — Receber contexto do Host](tasks-devops/integracao-com-host/task-02/Receber-contexto.md)         | Recebimento validado, limites e uso do contexto no prompt               |
 | [interface/](interface/README.md)                                                                          | Componentes e configuração da interface                                 |

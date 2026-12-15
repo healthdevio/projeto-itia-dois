@@ -3,42 +3,69 @@ import { formatDateTime } from '../../utils/formatDateTime';
 
 interface HistoryItemProps {
   conversation: Conversation;
+  isSelected?: boolean;
+  onSelect?: (conversationId: string) => void;
 }
 
 /** Um item do histórico: conversa anterior com as suas mensagens. */
-function HistoryItem({ conversation }: HistoryItemProps) {
+function HistoryItem({
+  conversation,
+  isSelected = false,
+  onSelect,
+}: HistoryItemProps) {
   const updatedAt = formatDateTime(conversation.updated_at);
   const createdAt = formatDateTime(conversation.created_at);
   const lastMessage = conversation.messages.at(-1);
   const count = conversation.messages.length;
 
-  return (
-    <li className="rounded-md border p-2 text-xs">
-      <article aria-label="Conversa anterior">
-        {updatedAt ? (
-          <time dateTime={conversation.updated_at} className="font-medium">
-            {updatedAt}
-          </time>
-        ) : (
-          <span className="font-medium">Conversa anterior</span>
-        )}
-        <p className="mt-0.5 text-muted-foreground">
-          {count} {count === 1 ? 'mensagem' : 'mensagens'}
+  const content = (
+    <article aria-label="Conversa anterior" className="text-left">
+      {updatedAt ? (
+        <time dateTime={conversation.updated_at} className="font-medium">
+          {updatedAt}
+        </time>
+      ) : null}
+      {createdAt && createdAt !== updatedAt ? (
+        <p className="text-[11px] text-muted-foreground">
+          Criada em {createdAt}
         </p>
-        {createdAt && createdAt !== updatedAt ? (
-          <p className="text-muted-foreground">Iniciada em {createdAt}</p>
-        ) : null}
-        {lastMessage ? (
-          <p className="mt-1 line-clamp-2 break-words [overflow-wrap:anywhere]">
-            {lastMessage.role === 'user'
-              ? 'Você: '
-              : lastMessage.role === 'assistant'
-                ? 'Omnia: '
-                : ''}
-            {lastMessage.message}
-          </p>
-        ) : null}
-      </article>
+      ) : null}
+      <p className="text-[11px] text-muted-foreground">
+        {count === 1 ? '1 mensagem' : `${count} mensagens`}
+      </p>
+      {lastMessage ? (
+        <p className="mt-1 line-clamp-2 text-muted-foreground">
+          {lastMessage.role === 'user'
+            ? 'Você: '
+            : lastMessage.role === 'assistant'
+              ? 'Omnia: '
+              : ''}
+          {lastMessage.message}
+        </p>
+      ) : null}
+    </article>
+  );
+
+  return (
+    <li
+      className={`rounded-md border text-xs transition-colors ${
+        isSelected
+          ? 'border-foreground bg-accent text-accent-foreground'
+          : 'hover:bg-accent/60'
+      }`}
+    >
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={() => onSelect(conversation.id)}
+          aria-current={isSelected ? 'true' : undefined}
+          className="w-full p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="p-2">{content}</div>
+      )}
     </li>
   );
 }

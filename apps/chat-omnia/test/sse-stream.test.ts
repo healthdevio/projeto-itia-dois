@@ -12,8 +12,10 @@ import {
   appendAssistantDelta,
   ensureAssistantMessage,
   markAssistantMessageIncomplete,
+  removeEmptyAssistantMessage,
 } from '../src/interface/messages/streamed-message.ts';
 import type { ChatMessage } from '../src/interface/messages/MessageItem.tsx';
+import { formatDateTime } from '../src/utils/formatDateTime.ts';
 
 const request: ChatRequest = {
   request_id: 'req-front-test',
@@ -95,6 +97,20 @@ describe('parser SSE do Chat Omnia', () => {
 });
 
 describe('streamed message helper', () => {
+  it('preserves message timestamps while creating and appending the assistant row', () => {
+    const timestamp = '2026-12-14T14:35:00';
+    const messages = appendAssistantDelta(
+      ensureAssistantMessage([], 'msg-ai', timestamp),
+      'msg-ai',
+      'resposta',
+    );
+
+    assert.equal(messages[0].date, timestamp);
+    assert.equal(formatDateTime(timestamp), '14/12/2026, 14:35');
+    assert.equal(formatDateTime(undefined), null);
+    assert.equal(formatDateTime('inválido'), null);
+  });
+
   it('creates one assistant row and appends deltas in order', () => {
     const userMessage: ChatMessage = {
       message_id: request.message_id,
@@ -133,6 +149,49 @@ describe('streamed message helper', () => {
     assert.equal(result[0].incomplete, undefined);
     assert.equal(result[1].content, 'parte recebida');
     assert.equal(result[1].incomplete, true);
+  });
+});
+
+describe('cancelamento da mensagem em streaming', () => {
+  it('remove a bolha vazia quando cancelado antes do primeiro fragmento', () => {
+    const assistantId = `${request.message_id}-ai`;
+    const messages = ensureAssistantMessage(
+      [
+        {
+          message_id: request.message_id,
+          content: request.message,
+          author: 'user',
+        },
+      ],
+      assistantId,
+    );
+
+    const result = removeEmptyAssistantMessage(messages, assistantId);
+
+    assert.equal(result.length, 1);
+  });
+
+  it('preserva o fragmento recebido sem marcá-lo como erro', () => {
+    const assistantId = `${request.message_id}-ai`;
+    const messages = appendAssistantDelta(
+      ensureAssistantMessage(
+        [
+          {
+            message_id: request.message_id,
+            content: request.message,
+            author: 'user',
+          },
+        ],
+        assistantId,
+      ),
+      assistantId,
+      'parte recebida',
+    );
+
+    const result = removeEmptyAssistantMessage(messages, assistantId);
+
+    assert.equal(result[1].content, 'parte recebida');
+    assert.equal(result[1].incomplete, undefined);
   });
 });
 
@@ -622,6 +681,11 @@ describe('ChatDataSource REST + SSE', () => {
       }),
     ].join('');
     let closed = false;
+    const deleteCalls: Array<{
+      url: string;
+      method: string;
+      requestId: string | null;
+    }> = [];
     const fetcher: typeof fetch = async (_input, init) => {
       if (init?.method === 'GET') {
         return new Response(streamFrom(encodedChunks(frames)), { status: 200 });
@@ -636,6 +700,11 @@ describe('ChatDataSource REST + SSE', () => {
         );
       }
       closed = true;
+      deleteCalls.push({
+        url: String(_input),
+        method: init?.method ?? 'GET',
+        requestId: new Headers(init?.headers).get('X-Request-Id'),
+      });
       return Response.json({ success: true });
     };
     const source = createRestChatDataSource({
@@ -654,6 +723,13 @@ describe('ChatDataSource REST + SSE', () => {
       { name: 'AbortError' },
     );
     assert.equal(closed, true);
+    assert.deepEqual(deleteCalls, [
+      {
+        url: 'http://localhost:3000/api/chat/stream/sse-abort',
+        method: 'DELETE',
+        requestId: request.request_id,
+      },
+    ]);
   });
 
   it('keeps the synchronous REST endpoint available', async () => {

@@ -27,6 +27,7 @@ interface ExpandedChatProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   messages: ChatMessage[];
   onSendMessage: (message: MessageProps) => void;
+  onStopGeneration?: () => void;
   state: ChatViewState;
   errorMessage?: string;
   onRetry?: () => void;
@@ -39,6 +40,8 @@ interface ExpandedChatProps {
   newConversation: NewConversationControl;
   feedbackStates: Record<string, MessageFeedbackState>;
   onFeedback: (messageId: string, rating: FeedbackRating) => void;
+  selectedConversationId?: string;
+  onSelectConversation?: (conversationId: string) => void;
 }
 
 function ExpandedChat({
@@ -49,6 +52,7 @@ function ExpandedChat({
   inputRef,
   messages,
   onSendMessage,
+  onStopGeneration,
   state,
   errorMessage,
   onRetry,
@@ -61,6 +65,8 @@ function ExpandedChat({
   newConversation,
   feedbackStates,
   onFeedback,
+  selectedConversationId,
+  onSelectConversation,
 }: ExpandedChatProps) {
   const handleSendMessage = (content: string) => {
     onSendMessage({ content, author: 'user' });
@@ -110,6 +116,11 @@ function ExpandedChat({
           isOpen={isHistoryOpen}
           onToggle={() => setIsHistoryOpen((open) => !open)}
           onRetry={onRetryHistory}
+          selectedConversationId={selectedConversationId}
+          onSelectConversation={(conversationId) => {
+            setIsHistoryOpen(false);
+            onSelectConversation?.(conversationId);
+          }}
         />
       </div>
       <SuggestionList
@@ -121,6 +132,7 @@ function ExpandedChat({
         textareaRef={inputRef}
         onSendMessage={handleSendMessage}
         isSending={state === 'streaming' || newConversation.isStarting}
+        onStopGeneration={onStopGeneration}
       />
     </section>
   );

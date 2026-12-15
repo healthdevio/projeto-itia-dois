@@ -2,17 +2,8 @@ import {
   DEFAULT_CHAT_CONFIG,
   type ChatConfig,
 } from '../../../models/chat-config.js';
-import type { ResolvedPromptTemplate } from '../../../models/prompt-template.js';
-import {
-  readSuggestions,
-  type Suggestion,
-} from '../../../models/suggestion.js';
 import { AIError } from '../error.js';
-import {
-  extractJsonArray,
-  toChatMessages,
-  toSuggestionPrompt,
-} from '../prompt.js';
+import { toChatMessages } from '../prompt.js';
 import { resolvePrompt } from '../prompts.js';
 import {
   assertDeploymentContextBudget,
@@ -27,6 +18,17 @@ import type {
   AIProviderResponse,
   ChatMessage,
 } from '../provider.js';
+import {
+  loadOpenAICompatibleConfig,
+  type OpenAICompatibleOptions,
+} from './openai-compatible/config.js';
+import {
+  buildHttpError,
+  classifyFetchFailure,
+  combineAbortSignals,
+} from './openai-compatible/http-errors.js';
+import { readChatCompletionStream } from './openai-compatible/stream-reader.js';
+import { generateFollowUpSuggestions } from './openai-compatible/suggestions.js';
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
@@ -266,6 +268,7 @@ export function createOpenAICompatibleProvider(
   async function complete(
     messages: ChatMessage[],
     maxTokens: number,
+    stream: boolean,
     signal?: AbortSignal,
   ): Promise<string> {
     const budget = deploymentBudget(messages, maxTokens);
@@ -276,7 +279,7 @@ export function createOpenAICompatibleProvider(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Accept: 'application/json',
+          Accept: stream ? 'text/event-stream' : 'application/json',
           Authorization: `Bearer ${config.apiKey}`,
         },
         body: JSON.stringify({
@@ -286,22 +289,30 @@ export function createOpenAICompatibleProvider(
           ...reasoningFields(budget),
           stream: false,
         }),
-        signal: requestSignals.signal,
+        signal: combinedSignal,
       });
     } catch (error) {
-      throw classifyFetchFailure(
-        displayName,
-        error,
-        config.timeoutMs,
-        signal,
-        requestSignals.timeoutSignal,
-      );
+      throw classifyFetchFailure(displayName, error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
       throw await buildHttpError(displayName, response);
     }
 
+    return response;
+  }
+
+  async function complete(
+    messages: ChatMessage[],
+    maxTokens: number,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const response = await requestCompletion(
+      messages,
+      maxTokens,
+      false,
+      signal,
+    );
     const data = (await response.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string | null } }>;
     } | null;
@@ -688,22 +699,18 @@ export function createOpenAICompatibleProvider(
         template,
         config.ignoreConfig,
       );
-      const signal = input.signal;
-      const onDelta = input.onDelta;
 
-      let response: string;
-      if (onDelta) {
-        response = await completeStream(
-          messages,
-          config.maxTokens,
-          onDelta,
-          signal,
-        );
-      } else {
-        response = await complete(messages, config.maxTokens, signal);
-      }
+      const response = input.onDelta
+        ? await completeStream(
+            messages,
+            config.maxTokens,
+            input.onDelta,
+            input.signal,
+          )
+        : await complete(messages, config.maxTokens, input.signal);
 
-      const suggestions = await generateSuggestions(
+      const suggestions = await generateFollowUpSuggestions(
+        complete,
         input.message,
         response,
         template,
@@ -711,19 +718,7 @@ export function createOpenAICompatibleProvider(
         signal,
       );
 
-      return {
-        response,
-        suggestions,
-      };
+      return { response, suggestions };
     },
   };
-}
-
-function isJsonObject(value: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
-  } catch {
-    return false;
-  }
 }

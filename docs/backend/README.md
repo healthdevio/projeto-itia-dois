@@ -2,6 +2,10 @@
 
 Contrato da API, para quem consome.
 
+Para consumir os endpoints REST/SSE a partir de TypeScript ou implementar um
+adaptador Host com os contratos públicos do pacote, consulte o
+[SDK de integração](../sdk/README.md) e o [README do pacote](../../apps/packages/sdk/README.md).
+
 | Documento                                                                | Assunto                                                                          |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | [Conversation.md](Conversation.md)                                       | Conversa, estados, persistência e contexto da AI                                 |

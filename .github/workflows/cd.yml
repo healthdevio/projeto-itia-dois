@@ -122,23 +122,109 @@ jobs:
     timeout-minutes: 10
     environment: production
     permissions: {}
+
     steps:
       - name: Trigger Portainer service webhooks
         env:
           PORTAINER_WEBHOOK_CORE: ${{ secrets.PORTAINER_WEBHOOK_CORE }}
           PORTAINER_WEBHOOK_WEB: ${{ secrets.PORTAINER_WEBHOOK_WEB }}
         run: |
-          curl -fsS --retry 3 -X POST "$PORTAINER_WEBHOOK_CORE"
-          curl -fsS --retry 3 -X POST "$PORTAINER_WEBHOOK_WEB"
+          trigger_webhook() {
+            local service="$1"
+            local webhook_url="$2"
+            local response_file
+            local http_code="000"
+            local curl_exit_code=0
+
+            response_file="$(mktemp)"
+
+            echo "Triggering Portainer webhook: $service"
+
+            if [ -z "$webhook_url" ]; then
+              echo "::error::Webhook secret for $service is empty or not configured."
+              rm -f "$response_file"
+              return 1
+            fi
+
+            if http_code=$(curl \
+              --silent \
+              --show-error \
+              --fail-with-body \
+              --request POST \
+              --output "$response_file" \
+              --write-out "%{http_code}" \
+              --retry 3 \
+              --retry-delay 5 \
+              --retry-connrefused \
+              --connect-timeout 15 \
+              --max-time 60 \
+              "$webhook_url"); then
+              echo "Service: $service"
+              echo "HTTP status: $http_code"
+              echo "Webhook successfully accepted."
+
+              if [ -s "$response_file" ]; then
+                echo "Portainer response:"
+                cat "$response_file"
+                echo
+              fi
+
+              rm -f "$response_file"
+              return 0
+            else
+              curl_exit_code=$?
+              echo "::error::Portainer webhook failed for service $service."
+              echo "HTTP status: ${http_code:-unavailable}"
+              echo "curl exit code: $curl_exit_code"
+
+              if [ -s "$response_file" ]; then
+                echo "Portainer response:"
+                cat "$response_file"
+                echo
+              else
+                echo "Portainer returned an empty response."
+              fi
+
+              rm -f "$response_file"
+              return 1
+            fi
+          }
+
+          failures=0
+
+          if ! trigger_webhook "core" "$PORTAINER_WEBHOOK_CORE"; then
+            failures=$((failures + 1))
+          fi
+
+          if ! trigger_webhook "web" "$PORTAINER_WEBHOOK_WEB"; then
+            failures=$((failures + 1))
+          fi
+
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::$failures Portainer webhook(s) failed."
+            exit 1
+          fi
+
       - name: Deployment summary
+        if: success()
         run: |
           {
             echo "### Portainer redeploy triggered"
             echo
-            echo "Dispatched Portainer service webhooks: core and web. The database service was not redeployed."
-            echo "The stack uses :latest, so each webhook pulls the new image and restarts its service. If a service uses a SHA tag, update the stack before triggering this workflow."
+            echo "Successfully dispatched Portainer service webhooks: core and web."
+            echo "The database service was not redeployed."
+            echo
+            echo "Webhook acceptance does not guarantee that the services became healthy."
+            echo "Check Portainer service tasks and container logs to confirm deployment."
           } >> "$GITHUB_STEP_SUMMARY"
 
-# Portainer Community Edition uses individual service webhooks here. The stack
-# uses :latest, so each webhook pulls the new image and restarts that service.
-# If the stack uses a SHA tag, update it before calling these webhooks.
+      - name: Deployment failure summary
+        if: failure()
+        run: |
+          {
+            echo "### Portainer deployment trigger failed"
+            echo
+            echo "At least one Portainer service webhook failed."
+            echo "Check the HTTP response printed in the deployment logs."
+            echo "Inspect Portainer server logs for the corresponding request."
+          } >> "$GITHUB_STEP_SUMMARY"

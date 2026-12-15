@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../../../",
+    "noEmit": true,
+    "declaration": false,
+    "types": ["node"],
+    "typeRoots": ["../../chat-back/node_modules/@types"]
+  },
+  "include": ["src/**/*.ts", "test/conformance/**/*.ts"]
+}

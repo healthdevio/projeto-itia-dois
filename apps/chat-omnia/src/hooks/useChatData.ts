@@ -29,6 +29,7 @@ export function useChatData(source: ChatDataSource) {
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
   const montado = useRef(true);
+  const carregandoSugestoes = useRef(false);
 
   useEffect(() => {
     montado.current = true;
@@ -81,6 +82,8 @@ export function useChatData(source: ChatDataSource) {
 
   /** Recarrega sugestões para permitir recuperação após falha de leitura. */
   const reloadSuggestions = useCallback(async () => {
+    if (carregandoSugestoes.current) return;
+    carregandoSugestoes.current = true;
     if (montado.current) {
       setSuggestions((previous) => ({ ...previous, status: 'loading' }));
     }
@@ -95,6 +98,8 @@ export function useChatData(source: ChatDataSource) {
           error: 'Não foi possível carregar as sugestões.',
         });
       }
+    } finally {
+      carregandoSugestoes.current = false;
     }
   }, [source]);
 

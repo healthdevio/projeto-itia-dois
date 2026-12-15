@@ -5,6 +5,7 @@ interface ChatInputProps {
   onSendMessage: (message: string) => void;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   isSending?: boolean;
+  onStopGeneration?: () => void;
   initialValue?: string;
 }
 
@@ -12,6 +13,7 @@ function ChatInput({
   onSendMessage,
   textareaRef: externalTextareaRef,
   isSending = false,
+  onStopGeneration,
   initialValue = '',
 }: ChatInputProps) {
   const [value, setValue] = useState(initialValue);
@@ -66,13 +68,20 @@ function ChatInput({
           nova linha.
         </span>
         <button
-          type="submit"
-          aria-label="Enviar mensagem"
-          title="Enviar mensagem"
+          type={isSending ? 'button' : 'submit'}
+          onClick={isSending ? onStopGeneration : undefined}
+          aria-label={
+            isSending ? 'Parar geração da resposta' : 'Enviar mensagem'
+          }
+          title={isSending ? 'Parar geração da resposta' : 'Enviar mensagem'}
           aria-disabled={!canSend}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
         >
-          <Send aria-hidden="true" className="size-5" />
+          {isSending ? (
+            <span aria-hidden="true" className="size-4 rounded-sm bg-current" />
+          ) : (
+            <Send aria-hidden="true" className="size-5" />
+          )}
         </button>
       </form>
     </footer>

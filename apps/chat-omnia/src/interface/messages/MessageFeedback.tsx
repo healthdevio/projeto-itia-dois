@@ -15,11 +15,15 @@ function MessageFeedback({ state, onSelect }: MessageFeedbackProps) {
   const isSubmitting = state.status === 'submitting';
   const isLocked = isSubmitting || state.status === 'submitted';
 
-  const classeBotao = (selecionado: boolean) =>
-    'inline-flex size-11 items-center justify-center rounded outline-none transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ' +
-    (selecionado
-      ? 'bg-accent text-accent-foreground'
-      : 'text-muted-foreground hover:bg-accent hover:text-foreground');
+  const classeBotao = (selecionado: boolean, rating: FeedbackRating) => {
+    const base =
+      'inline-flex size-11 items-center justify-center rounded outline-none transition-colors duration-150 active:scale-95 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+    const destaque =
+      rating === 'positive'
+        ? 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-white dark:hover:bg-emerald-400'
+        : 'bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:text-white dark:hover:bg-rose-400';
+    return `${base} ${selecionado ? destaque : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`;
+  };
 
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -29,7 +33,7 @@ function MessageFeedback({ state, onSelect }: MessageFeedbackProps) {
         aria-disabled={isLocked}
         aria-label="Avaliar resposta como positiva"
         aria-pressed={state.rating === 'positive'}
-        className={classeBotao(state.rating === 'positive')}
+        className={classeBotao(state.rating === 'positive', 'positive')}
       >
         <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -39,7 +43,7 @@ function MessageFeedback({ state, onSelect }: MessageFeedbackProps) {
         aria-disabled={isLocked}
         aria-label="Avaliar resposta como negativa"
         aria-pressed={state.rating === 'negative'}
-        className={classeBotao(state.rating === 'negative')}
+        className={classeBotao(state.rating === 'negative', 'negative')}
       >
         <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

@@ -27,6 +27,7 @@ export class HttpTransport {
       response = await this.config.fetch(`${this.config.baseUrl}${path}`, {
         method: options.method ?? 'GET',
         headers,
+        credentials: 'include',
         body:
           options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: options.signal,
