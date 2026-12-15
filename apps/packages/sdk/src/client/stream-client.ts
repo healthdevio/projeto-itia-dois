@@ -143,7 +143,6 @@ export class ChatOmniaStreamClient {
     let completed: StreamMessageResult | undefined;
     let responseText = '';
     let started = false;
-    let terminal = false;
     let conversationId: string | undefined;
     let messageId: string | undefined;
 
@@ -286,7 +285,7 @@ export class ChatOmniaStreamClient {
         }
 
         if (frame.event === 'message.started') {
-          if (started || terminal || correlated.state !== 'streaming') {
+          if (started || correlated.state !== 'streaming') {
             throw new ChatOmniaError(
               'Evento message.started fora de ordem ou inválido.',
               { code: 'INVALID_RESPONSE' },
@@ -298,7 +297,6 @@ export class ChatOmniaStreamClient {
         } else if (frame.event === 'message.delta') {
           if (
             !started ||
-            terminal ||
             typeof correlated.delta !== 'string' ||
             correlated.conversation_id !== conversationId ||
             correlated.message_id !== messageId
@@ -312,7 +310,6 @@ export class ChatOmniaStreamClient {
         } else if (frame.event === 'message.completed') {
           if (
             !started ||
-            terminal ||
             correlated.state !== 'success' ||
             correlated.conversation_id !== conversationId ||
             correlated.message_id !== messageId ||
@@ -324,7 +321,6 @@ export class ChatOmniaStreamClient {
               { code: 'INVALID_RESPONSE' },
             );
           }
-          terminal = true;
           completed = {
             request_id: request.request_id,
             conversation_id: correlated.conversation_id,
@@ -335,10 +331,14 @@ export class ChatOmniaStreamClient {
               correlated.suggestions as StreamMessageResult['suggestions'],
             config: correlated.config as StreamMessageResult['config'],
           };
+          options.onEvent?.({
+            event: frame.event,
+            data,
+          } as ChatOmniaStreamEvent);
+          break;
         } else {
           if (
             !started ||
-            terminal ||
             correlated.conversation_id !== conversationId ||
             correlated.message_id !== messageId ||
             correlated.state !== 'error' ||
@@ -349,7 +349,6 @@ export class ChatOmniaStreamClient {
               { code: 'INVALID_RESPONSE' },
             );
           }
-          terminal = true;
           options.onEvent?.({
             event: frame.event,
             data,
@@ -358,7 +357,6 @@ export class ChatOmniaStreamClient {
         }
 
         options.onEvent?.({ event: frame.event, data } as ChatOmniaStreamEvent);
-        if (terminal) break;
       }
       if (!completed) {
         throw new ChatOmniaError(

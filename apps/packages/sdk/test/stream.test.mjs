@@ -25,7 +25,50 @@ function streamResponse(events) {
   });
 }
 
-test('opens, posts, consumes correlated events progressively, and deletes the SSE connection', async () => {
+function messageEvent(event, overrides = {}) {
+  const data = {
+    request_id: 'request-1',
+    conversation_id: 'conversation-1',
+    message_id: 'message-1',
+    ...(event === 'message.started' && { state: 'streaming' }),
+    ...(event === 'message.delta' && { delta: 'parte' }),
+    ...(event === 'message.completed' && {
+      state: 'success',
+      suggestions: [],
+      config,
+    }),
+    ...(event === 'message.error' && { state: 'error', error: 'falhou' }),
+    ...overrides,
+  };
+  return { event, data };
+}
+
+function createStreamClient(events) {
+  return new ChatOmniaClient({
+    baseUrl: 'https://api.example.test',
+    fetch: async (_url, init) => {
+      if (init.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { connectionId: 'sse-1', request_id: 'request-1' },
+          }),
+          { status: 202 },
+        );
+      }
+      if (init.method === 'DELETE') return new Response('{}');
+      return streamResponse([
+        {
+          event: 'connection.opened',
+          data: { connectionId: 'sse-1', requestId: 'request-1' },
+        },
+        ...events,
+      ]);
+    },
+  });
+}
+
+test('opens, posts, consumes correlated events progressively, and ignores events after completion', async () => {
   const calls = [];
   const events = [
     {
@@ -70,6 +113,8 @@ test('opens, posts, consumes correlated events progressively, and deletes the SS
         config,
       },
     },
+    messageEvent('message.delta', { delta: 'ignored' }),
+    messageEvent('message.error', { state: 'error', error: 'ignored' }),
   ];
   const client = new ChatOmniaClient({
     baseUrl: 'https://api.example.test',
@@ -125,7 +170,7 @@ test('rejects malformed, miscorrelated and terminal error events while cleaning 
     ],
     [
       'terminal backend error',
-      `event: message.started\ndata: ${JSON.stringify({ request_id: 'request-1', conversation_id: 'c-1', message_id: 'm-1', state: 'streaming' })}\n\nevent: message.error\ndata: ${JSON.stringify({ request_id: 'request-1', conversation_id: 'c-1', message_id: 'm-1', state: 'error', error: 'falhou' })}\n\n`,
+      `event: message.started\ndata: ${JSON.stringify({ request_id: 'request-1', conversation_id: 'c-1', message_id: 'm-1', state: 'streaming' })}\n\nevent: message.error\ndata: ${JSON.stringify({ request_id: 'request-1', conversation_id: 'c-1', message_id: 'm-1', state: 'error', error: 'falhou' })}\n\n${`event: message.delta\ndata: ${JSON.stringify({ request_id: 'request-1', conversation_id: 'c-1', message_id: 'm-1', delta: 'ignored' })}\n\n`}`,
     ],
   ]) {
     await t.test(name, async () => {
@@ -158,7 +203,10 @@ test('rejects malformed, miscorrelated and terminal error events while cleaning 
         client.streamMessage(request, {
           onEvent: (event) => received.push(event.event),
         }),
-        ChatOmniaError,
+        name === 'terminal backend error'
+          ? (error) =>
+              error instanceof ChatOmniaError && error.code === 'STREAM'
+          : ChatOmniaError,
       );
       assert.equal(deleted, true);
       if (name === 'terminal backend error') {
@@ -166,6 +214,68 @@ test('rejects malformed, miscorrelated and terminal error events while cleaning 
       }
     });
   }
+});
+
+test('rejects out-of-order message events with INVALID_RESPONSE', async (t) => {
+  const started = messageEvent('message.started');
+  for (const [name, events] of [
+    ['duplicate started', [started, started]],
+    ['delta before started', [messageEvent('message.delta')]],
+    ['completed before started', [messageEvent('message.completed')]],
+    ['error before started', [messageEvent('message.error')]],
+  ]) {
+    await t.test(name, async () => {
+      const client = createStreamClient(events);
+      await assert.rejects(client.streamMessage(request), {
+        code: 'INVALID_RESPONSE',
+      });
+    });
+  }
+});
+
+test('notifies once per valid event in order and concatenates deltas', async () => {
+  const client = createStreamClient([
+    messageEvent('message.started'),
+    messageEvent('message.delta', { delta: 'Ola' }),
+    messageEvent('message.delta', { delta: '!' }),
+    messageEvent('message.completed'),
+  ]);
+  const received = [];
+  const result = await client.streamMessage(request, {
+    onEvent: ({ event }) => received.push(event),
+  });
+  assert.equal(result.ai_response, 'Ola!');
+  assert.deepEqual(received, [
+    'message.started',
+    'message.delta',
+    'message.delta',
+    'message.completed',
+  ]);
+});
+
+test('notifies once for message.error before throwing and ignores later events', async () => {
+  const client = createStreamClient([
+    messageEvent('message.started'),
+    messageEvent('message.error'),
+    messageEvent('message.delta'),
+  ]);
+  const received = [];
+  await assert.rejects(
+    client.streamMessage(request, {
+      onEvent: ({ event }) => received.push(event),
+    }),
+    (error) => error instanceof ChatOmniaError && error.code === 'STREAM',
+  );
+  assert.deepEqual(received, ['message.started', 'message.error']);
+});
+
+test('ignores unknown events and reports a stream that ends without completion', async () => {
+  const client = createStreamClient([
+    { event: 'message.future', data: { secret: 'not logged' } },
+    messageEvent('message.started'),
+    messageEvent('message.delta', { delta: 'partial' }),
+  ]);
+  await assert.rejects(client.streamMessage(request), { code: 'STREAM' });
 });
 
 test('propagates AbortSignal through SSE requests and closes the connection after cancellation', async () => {
