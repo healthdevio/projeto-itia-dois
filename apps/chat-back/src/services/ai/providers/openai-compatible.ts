@@ -280,14 +280,14 @@ export function createOpenAICompatibleProvider(
     };
   }
 
-  async function complete(
+  async function requestCompletion(
     messages: ChatMessage[],
     maxTokens: number,
     stream: boolean,
     signal?: AbortSignal,
-  ): Promise<string> {
+  ): Promise<Response> {
     const budget = deploymentBudget(messages, maxTokens);
-    const requestSignals = combineAbortSignals(config.timeoutMs, signal);
+    const { combinedSignal } = combineAbortSignals(config.timeoutMs, signal);
     let response: Response;
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -302,7 +302,7 @@ export function createOpenAICompatibleProvider(
           messages,
           max_tokens: maxTokens,
           ...reasoningFields(budget),
-          stream: false,
+          stream,
         }),
         signal: combinedSignal,
       });
