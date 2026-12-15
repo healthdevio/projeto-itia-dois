@@ -94,7 +94,10 @@ export function toChatMessages(
     );
   }
 
-  messages.push({ role: 'system', content: systemSections.join('\n\n---\n\n') });
+  messages.push({
+    role: 'system',
+    content: systemSections.join('\n\n---\n\n'),
+  });
 
   for (const previous of context.previous_messages) {
     if (typeof previous.message !== 'string') continue;
