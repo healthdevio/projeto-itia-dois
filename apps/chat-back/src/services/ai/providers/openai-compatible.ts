@@ -36,7 +36,6 @@ const DEFAULT_MAX_TOKENS = 16_384;
 const DEFAULT_TIMEOUT_MS = 300_000;
 const MIN_TIMEOUT_MS = 1000;
 const MAX_TIMEOUT_MS = 600_000;
-const SUGGESTIONS_MAX_TOKENS = 300;
 const MAX_SSE_BUFFER_CHARS = 256 * 1024;
 
 export interface OpenAICompatibleOptions {
