@@ -59,14 +59,12 @@ async function main(): Promise<void> {
         })
         .returning();
       if (!doc) throw new Error(`Falha ao criar documento ${version}.`);
-      await db
-        .insert(knowledgeChunks)
-        .values({
-          documentId: doc.id,
-          content: version,
-          chunkIndex: 0,
-          embedding: vector,
-        });
+      await db.insert(knowledgeChunks).values({
+        documentId: doc.id,
+        content: version,
+        chunkIndex: 0,
+        embedding: vector,
+      });
       if (version !== 'v4') {
         await db
           .update(knowledgeBaseReleases)

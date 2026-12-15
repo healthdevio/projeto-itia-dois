@@ -77,14 +77,12 @@ async function main(): Promise<void> {
       .returning();
     if (!candidateDoc)
       throw new Error('Falha ao criar documento de candidata.');
-    await db
-      .insert(knowledgeChunks)
-      .values({
-        documentId: candidateDoc.id,
-        content: 'candidate only',
-        chunkIndex: 0,
-        embedding: vector,
-      });
+    await db.insert(knowledgeChunks).values({
+      documentId: candidateDoc.id,
+      content: 'candidate only',
+      chunkIndex: 0,
+      embedding: vector,
+    });
     let missingMandatoryRejected = false;
     try {
       await validateKnowledgeRelease(candidate.id);
@@ -139,14 +137,12 @@ async function main(): Promise<void> {
         })
         .returning();
       if (!doc) throw new Error('Falha ao criar documento sintético.');
-      await db
-        .insert(knowledgeChunks)
-        .values({
-          documentId: doc.id,
-          content: `chunk ${sourceKey}`,
-          chunkIndex: 0,
-          embedding: vector,
-        });
+      await db.insert(knowledgeChunks).values({
+        documentId: doc.id,
+        content: `chunk ${sourceKey}`,
+        chunkIndex: 0,
+        embedding: vector,
+      });
       return doc;
     };
 
