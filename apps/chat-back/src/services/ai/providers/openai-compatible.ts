@@ -663,37 +663,6 @@ export function createOpenAICompatibleProvider(
     return fullContent;
   }
 
-  async function generateSuggestions(
-    prompt: string,
-    reply: string,
-    template: ResolvedPromptTemplate,
-    mandatoryGuidance: string,
-    signal?: AbortSignal,
-  ): Promise<Suggestion[] | null> {
-    if (config.noSuggestions) return null;
-    try {
-      const raw = await complete(
-        [
-          { role: 'system', content: mandatoryGuidance },
-          {
-            role: 'user',
-            content: toSuggestionPrompt(reply, prompt, template),
-          },
-        ],
-        SUGGESTIONS_MAX_TOKENS,
-        signal,
-      );
-      const parsed = extractJsonArray(raw);
-      if (!parsed) return [];
-      return readSuggestions(parsed);
-    } catch (error) {
-      if (isCallerAbort(error, signal)) {
-        throw createAbortError(error);
-      }
-      return [];
-    }
-  }
-
   return {
     name: providerName,
     describe: () => `modelo ${config.model} em ${config.baseUrl}`,
