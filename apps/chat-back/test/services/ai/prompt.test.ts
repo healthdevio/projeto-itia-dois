@@ -138,10 +138,10 @@ void describe('toChatMessages', () => {
 
     const aviso = messages[2];
 
-    assert.equal(systemMessage.role, 'system');
-    assert.match(systemMessage.content, /2 vez/);
+    assert.equal(aviso.role, 'system');
+    assert.match(aviso.content, /2 vez/);
     for (const id of ['h1', 'h2']) {
-      assert.doesNotMatch(systemMessage.content, new RegExp(id));
+      assert.doesNotMatch(aviso.content, new RegExp(id));
     }
   });
 
