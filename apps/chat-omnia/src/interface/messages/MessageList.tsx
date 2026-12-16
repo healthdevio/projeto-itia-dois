@@ -62,7 +62,7 @@ function MessageList({
       aria-label="Mensagens da conversa"
       aria-live="polite"
       aria-relevant="additions"
-      className={`${className ? `${className} ` : ''}min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3`}
+      className={`${className ? `${className} ` : ''}min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-background px-4 py-3 text-foreground`}
       onScroll={(event) => {
         const list = event.currentTarget;
         shouldFollowOutputRef.current =

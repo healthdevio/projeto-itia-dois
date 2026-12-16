@@ -21,8 +21,6 @@ function ChatStateView({
 }: ChatStateViewProps) {
   const comHistorico = mensagensCount > 0;
 
-  // O estado inicial existe apenas para a conversa vazia. Com mensagens, a
-  // lista ocupa toda a área central; estados transitórios viram aviso compacto.
   if (state === 'greeting' && comHistorico) {
     return null;
   }
@@ -36,9 +34,12 @@ function ChatStateView({
 
   if (state === 'greeting') {
     return (
-      <div className={classes}>
-        <p className="text-center text-sm text-muted-foreground">
-          Como posso ajudar?
+      <div className={`${classes} flex-col gap-1 text-center`}>
+        <p className="text-sm font-semibold text-foreground">
+          Olá, como posso ajudar hoje?
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Faça uma pergunta ou descreva uma tarefa.
         </p>
       </div>
     );
@@ -73,7 +74,7 @@ function ChatStateView({
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-11 rounded-md border px-4 py-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="min-h-11 rounded-md border border-border bg-[var(--surface-elevated)] px-4 py-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Tentar novamente
         </button>
