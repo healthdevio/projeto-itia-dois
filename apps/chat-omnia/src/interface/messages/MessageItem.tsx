@@ -4,6 +4,69 @@ import type {
 } from '../../hooks/useMessageFeedback';
 import MessageFeedback from './MessageFeedback';
 import { formatDateTime } from '../../utils/formatDateTime';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkBreaks from 'remark-breaks';
+import remarkGfm from 'remark-gfm';
+
+const markdownComponents: Components = {
+  p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
+  h1: ({ children }) => (
+    <h1 className="mb-2 mt-4 text-base font-semibold leading-snug first:mt-0">
+      {children}
+    </h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mb-2 mt-4 text-sm font-semibold leading-snug first:mt-0">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mb-1 mt-3 text-sm font-semibold leading-snug first:mt-0">
+      {children}
+    </h3>
+  ),
+  ul: ({ children }) => (
+    <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>
+  ),
+  li: ({ children }) => <li className="pl-0.5">{children}</li>,
+  blockquote: ({ children }) => (
+    <blockquote className="my-2 border-l-2 border-current/30 pl-3 italic">
+      {children}
+    </blockquote>
+  ),
+  a: ({ children, href }) => (
+    <a className="text-primary underline underline-offset-2" href={href}>
+      {children}
+    </a>
+  ),
+  pre: ({ children }) => (
+    <pre className="my-2 overflow-x-auto rounded-md bg-background/70 p-3 text-xs">
+      {children}
+    </pre>
+  ),
+  code: ({ children }) => (
+    <code className="rounded bg-background/70 px-1 py-0.5 font-mono text-[0.9em]">
+      {children}
+    </code>
+  ),
+  table: ({ children }) => (
+    <table className="my-2 block max-w-full overflow-x-auto border-collapse text-left">
+      {children}
+    </table>
+  ),
+  th: ({ children }) => (
+    <th className="border border-current/20 px-2 py-1 font-semibold">
+      {children}
+    </th>
+  ),
+  td: ({ children }) => (
+    <td className="border border-current/20 px-2 py-1">{children}</td>
+  ),
+  hr: () => <hr className="my-3 border-current/20" />,
+};
 
 export interface MessageProps {
   content: string;
@@ -47,7 +110,16 @@ function MessageItem({
           }
         >
           <span className="sr-only">{isUser ? 'Você: ' : 'Omnia: '}</span>
-          {content}
+          {isUser ? (
+            content
+          ) : (
+            <ReactMarkdown
+              components={markdownComponents}
+              remarkPlugins={[remarkGfm, remarkBreaks]}
+            >
+              {content}
+            </ReactMarkdown>
+          )}
           {incomplete ? (
             <span className="mt-1 block text-xs font-medium text-destructive">
               Trecho incompleto — a resposta não foi concluída.
