@@ -34,6 +34,7 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 ### Aplicação e arquitetura
 
 - [`App.md`](App.md) — coordenação da interface e estado compartilhado.
+- [`embed.md`](embed.md) — incorporação da interface em outros sites via iframe.
 - [`configuracao_ambiente.md`](configuracao_ambiente.md) — configuração do ambiente de desenvolvimento.
 - [`storybook.md`](storybook.md) — execução, stories, controles e verificação do catálogo.
 - [`estrutura_componentes.md`](estrutura_componentes.md) — organização das pastas e responsabilidades.
