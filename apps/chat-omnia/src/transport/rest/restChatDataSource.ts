@@ -232,7 +232,11 @@ export function createRestChatDataSource(
       : timeoutController.signal;
 
     try {
-      return await fetcher(url, { ...init, signal });
+      return await fetcher(url, {
+        credentials: 'include',
+        ...init,
+        signal,
+      });
     } catch (cause) {
       if (timeoutController.signal.aborted && !init.signal?.aborted) {
         throw new RestApiError(

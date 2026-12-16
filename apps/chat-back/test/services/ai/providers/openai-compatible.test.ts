@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { it } from 'node:test';
 
 import { DEFAULT_CHAT_CONFIG } from '../../../../src/models/chat-config.js';
 import type { AIContext } from '../../../../src/services/ai/context.js';
@@ -103,16 +103,24 @@ void it('preserva cancelamento via AbortSignal sem marcar como retryable', async
 void it('bloqueia reasoning no provider OpenAI-compatible sem transporte validado, antes do fetch', async () => {
   let called = false;
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => { called = true; return new Response('{}'); };
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response('{}');
+  };
   try {
     const provider = createOpenAICompatibleProvider({
-      OPENAI_API_KEY: 'test-key', OPENAI_REASONING_MODE: 'enabled',
-      OPENAI_REASONING_BUDGET_TOKENS: '100', OPENAI_MAX_REASONING_TOKENS: '100',
-      OPENAI_REASONING_ACCOUNTING: 'within-output', AI_NO_SUGGESTIONS: '1',
+      OPENAI_API_KEY: 'test-key',
+      OPENAI_REASONING_MODE: 'enabled',
+      OPENAI_REASONING_BUDGET_TOKENS: '100',
+      OPENAI_MAX_REASONING_TOKENS: '100',
+      OPENAI_REASONING_ACCOUNTING: 'within-output',
+      AI_NO_SUGGESTIONS: '1',
     });
     await assert.rejects(
       provider.respond({ message: 'oi', context, config: DEFAULT_CHAT_CONFIG }),
-      (error: unknown) => error instanceof AIError && error.code === 'reasoning_transport_unsupported',
+      (error: unknown) =>
+        error instanceof AIError &&
+        error.code === 'reasoning_transport_unsupported',
     );
     assert.equal(called, false);
   } finally {

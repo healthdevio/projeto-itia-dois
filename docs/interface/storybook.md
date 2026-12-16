@@ -78,7 +78,7 @@ As strings das fixtures são renderizadas como texto (inclusive a amostra que pa
 
 ### Proposta de CI (não aplicada)
 
-Adicionar um job `storybook-build` ao workflow existente: `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683`, `actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020`, Node 26, `working-directory: apps/chat-omnia`, `npm ci` e `npm run build-storybook`. Permissões mínimas `contents: read`, sem secrets, upload de artefato ou publicação. Não alterei workflows; a equipe deve decidir se quer incorporar esse job.
+Adicionar um job `storybook-build` ao workflow existente: `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683`, `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`, Node 26, `working-directory: apps/chat-omnia`, `npm ci` e `npm run build-storybook`. Permissões mínimas `contents: read`, sem secrets, upload de artefato ou publicação. Não alterei workflows; a equipe deve decidir se quer incorporar esse job.
 
 ### Opções de teste (não aplicadas)
 

@@ -50,6 +50,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-omnia}
       DATABASE_URL: postgresql://${POSTGRES_USER:-omnia_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .Env da stack}@postgres:5432/${POSTGRES_DB:-omnia}
       CORE_PORT: '3000'
+      SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET nas variáveis da stack do Portainer}
       AI_PROVIDER: ${AI_PROVIDER:-nvidia}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       NVIDIA_MODEL: ${NVIDIA_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}
@@ -112,4 +113,3 @@ volumes:
 networks:
   omnia_net:
     driver: overlay
-    attachable: true

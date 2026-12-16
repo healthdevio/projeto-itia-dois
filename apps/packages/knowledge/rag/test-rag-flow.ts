@@ -88,10 +88,13 @@ async function main() {
 
     createdBaseIds = [baseA.id];
 
-    const [release] = await db.insert(knowledgeBaseReleases).values({
-      knowledgeBaseId: baseA.id,
-      version: `test-${Date.now()}`,
-    }).returning();
+    const [release] = await db
+      .insert(knowledgeBaseReleases)
+      .values({
+        knowledgeBaseId: baseA.id,
+        version: `test-${Date.now()}`,
+      })
+      .returning();
     if (!release) throw new Error('Não foi possível criar a release de teste.');
 
     const [documentA] = await db
@@ -124,16 +127,19 @@ async function main() {
       })
       .returning();
 
-    const [mandatoryDocument] = await db.insert(knowledgeDocuments).values({
-      knowledgeBaseId: baseA.id,
-      releaseId: release.id,
-      sourceKey: 'omnia/global/core-guidance',
-      role: 'mandatory_global_guidance',
-      sourceVersion: '1',
-      contentHash: 'c'.repeat(64),
-      title: 'Orientação integral obrigatória',
-      content: 'Fixture local da orientação obrigatória.',
-    }).returning();
+    const [mandatoryDocument] = await db
+      .insert(knowledgeDocuments)
+      .values({
+        knowledgeBaseId: baseA.id,
+        releaseId: release.id,
+        sourceKey: 'omnia/global/core-guidance',
+        role: 'mandatory_global_guidance',
+        sourceVersion: '1',
+        contentHash: 'c'.repeat(64),
+        title: 'Orientação integral obrigatória',
+        content: 'Fixture local da orientação obrigatória.',
+      })
+      .returning();
 
     if (!documentA || !documentB || !mandatoryDocument) {
       throw new Error('Não foi possível criar os documentos de teste.');
@@ -183,17 +189,25 @@ async function main() {
       throw new Error('Não foi possível criar os chunks de teste.');
     }
 
-    await db.update(knowledgeBaseReleases).set({
-      manifestHash: 'c'.repeat(64), status: 'validated',
-    }).where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
-    await db.update(knowledgeBaseReleases).set({ status: 'published' })
+    await db
+      .update(knowledgeBaseReleases)
+      .set({
+        manifestHash: 'c'.repeat(64),
+        status: 'validated',
+      })
       .where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
-    const publications = [{
-      knowledgeBaseId: baseA.id,
-      releaseId: release.id,
-      scope: 'global' as const,
-      hostId: null,
-    }];
+    await db
+      .update(knowledgeBaseReleases)
+      .set({ status: 'published' })
+      .where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
+    const publications = [
+      {
+        knowledgeBaseId: baseA.id,
+        releaseId: release.id,
+        scope: 'global' as const,
+        hostId: null,
+      },
+    ];
 
     const queryEmbedding = combine(
       [POSITION.cadastro, 0.8],

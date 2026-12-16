@@ -2,17 +2,8 @@ import {
   DEFAULT_CHAT_CONFIG,
   type ChatConfig,
 } from '../../../models/chat-config.js';
-import type { ResolvedPromptTemplate } from '../../../models/prompt-template.js';
-import {
-  readSuggestions,
-  type Suggestion,
-} from '../../../models/suggestion.js';
 import { AIError } from '../error.js';
-import {
-  extractJsonArray,
-  toChatMessages,
-  toSuggestionPrompt,
-} from '../prompt.js';
+import { toChatMessages } from '../prompt.js';
 import { resolvePrompt } from '../prompts.js';
 import {
   assertDeploymentContextBudget,
@@ -27,6 +18,7 @@ import type {
   AIProviderResponse,
   ChatMessage,
 } from '../provider.js';
+import { generateFollowUpSuggestions } from './openai-compatible/suggestions.js';
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
@@ -34,7 +26,6 @@ const DEFAULT_MAX_TOKENS = 16_384;
 const DEFAULT_TIMEOUT_MS = 300_000;
 const MIN_TIMEOUT_MS = 1000;
 const MAX_TIMEOUT_MS = 600_000;
-const SUGGESTIONS_MAX_TOKENS = 300;
 const MAX_SSE_BUFFER_CHARS = 256 * 1024;
 
 export interface OpenAICompatibleOptions {
@@ -240,6 +231,17 @@ function findSseFrameEnd(value: string): { start: number; end: number } | null {
   return null;
 }
 
+function isJsonObject(value: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return (
+      typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function createOpenAICompatibleProvider(
   env: NodeJS.ProcessEnv = process.env,
   options: OpenAICompatibleOptions = {},
@@ -251,32 +253,51 @@ export function createOpenAICompatibleProvider(
   const reasoningTransport = options.reasoningTransport ?? 'unsupported';
   const config = loadConfig(env, options);
 
-  function deploymentBudget(messages: ChatMessage[], maxTokens: number): DeploymentContextBudget {
-    return assertDeploymentContextBudget(messages, env, contextEnvPrefix, maxTokens, reasoningTransport);
+  function deploymentBudget(
+    messages: ChatMessage[],
+    maxTokens: number,
+  ): DeploymentContextBudget {
+    return assertDeploymentContextBudget(
+      messages,
+      env,
+      contextEnvPrefix,
+      maxTokens,
+      reasoningTransport,
+    );
   }
 
-  function reasoningFields(budget: DeploymentContextBudget): Record<string, unknown> {
+  function reasoningFields(
+    budget: DeploymentContextBudget,
+  ): Record<string, unknown> {
     if (reasoningTransport !== 'nvidia-chat-template') return {};
     return {
-      chat_template_kwargs: { enable_thinking: budget.reasoningMode === 'enabled' },
-      ...(budget.reasoningMode === 'enabled' ? { reasoning_budget: budget.reasoningBudget } : {}),
+      chat_template_kwargs: {
+        enable_thinking: budget.reasoningMode === 'enabled',
+      },
+      ...(budget.reasoningMode === 'enabled'
+        ? { reasoning_budget: budget.reasoningBudget }
+        : {}),
     };
   }
 
-  async function complete(
+  async function requestCompletion(
     messages: ChatMessage[],
     maxTokens: number,
+    stream: boolean,
     signal?: AbortSignal,
-  ): Promise<string> {
+  ): Promise<Response> {
     const budget = deploymentBudget(messages, maxTokens);
-    const requestSignals = combineAbortSignals(config.timeoutMs, signal);
+    const { signal: combinedSignal } = combineAbortSignals(
+      config.timeoutMs,
+      signal,
+    );
     let response: Response;
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Accept: 'application/json',
+          Accept: stream ? 'text/event-stream' : 'application/json',
           Authorization: `Bearer ${config.apiKey}`,
         },
         body: JSON.stringify({
@@ -284,24 +305,32 @@ export function createOpenAICompatibleProvider(
           messages,
           max_tokens: maxTokens,
           ...reasoningFields(budget),
-          stream: false,
+          stream,
         }),
-        signal: requestSignals.signal,
+        signal: combinedSignal,
       });
     } catch (error) {
-      throw classifyFetchFailure(
-        displayName,
-        error,
-        config.timeoutMs,
-        signal,
-        requestSignals.timeoutSignal,
-      );
+      throw classifyFetchFailure(displayName, error, config.timeoutMs, signal);
     }
 
     if (!response.ok) {
       throw await buildHttpError(displayName, response);
     }
 
+    return response;
+  }
+
+  async function complete(
+    messages: ChatMessage[],
+    maxTokens: number,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const response = await requestCompletion(
+      messages,
+      maxTokens,
+      false,
+      signal,
+    );
     const data = (await response.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string | null } }>;
     } | null;
@@ -637,37 +666,6 @@ export function createOpenAICompatibleProvider(
     return fullContent;
   }
 
-  async function generateSuggestions(
-    prompt: string,
-    reply: string,
-    template: ResolvedPromptTemplate,
-    mandatoryGuidance: string,
-    signal?: AbortSignal,
-  ): Promise<Suggestion[] | null> {
-    if (config.noSuggestions) return null;
-    try {
-      const raw = await complete(
-        [
-          { role: 'system', content: mandatoryGuidance },
-          {
-            role: 'user',
-            content: toSuggestionPrompt(reply, prompt, template),
-          },
-        ],
-        SUGGESTIONS_MAX_TOKENS,
-        signal,
-      );
-      const parsed = extractJsonArray(raw);
-      if (!parsed) return [];
-      return readSuggestions(parsed);
-    } catch (error) {
-      if (isCallerAbort(error, signal)) {
-        throw createAbortError(error);
-      }
-      return [];
-    }
-  }
-
   return {
     name: providerName,
     describe: () => `modelo ${config.model} em ${config.baseUrl}`,
@@ -688,42 +686,26 @@ export function createOpenAICompatibleProvider(
         template,
         config.ignoreConfig,
       );
-      const signal = input.signal;
-      const onDelta = input.onDelta;
 
-      let response: string;
-      if (onDelta) {
-        response = await completeStream(
-          messages,
-          config.maxTokens,
-          onDelta,
-          signal,
-        );
-      } else {
-        response = await complete(messages, config.maxTokens, signal);
-      }
+      const response = input.onDelta
+        ? await completeStream(
+            messages,
+            config.maxTokens,
+            input.onDelta,
+            input.signal,
+          )
+        : await complete(messages, config.maxTokens, input.signal);
 
-      const suggestions = await generateSuggestions(
+      const suggestions = await generateFollowUpSuggestions(
+        complete,
         input.message,
         response,
         template,
-        input.context.mandatory_guidance!.content,
-        signal,
+        config.noSuggestions,
+        input.signal,
       );
 
-      return {
-        response,
-        suggestions,
-      };
+      return { response, suggestions };
     },
   };
-}
-
-function isJsonObject(value: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
-  } catch {
-    return false;
-  }
 }

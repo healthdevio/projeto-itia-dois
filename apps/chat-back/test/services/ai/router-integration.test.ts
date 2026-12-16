@@ -69,7 +69,8 @@ void describe('integração do roteador no serviço de IA', () => {
       NVIDIA_CONTEXT_WINDOW_TOKENS: '1000000',
       NVIDIA_MAX_INPUT_TOKENS: '900000',
       NVIDIA_MAX_OUTPUT_TOKENS: '100000',
-      NVIDIA_TOKEN_BUDGET_METHOD: 'utf8-bytes-plus-verified-template-overhead-v1',
+      NVIDIA_TOKEN_BUDGET_METHOD:
+        'utf8-bytes-plus-verified-template-overhead-v1',
       NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS: '128',
       NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: '8',
       NVIDIA_REASONING_MODE: 'disabled',
@@ -78,7 +79,8 @@ void describe('integração do roteador no serviço de IA', () => {
       OPENAI_CONTEXT_WINDOW_TOKENS: '1000000',
       OPENAI_MAX_INPUT_TOKENS: '900000',
       OPENAI_MAX_OUTPUT_TOKENS: '100000',
-      OPENAI_TOKEN_BUDGET_METHOD: 'utf8-bytes-plus-verified-template-overhead-v1',
+      OPENAI_TOKEN_BUDGET_METHOD:
+        'utf8-bytes-plus-verified-template-overhead-v1',
       OPENAI_CHAT_TEMPLATE_OVERHEAD_TOKENS: '128',
       OPENAI_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: '8',
       OPENAI_REASONING_MODE: 'disabled',

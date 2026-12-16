@@ -4,6 +4,11 @@ import {
 } from '../config/client-config.js';
 import { ChatOmniaError } from '../errors/sdk-error.js';
 import { HttpTransport } from '../transport/http-transport.js';
+import {
+  ChatOmniaStreamClient,
+  type StreamMessageOptions,
+  type StreamMessageResult,
+} from './stream-client.js';
 import type {
   ChatRequest,
   ChatResponse,
@@ -13,10 +18,13 @@ import type {
 
 export class ChatOmniaClient {
   private readonly transport: HttpTransport;
+  private readonly streamClient: ChatOmniaStreamClient;
 
   constructor(config: ChatOmniaClientConfig) {
     try {
-      this.transport = new HttpTransport(resolveClientConfig(config));
+      const resolvedConfig = resolveClientConfig(config);
+      this.transport = new HttpTransport(resolvedConfig);
+      this.streamClient = new ChatOmniaStreamClient(resolvedConfig);
     } catch (cause) {
       throw new ChatOmniaError(
         cause instanceof Error
@@ -51,5 +59,12 @@ export class ChatOmniaClient {
       body: request,
       signal,
     });
+  }
+
+  streamMessage(
+    request: ChatRequest,
+    options: StreamMessageOptions = {},
+  ): Promise<StreamMessageResult> {
+    return this.streamClient.sendMessage(request, options);
   }
 }

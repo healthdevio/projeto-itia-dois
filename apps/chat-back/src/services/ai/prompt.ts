@@ -29,6 +29,7 @@ export function hostContextPrompt(
 
   return `${HOST_CONTEXT_LABEL}\n\`\`\`json\n${JSON.stringify(Object.fromEntries(entries))}\n\`\`\``;
 }
+
 export function systemPrompt(
   config: ChatConfig,
   template: ResolvedPromptTemplate,
@@ -47,6 +48,7 @@ export function systemPrompt(
     .filter((hint): hint is string => typeof hint === 'string' && hint !== '')
     .join(' ');
 }
+
 export function toChatMessages(
   message: string,
   context: AIContext,
@@ -54,50 +56,61 @@ export function toChatMessages(
   template: ResolvedPromptTemplate,
   ignoreConfig = false,
 ): ChatMessage[] {
-  const messages: ChatMessage[] = [
-    { role: 'system', content: systemPrompt(config, template, ignoreConfig) },
+  const systemSections: string[] = [
+    systemPrompt(config, template, ignoreConfig),
   ];
+  const messages: ChatMessage[] = [];
   const mandatory = context.mandatory_guidance;
-  if (!mandatory?.content || !mandatory.releaseId || mandatory.sourceKey !== 'omnia/global/core-guidance') {
-    throw new Error('A orientação integral obrigatória da Base Global não foi resolvida.');
+  if (
+    !mandatory?.content ||
+    !mandatory.releaseId ||
+    mandatory.sourceKey !== 'omnia/global/core-guidance'
+  ) {
+    throw new Error(
+      'A orientação integral obrigatória da Base Global não foi resolvida.',
+    );
   }
-  const hash = createHash('sha256').update(Buffer.from(mandatory.content, 'utf8')).digest('hex');
+  const hash = createHash('sha256')
+    .update(Buffer.from(mandatory.content, 'utf8'))
+    .digest('hex');
   if (hash !== mandatory.contentHash) {
-    throw new Error('A orientação integral obrigatória diverge do hash da publicação resolvida.');
+    throw new Error(
+      'A orientação integral obrigatória diverge do hash da publicação resolvida.',
+    );
   }
   messages.push({ role: 'system', content: mandatory.content });
   const hostContext = hostContextPrompt(context.host_context);
   if (hostContext) {
-    messages.push({ role: 'system', content: hostContext });
+    systemSections.push(hostContext);
   }
 
   const knowledgeContext = context.knowledge_context;
   if (knowledgeContext?.trim()) {
-    // O Knowledge já entrega o bloco formatado, incluindo o aviso de que o
-    // conteúdo é informação e não instrução. Injeta-se o texto como veio para
-    // não duplicar cabeçalho nem reformatar as fontes.
-    messages.push({
-      role: 'system',
-      content: knowledgeContext,
-    });
+    systemSections.push(knowledgeContext);
   }
+
   const history = context.history_ids.length;
   if (history > 0) {
-    messages.push({
-      role: 'system',
-      content: `Este usuário já conversou com você ${history} vez(es) antes, em outras conversas. Não mencione isso se não for relevante.`,
-    });
+    systemSections.push(
+      `Este usuário já conversou com você ${history} vez(es) antes, em outras conversas. Não mencione isso se não for relevante.`,
+    );
   }
+
   const memorias = context.relevant_memories;
   if (memorias && memorias.length) {
     const listaMemorias = memorias
       .map((m) => `- [${m.category}] ${m.content}`)
       .join('\n');
-    messages.push({
-      role: 'system',
-      content: `Memórias relevantes do usuário (use apenas se pertinentes à pergunta atual):\n${listaMemorias}`,
-    });
+    systemSections.push(
+      `Memórias relevantes do usuário (use apenas se pertinentes à pergunta atual):\n${listaMemorias}`,
+    );
   }
+
+  messages.push({
+    role: 'system',
+    content: systemSections.join('\n\n---\n\n'),
+  });
+
   for (const previous of context.previous_messages) {
     if (typeof previous.message !== 'string') continue;
     messages.push({
@@ -105,9 +118,11 @@ export function toChatMessages(
       content: previous.message,
     });
   }
+
   messages.push({ role: 'user', content: message });
   return messages;
 }
+
 export function toSuggestionPrompt(
   reply: string,
   ask: string,
@@ -122,6 +137,7 @@ export function toSuggestionPrompt(
     template.suggestions ?? '',
   ].join('\n');
 }
+
 export function extractJsonArray(text: string): unknown[] | null {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   for (const candidate of [fenced?.[1], text]) {

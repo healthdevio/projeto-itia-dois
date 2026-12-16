@@ -29,19 +29,30 @@ export class RagOrchestrator {
         },
       };
     }
-    if (!Array.isArray(request.publications) || request.publications.length === 0) {
-      throw new Error('A recuperação exige publicações autorizadas resolvidas pelo backend.');
+    if (
+      !Array.isArray(request.publications) ||
+      request.publications.length === 0
+    ) {
+      throw new Error(
+        'A recuperação exige publicações autorizadas resolvidas pelo backend.',
+      );
     }
-    const globalPublication = request.publications.filter((publication) => publication.scope === 'global');
+    const globalPublication = request.publications.filter(
+      (publication) => publication.scope === 'global',
+    );
     const guidance = request.mandatoryGuidance;
     if (
       globalPublication.length !== 1 ||
       !guidance ||
       guidance.releaseId !== globalPublication[0]?.releaseId ||
       guidance.sourceKey !== 'omnia/global/core-guidance' ||
-      createHash('sha256').update(Buffer.from(guidance.content, 'utf8')).digest('hex') !== guidance.contentHash
+      createHash('sha256')
+        .update(Buffer.from(guidance.content, 'utf8'))
+        .digest('hex') !== guidance.contentHash
     ) {
-      throw new Error('A orientação obrigatória não corresponde à publicação Global autorizada.');
+      throw new Error(
+        'A orientação obrigatória não corresponde à publicação Global autorizada.',
+      );
     }
 
     const { retrieveRagContext } = await import('../../knowledge/rag/index.js');

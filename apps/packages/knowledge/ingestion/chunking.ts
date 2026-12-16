@@ -1,4 +1,5 @@
-export type KnowledgeChunkCategory = 'mandatory_global_guidance' | 'complementary';
+export type KnowledgeChunkCategory =
+  'mandatory_global_guidance' | 'complementary';
 
 export interface SourceChunk {
   index: number;
@@ -22,7 +23,10 @@ export function chunkSource(
   const result: SourceChunk[] = [];
   let offset = 0;
   while (offset < source.length) {
-    let end = safeUtf16Boundary(source, Math.min(offset + maxChars, source.length));
+    let end = safeUtf16Boundary(
+      source,
+      Math.min(offset + maxChars, source.length),
+    );
     if (end < source.length) {
       const minPreferred = offset + Math.floor(maxChars * 0.55);
       const paragraphEnd = source.lastIndexOf('\n\n', end);
@@ -41,7 +45,9 @@ export function chunkSource(
     offset = end;
   }
   if (result.map((chunk) => chunk.content).join('') !== source) {
-    throw new Error('Falha interna: chunking perdeu ou alterou bytes de texto.');
+    throw new Error(
+      'Falha interna: chunking perdeu ou alterou bytes de texto.',
+    );
   }
   return result;
 }
@@ -50,7 +56,12 @@ function safeUtf16Boundary(source: string, end: number): number {
   if (end > 0 && end < source.length) {
     const previous = source.charCodeAt(end - 1);
     const next = source.charCodeAt(end);
-    if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+    if (
+      previous >= 0xd800 &&
+      previous <= 0xdbff &&
+      next >= 0xdc00 &&
+      next <= 0xdfff
+    ) {
       return end - 1;
     }
   }

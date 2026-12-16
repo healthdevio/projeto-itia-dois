@@ -19,25 +19,37 @@ export async function assertDisposableKnowledgeDatabase(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   if (env.KNOWLEDGE_TEST_DATABASE !== '1') {
-    throw new Error('Este teste só pode ser iniciado pelo harness PostgreSQL descartável.');
+    throw new Error(
+      'Este teste só pode ser iniciado pelo harness PostgreSQL descartável.',
+    );
   }
 
   const connectionString = env.DATABASE_URL;
   const databaseName = env.KNOWLEDGE_TEST_DATABASE_NAME;
   const nonce = env.KNOWLEDGE_TEST_DATABASE_NONCE;
   if (!connectionString || !databaseName || !nonce) {
-    throw new Error('Atestado de banco descartável ausente; nenhuma conexão foi aberta.');
+    throw new Error(
+      'Atestado de banco descartável ausente; nenhuma conexão foi aberta.',
+    );
   }
   if (!DATABASE_NAME_PATTERN.test(databaseName) || !NONCE_PATTERN.test(nonce)) {
-    throw new Error('Atestado de banco descartável inválido; nenhuma conexão foi aberta.');
+    throw new Error(
+      'Atestado de banco descartável inválido; nenhuma conexão foi aberta.',
+    );
   }
 
   const url = new URL(connectionString);
   if (url.hostname !== '127.0.0.1' || url.pathname.slice(1) !== databaseName) {
-    throw new Error('O destino não corresponde ao PostgreSQL local descartável; operação recusada.');
+    throw new Error(
+      'O destino não corresponde ao PostgreSQL local descartável; operação recusada.',
+    );
   }
 
-  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 3000 });
+  const pool = new Pool({
+    connectionString,
+    max: 1,
+    connectionTimeoutMillis: 3000,
+  });
   try {
     const result = await pool.query<{
       database_name: string;
@@ -52,11 +64,16 @@ export async function assertDisposableKnowledgeDatabase(
       row?.database_name !== databaseName ||
       row.database_comment !== `omnia-knowledge-test:${nonce}`
     ) {
-      throw new Error('O banco não contém o atestado efêmero do harness; operação recusada.');
+      throw new Error(
+        'O banco não contém o atestado efêmero do harness; operação recusada.',
+      );
     }
   } catch (error) {
-    if (error instanceof Error && error.message.includes('atestado')) throw error;
-    throw new Error('Não foi possível comprovar o isolamento do banco; operação recusada.');
+    if (error instanceof Error && error.message.includes('atestado'))
+      throw error;
+    throw new Error(
+      'Não foi possível comprovar o isolamento do banco; operação recusada.',
+    );
   } finally {
     await pool.end();
   }

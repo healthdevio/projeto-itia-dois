@@ -1,77 +1,120 @@
-# SDK do Chat Omnia
+# Chat Omnia SDK
 
-Cliente TypeScript independente de UI para os endpoints REST existentes do Chat Omnia. Centraliza URL, headers fornecidos pelo consumidor, transporte HTTP, cancelamento por `AbortSignal` e erros. Não contém regras de negócio, execução de ferramentas, autorização nem lógica da IA.
+`@projeto-chat-omnia/sdk` is a dependency-free TypeScript package for two integration roles: applications that call the Chat Omnia API (Client) and systems that implement the backend's Host adapter contract (Host). The package is a single ESM package with independent `./client` and `./host` entry points. The package root re-exports both as a convenience.
 
-## Build e instalação
+## Requirements and installation
 
-O pacote usa ESM e não exige React ou Vite. `npm run build` gera o artefato em `dist`; `npm pack` cria um tarball instalável que contém somente o build e este README. O pacote está pronto para publicação, mas ainda não foi publicado em um registry.
+- Node.js 18 or later, with `fetch`, `AbortSignal`, and Web Streams.
+- ESM consumers (the package uses Node's `NodeNext` module layout).
+- TypeScript consumers may use the bundled declaration files; no runtime dependency is required.
+
+Install from the package registry when published, or install a locally produced tarball:
 
 ```sh
-npm run build
+npm install @projeto-chat-omnia/sdk
+# Or from this repository:
+cd apps/packages/sdk
 npm pack
 npm install ./projeto-chat-omnia-sdk-0.0.1.tgz
 ```
 
-## Inicialização
+The package has not been published to npm.
+
+## Client
+
+Import REST and SSE client APIs from the dedicated entry point:
 
 ```ts
-import { ChatOmniaClient } from '@projeto-chat-omnia/sdk';
+import { ChatOmniaClient, type ChatRequest } from '@projeto-chat-omnia/sdk/client';
 
-const client = new ChatOmniaClient({
-  baseUrl: 'https://api.example.test',
-  // Headers definidos pelo consumidor, se necessários.
+const client = new ChatOmniaClient({ baseUrl: 'https://chat.example.test' });
+const current = await client.getCurrentConversation();
+
+const request: ChatRequest = {
+  request_id: crypto.randomUUID(),
+  message_id: crypto.randomUUID(),
+  message: 'Olá',
+  origin: 'host-app',
+};
+const response = await client.sendMessage(request);
+```
+
+Configuration accepts an absolute HTTP(S) `baseUrl`, optional consumer supplied `headers`, and an optional `fetch` implementation for tests or compatible runtimes. The SDK does not prescribe authentication: the backend currently supplies a shared `anonymous` identity, so clients share conversation state. Do not treat this deployment mode as user isolation.
+
+REST methods:
+
+- `getCurrentConversation(signal?)` — `GET /api/conversations/current`.
+- `getActiveConversation(signal?)` — `GET /api/conversations/active`.
+- `startNewConversation(signal?)` — `POST /api/conversations/rotate`.
+- `sendMessage(request, signal?)` — `POST /api/messages`.
+
+Each method unwraps the backend `{ success, data, error? }` response envelope and returns the typed `data` value. The public independent types cover requests, responses, messages, conversation views, states, suggestions, and chat configuration.
+
+### Streaming
+
+The backend supports this connection cycle: `GET /api/chat/stream`, `POST /api/chat/stream/:connectionId/message` (HTTP 202), then `DELETE /api/chat/stream/:connectionId`. `streamMessage` implements that cycle, validates the opening/acknowledgement and event correlation/order, appends `message.delta` values, calls `onEvent`, and attempts to delete the connection after success, error, or cancellation.
+
+```ts
+const result = await client.streamMessage(request, {
+  signal: abortController.signal,
+  onEvent(event) {
+    if (event.event === 'message.delta') renderPartial(event.data.delta);
+  },
 });
-
-const conversation = await client.getCurrentConversation();
+console.log(result.ai_response, result.suggestions);
 ```
 
-## Configuração
+Events exposed to the callback are `message.started`, `message.delta`, `message.completed`, and `message.error`. Unknown events are ignored. The backend does not implement replay, `Last-Event-ID`, idempotency, or automatic reconnection; the SDK does not add these behaviors. Streaming tests use mocked fetch streams. They do not validate a live progressive AI provider.
 
-- `baseUrl`: URL absoluta HTTP(S), sem credenciais embutidas.
-- `headers`: headers opcionais da aplicação consumidora.
-- `fetch`: implementação opcional para runtimes compatíveis e testes.
+## Host
 
-O backend atual injeta identidade anônima temporária e ainda não define autenticação, identidade pública do Host ou tenant. O SDK não presume esses contratos. Todas as operações aceitam `AbortSignal` opcional. Timeout e retry não estão configurados.
-
-## API pública e tipos
-
-- `getCurrentConversation(signal?)` — `GET /api/conversations/current`, retorna `ConversationView`.
-- `getActiveConversation(signal?)` — `GET /api/conversations/active`, retorna `Conversation`.
-- `startNewConversation(signal?)` — `POST /api/conversations/rotate`, retorna `Conversation`.
-- `sendMessage(request, signal?)` — `POST /api/messages`, usa `ChatRequest` e retorna `ChatResponse`.
-
-O pacote exporta `ChatRequest`, `ChatResponse`, `Conversation`, `ConversationView`, `ConversationMessage`, `ConversationState`, `Message`, `Suggestion`, `ChatConfig`, `ChatConfigInput` e os tipos de configuração associados. As declarações vêm de `src/contracts.ts`, sem imports para caminhos internos do backend. Esse módulo também é a fonte dos tipos REST que os modelos do backend reexportam; schemas e validações permanecem no backend.
-
-Os contratos legados de orquestração/Knowledge na pasta `contracts/` continuam internos, usados pela Omnia IA. Não fazem parte do build nem do tarball do SDK.
-
-## Erros
-
-Falhas rejeitam a Promise como `ChatOmniaError`, com `code` e, quando disponíveis, `status` e `requestId` (`X-Request-Id`). Códigos: `CONFIGURATION`, `AUTHENTICATION` (HTTP 401/403), `VALIDATION` (HTTP 400), `HTTP`, `NETWORK`, `INVALID_RESPONSE` e `CANCELED` (AbortSignal ou HTTP 499). Headers e credenciais não são registrados.
+Host integrations import only the Host module:
 
 ```ts
-import { ChatOmniaError } from '@projeto-chat-omnia/sdk';
+import { defineHostAdapter } from '@projeto-chat-omnia/sdk/host';
 
-try {
-  await client.getCurrentConversation();
-} catch (error) {
-  if (error instanceof ChatOmniaError) {
-    console.error(error.code, error.status, error.requestId);
-  }
-}
+const adapter = defineHostAdapter({
+  async loadConversationContext({ principal, conversation_id, signal }) {
+    return {
+      chat_context: { user: { id: principal.user_id } },
+      tools: [],
+    };
+  },
+  async executeTool({ principal, tool_call, signal }) {
+    // Revalidate access in the Host before performing the operation.
+    return { accepted: true, user_id: principal.user_id, call_id: tool_call.id };
+  },
+});
 ```
 
-## Recursos pendentes
+`defineHostAdapter` checks that both required methods are present and retains the concrete adapter type. Public contracts cover `HostPrincipal`, context requests/results, tools, tool calls, recursive JSON outputs, `AbortSignal`, and the seven backend `HostErrorCode` values. `HostIntegrationError` can represent a rejected adapter operation.
 
-- Autenticação, identidade do Host e tenant aguardam contratos do backend.
-- O frontend usa SSE em `GET /api/chat/stream`, `POST /api/chat/stream/:connectionId/message` e `DELETE /api/chat/stream/:connectionId`. O SDK ainda não expõe essa comunicação progressiva.
-- O retorno do resultado de ferramentas do Host para a Omnia IA (Integração Host 05) continua aguardando suas dependências de IA.
-- Não há métodos dedicados de histórico ou sugestões; a consulta atual inclui `history` na view.
+The backend's `HOST_INTEGRATION_CONTRACT_VERSION` is currently `1.0.0`. That version belongs to the backend Host contract: the adapter does not receive or negotiate it, and it is independent of the SDK's own SemVer. The backend currently has an unconfigured Host provider that returns `host_unavailable`; Host context and tool execution are not connected to `POST /api/messages`. The SDK provides types and adapter-definition help only. It does not execute tools, authorize requests, or define a Host transport.
 
-## Verificação local
+## Errors and cancellation
+
+REST and SSE operations reject with `ChatOmniaError`, which has a stable `code` and optional HTTP `status`, backend `requestId`, and `cause`. Codes include `CONFIGURATION`, `AUTHENTICATION`, `VALIDATION`, `HTTP`, `NETWORK`, `INVALID_RESPONSE`, `STREAM`, `PARSING`, and `CANCELED`. Host adapters can reject with `HostIntegrationError` and a backend Host error code.
+
+Pass an `AbortSignal` to REST operations or in `streamMessage` options. Cancellation is propagated to fetch. A stream cancellation also triggers a best-effort `DELETE` with an independent request; backend-side effects are not claimed to be reversible.
+
+The SDK does not log messages, headers, or credentials. It does not add authentication, retries, timeouts, or reconnection behavior.
+
+## Types, compatibility, and versioning
+
+Public SDK types are maintained in this package and do not import backend modules in production builds. Compile-time conformance checks compare SDK REST, SSE, and Host types against the backend's implemented TypeScript contracts without adding a runtime dependency. The backend currently re-exports its REST request/response types from this SDK, so those REST type checks also guard the dependency direction already used by the project.
+
+The SDK follows independent SemVer: `MAJOR` for incompatible public API changes, `MINOR` for compatible additions, and `PATCH` for compatible fixes. Backend releases do not determine the SDK version. Current package version: `0.0.1`.
+
+## Development checks
+
+From `apps/packages/sdk`:
 
 ```sh
 npm run typecheck
 npm test
+npm pack
 ```
 
-Os testes usam `fetch` mockado e não acessam serviços externos.
+`npm test` builds the package, runs mocked REST/Host/SSE tests, checks compile-time backend conformance, and installs a local tarball into a temporary consumer to validate runtime entry points and TypeScript declarations. It does not call a real API or external AI service.
+
+Legacy orchestration and Knowledge contract files in the repository are not exported or included in the SDK tarball; they remain internal project contracts and are outside these Client and Host entry points.

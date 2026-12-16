@@ -5,6 +5,8 @@ export type ChatOmniaErrorCode =
   | 'HTTP'
   | 'NETWORK'
   | 'INVALID_RESPONSE'
+  | 'STREAM'
+  | 'PARSING'
   | 'CANCELED';
 
 export class ChatOmniaError extends Error {

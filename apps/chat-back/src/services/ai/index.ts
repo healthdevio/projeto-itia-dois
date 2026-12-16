@@ -264,10 +264,14 @@ export async function sendToAI(
   provider?: AIProvider,
 ): Promise<AIResponse> {
   if (!request.context.mandatory_guidance?.content) {
-    throw new AIError('A orientação integral obrigatória não foi injetada; o provider não será chamado.', undefined, {
-      code: 'mandatory_guidance_missing',
-      retryable: false,
-    });
+    throw new AIError(
+      'A orientação integral obrigatória não foi injetada; o provider não será chamado.',
+      undefined,
+      {
+        code: 'mandatory_guidance_missing',
+        retryable: false,
+      },
+    );
   }
   const active = provider ?? (await getProvider());
   return active.respond({

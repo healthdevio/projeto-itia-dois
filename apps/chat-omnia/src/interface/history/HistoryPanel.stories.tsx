@@ -16,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Disclosure do histórico com botão nomeado, estado expandido e regiões de status/erro. Os itens são informativos e não selecionáveis.',
+          'Disclosure do histórico com botão nomeado, estado expandido, seleção de conversa e regiões de status/erro.',
       },
     },
   },
@@ -34,39 +34,56 @@ const meta = {
       control: false,
       description: 'Ação registrada na aba Actions.',
     },
+    onRetry: {
+      control: false,
+      description: 'Recarga sintética registrada na aba Actions.',
+    },
+    selectedConversationId: {
+      control: 'text',
+      description: 'ID da conversa selecionada no histórico.',
+    },
+    onSelectConversation: {
+      control: false,
+      description: 'Ação registrada na aba Actions ao selecionar conversa.',
+    },
   },
 } satisfies Meta<typeof HistoryPanel>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+const baseArgs = {
+  data: historicoExemplo,
+  isOpen: true,
+  onToggle: fn(),
+  onRetry: fn(),
+  selectedConversationId: undefined,
+  onSelectConversation: fn(),
+};
+
 export const ComItens: Story = {
+  args: baseArgs,
+};
+export const ConversaSelecionada: Story = {
   args: {
-    data: historicoExemplo,
-    isOpen: true,
-    onToggle: fn(),
-    onRetry: fn(),
+    ...baseArgs,
+    selectedConversationId: historicoExemplo.items[0]?.id,
   },
 };
 export const Vazio: Story = {
   args: {
+    ...baseArgs,
     data: historicoVazio,
-    isOpen: true,
-    onToggle: fn(),
-    onRetry: fn(),
   },
 };
 export const Carregando: Story = {
   args: {
+    ...baseArgs,
     data: historicoCarregando,
-    isOpen: true,
-    onToggle: fn(),
-    onRetry: fn(),
   },
 };
 export const Erro: Story = {
   args: {
+    ...baseArgs,
     data: historicoErro,
-    isOpen: true,
-    onToggle: fn(),
-    onRetry: fn(),
   },
 };

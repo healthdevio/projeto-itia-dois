@@ -13,18 +13,31 @@ export async function publishKnowledgeRelease(
       .from(knowledgeBases)
       .where(eq(knowledgeBases.id, knowledgeBaseId))
       .for('update');
-    if (!base || !base.scope) throw new Error('Base inexistente ou não classificada.');
+    if (!base || !base.scope)
+      throw new Error('Base inexistente ou não classificada.');
 
     const [target] = await tx
-      .select({ id: knowledgeBaseReleases.id, status: knowledgeBaseReleases.status })
+      .select({
+        id: knowledgeBaseReleases.id,
+        status: knowledgeBaseReleases.status,
+      })
       .from(knowledgeBaseReleases)
-      .where(and(
-        eq(knowledgeBaseReleases.id, releaseId),
-        eq(knowledgeBaseReleases.knowledgeBaseId, knowledgeBaseId),
-      ))
+      .where(
+        and(
+          eq(knowledgeBaseReleases.id, releaseId),
+          eq(knowledgeBaseReleases.knowledgeBaseId, knowledgeBaseId),
+        ),
+      )
       .for('update');
-    if (!target || (target.status !== 'validated' && target.status !== 'superseded' && target.status !== 'published')) {
-      throw new Error('Somente releases validadas ou superseded podem ser publicadas.');
+    if (
+      !target ||
+      (target.status !== 'validated' &&
+        target.status !== 'superseded' &&
+        target.status !== 'published')
+    ) {
+      throw new Error(
+        'Somente releases validadas ou superseded podem ser publicadas.',
+      );
     }
 
     if (target.status === 'published') return;
@@ -32,10 +45,12 @@ export async function publishKnowledgeRelease(
     await tx
       .update(knowledgeBaseReleases)
       .set({ status: 'superseded' })
-      .where(and(
-        eq(knowledgeBaseReleases.knowledgeBaseId, knowledgeBaseId),
-        eq(knowledgeBaseReleases.status, 'published'),
-      ));
+      .where(
+        and(
+          eq(knowledgeBaseReleases.knowledgeBaseId, knowledgeBaseId),
+          eq(knowledgeBaseReleases.status, 'published'),
+        ),
+      );
     await tx
       .update(knowledgeBaseReleases)
       .set({ status: 'published' })
@@ -48,7 +63,9 @@ export async function publishKnowledgeRelease(
       WHERE knowledge_base_id = ${knowledgeBaseId} AND status = 'published'
     `);
     if (Number(published.rows[0]?.count) !== 1) {
-      throw new Error('A publicação não terminou com exatamente uma release ativa.');
+      throw new Error(
+        'A publicação não terminou com exatamente uma release ativa.',
+      );
     }
   });
 }

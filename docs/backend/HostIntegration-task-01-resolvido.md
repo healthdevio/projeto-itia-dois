@@ -11,6 +11,13 @@
 > **não fazem parte deste commit** (`fix/lint-ci-e-docs`). Devem ser commitados
 > em uma alteração própria da Task 01.
 
+> **Atualização do SDK:** o pacote `@projeto-chat-omnia/sdk` agora publica
+> contratos TypeScript Host independentes pelo entry point
+> [`/host`](../../apps/packages/sdk/README.md#host). Isso não substitui o
+> contrato do backend nem configura um adaptador real; `POST /api/messages`
+> ainda não consome o contexto ou as ferramentas Host. Consulte o
+> [registro da implementação do SDK](../sdk/README.md).
+
 ## 1. Problema que a task resolve
 
 Antes, o Core não tinha uma fronteira explícita para obter do Sistema Host o

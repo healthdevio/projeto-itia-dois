@@ -54,7 +54,9 @@ export interface SimilarChunk {
 
 export class ActiveKnowledgeSnapshotExpiredError extends Error {
   constructor() {
-    super('A publicação resolvida deixou de estar ativa antes do início da recuperação.');
+    super(
+      'A publicação resolvida deixou de estar ativa antes do início da recuperação.',
+    );
     this.name = 'ActiveKnowledgeSnapshotExpiredError';
   }
 }
@@ -154,7 +156,9 @@ export async function searchSimilarChunksByEmbedding(
     // Hold shared row locks for the exact releases throughout vector retrieval.
     // A publisher takes an update lock before changing the active release, so it
     // waits for queries already using this publication to finish.
-    for (const publication of [...options.publications].sort((a, b) => a.releaseId.localeCompare(b.releaseId))) {
+    for (const publication of [...options.publications].sort((a, b) =>
+      a.releaseId.localeCompare(b.releaseId),
+    )) {
       const active = await tx.execute(sql`
         SELECT id FROM knowledge_base_releases
         WHERE id = ${publication.releaseId}
@@ -162,37 +166,38 @@ export async function searchSimilarChunksByEmbedding(
           AND status = 'published'
         FOR SHARE
       `);
-      if (active.rows.length !== 1) throw new ActiveKnowledgeSnapshotExpiredError();
+      if (active.rows.length !== 1)
+        throw new ActiveKnowledgeSnapshotExpiredError();
     }
     return tx
-    .select({
-      chunkId: knowledgeChunks.id,
-      documentId: knowledgeChunks.documentId,
-      knowledgeBaseId: knowledgeDocuments.knowledgeBaseId,
-      chunkIndex: knowledgeChunks.chunkIndex,
-      content: knowledgeChunks.content,
-      metadata: knowledgeChunks.metadata,
-      documentTitle: knowledgeDocuments.title,
-      documentSource: knowledgeDocuments.source,
-      knowledgeBaseName: knowledgeBases.name,
-      distance,
-    })
-    .from(knowledgeChunks)
-    .innerJoin(
-      knowledgeDocuments,
-      eq(knowledgeChunks.documentId, knowledgeDocuments.id),
-    )
-    .innerJoin(
-      knowledgeBases,
-      eq(knowledgeDocuments.knowledgeBaseId, knowledgeBases.id),
-    )
-    .innerJoin(
-      knowledgeBaseReleases,
-      eq(knowledgeDocuments.releaseId, knowledgeBaseReleases.id),
-    )
-    .where(and(...conditions))
-    .orderBy(distance)
-    .limit(limit);
+      .select({
+        chunkId: knowledgeChunks.id,
+        documentId: knowledgeChunks.documentId,
+        knowledgeBaseId: knowledgeDocuments.knowledgeBaseId,
+        chunkIndex: knowledgeChunks.chunkIndex,
+        content: knowledgeChunks.content,
+        metadata: knowledgeChunks.metadata,
+        documentTitle: knowledgeDocuments.title,
+        documentSource: knowledgeDocuments.source,
+        knowledgeBaseName: knowledgeBases.name,
+        distance,
+      })
+      .from(knowledgeChunks)
+      .innerJoin(
+        knowledgeDocuments,
+        eq(knowledgeChunks.documentId, knowledgeDocuments.id),
+      )
+      .innerJoin(
+        knowledgeBases,
+        eq(knowledgeDocuments.knowledgeBaseId, knowledgeBases.id),
+      )
+      .innerJoin(
+        knowledgeBaseReleases,
+        eq(knowledgeDocuments.releaseId, knowledgeBaseReleases.id),
+      )
+      .where(and(...conditions))
+      .orderBy(distance)
+      .limit(limit);
   });
 
   return rows.map((row) => ({
@@ -205,7 +210,9 @@ function validatePublications(
   publications: ResolvedKnowledgePublication[] | undefined,
 ): asserts publications is ResolvedKnowledgePublication[] {
   if (!Array.isArray(publications) || publications.length === 0) {
-    throw new Error('A recuperação exige publicações autorizadas resolvidas pelo backend.');
+    throw new Error(
+      'A recuperação exige publicações autorizadas resolvidas pelo backend.',
+    );
   }
   const seen = new Set<string>();
   const seenBases = new Set<string>();
@@ -220,18 +227,26 @@ function validatePublications(
       (publication.scope === 'global' && publication.hostId !== null) ||
       (publication.scope === 'host' && !publication.hostId?.trim())
     ) {
-      throw new Error('A publicação resolvida contém filtros de segurança inválidos.');
+      throw new Error(
+        'A publicação resolvida contém filtros de segurança inválidos.',
+      );
     }
     const key = `${publication.knowledgeBaseId}:${publication.releaseId}`;
-    if (seen.has(key)) throw new Error('Publicação duplicada na autorização da busca.');
-    if (seenBases.has(publication.knowledgeBaseId)) throw new Error('Uma base só pode contribuir com uma publicação por consulta.');
+    if (seen.has(key))
+      throw new Error('Publicação duplicada na autorização da busca.');
+    if (seenBases.has(publication.knowledgeBaseId))
+      throw new Error(
+        'Uma base só pode contribuir com uma publicação por consulta.',
+      );
     seen.add(key);
     seenBases.add(publication.knowledgeBaseId);
     if (publication.scope === 'global') globalCount += 1;
     else hostCount += 1;
   }
   if (globalCount !== 1 || hostCount > 1) {
-    throw new Error('A recuperação exige exatamente uma publicação Global e no máximo uma publicação do hospedeiro autorizado.');
+    throw new Error(
+      'A recuperação exige exatamente uma publicação Global e no máximo uma publicação do hospedeiro autorizado.',
+    );
   }
 }
 

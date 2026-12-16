@@ -7,21 +7,30 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
+import { AppModule } from '../../src/app.module.js';
+import { SESSION_COOKIE_NAME } from '../../src/middleware/identity.js';
 import { DEFAULT_CHAT_CONFIG } from '../../src/models/chat-config.js';
 import type { ChatRequest } from '../../src/models/chat-request.js';
-import { AppModule } from '../../src/app.module.js';
+import { MessageProcessingService } from '../../src/services/message-processing/index.js';
 import { SseBroadcaster } from '../../src/services/sse/broadcaster.js';
 import { SseService } from '../../src/services/sse/sse.service.js';
-import { MessageProcessingService } from '../../src/services/message-processing/index.js';
 
 interface OpenSseResult {
   req: http.ClientRequest;
   res: http.IncomingMessage;
   statusCode: number;
   headers: http.IncomingHttpHeaders;
+  sessionCookie: string;
   initialFrame: string;
   getBody: () => string;
   waitForEnd: () => Promise<void>;
+}
+
+function extractSessionCookie(headers: http.IncomingHttpHeaders): string {
+  const setCookie = headers['set-cookie'];
+  const raw = Array.isArray(setCookie) ? setCookie[0] : setCookie;
+  assert.ok(raw, 'resposta deve emitir cookie de sessão');
+  return raw.split(';')[0];
 }
 
 function openSseConnection(
@@ -63,6 +72,7 @@ function openSseConnection(
               res,
               statusCode: res.statusCode ?? 0,
               headers: res.headers,
+              sessionCookie: extractSessionCookie(res.headers),
               initialFrame: body,
               getBody: () => body,
               waitForEnd: () => endPromise,
@@ -156,7 +166,7 @@ after(async () => {
 });
 
 void describe('SSE · abertura, headers, enquadramento e correlação', () => {
-  void it('abre conexão pública com identidade anônima, headers SSE e evento connection.opened', async () => {
+  void it('abre conexão com sessão assinada individual, headers SSE e evento connection.opened', async () => {
     const stream = await openSseConnection(port, {
       'X-Request-Id': 'req-stream-001',
     });
@@ -171,6 +181,10 @@ void describe('SSE · abertura, headers, enquadramento e correlação', () => {
       assert.equal(stream.headers.connection, 'keep-alive');
       assert.equal(stream.headers['x-accel-buffering'], 'no');
       assert.equal(stream.headers['x-request-id'], 'req-stream-001');
+      assert.equal(
+        stream.sessionCookie.startsWith(`${SESSION_COOKIE_NAME}=`),
+        true,
+      );
 
       assert.match(stream.initialFrame, /^event: connection\.opened\n/);
       const dataMatch = stream.initialFrame.match(/^data: (.+)$/m);
@@ -183,7 +197,10 @@ void describe('SSE · abertura, headers, enquadramento e correlação', () => {
       assert.equal(payload.connectionId.startsWith('sse-'), true);
       assert.equal(payload.requestId, 'req-stream-001');
       assert.equal(broadcaster.has(payload.connectionId), true);
-      assert.equal(broadcaster.getOwnerId(payload.connectionId), 'anonymous');
+
+      const ownerId = broadcaster.getOwnerId(payload.connectionId);
+      assert.ok(ownerId);
+      assert.notEqual(ownerId, 'anonymous');
     } finally {
       stream.req.destroy();
       await waitForCondition(() => broadcaster.size === 0);
@@ -201,6 +218,7 @@ void describe('SSE · abertura, headers, enquadramento e correlação', () => {
     try {
       const post = await request(app.getHttpServer())
         .post(`/api/chat/stream/${connectionId}/message`)
+        .set('Cookie', stream.sessionCookie)
         .send({
           request_id: 'req-e2e-22',
           conversation_id: 'client-conversation',
@@ -260,6 +278,7 @@ void describe('SSE · abertura, headers, enquadramento e correlação', () => {
     try {
       const post = await request(app.getHttpServer())
         .post(`/api/chat/stream/${connectionId}/message`)
+        .set('Cookie', stream.sessionCookie)
         .send({
           request_id: 'req-error-e2e',
           message_id: 'msg-error-e2e',
@@ -294,6 +313,37 @@ void describe('SSE · abertura, headers, enquadramento e correlação', () => {
       await waitForCondition(() => broadcaster.size === 0);
     }
   });
+
+  void it('bloqueia POST e DELETE de outra sessão com 403 Forbidden', async () => {
+    const stream = await openSseConnection(port, {});
+    const opened = stream.initialFrame.match(/^data: (.+)$/m);
+    assert.ok(opened);
+    const { connectionId } = JSON.parse(opened[1]) as {
+      connectionId: string;
+    };
+
+    try {
+      const hijackedPost = await request(app.getHttpServer())
+        .post(`/api/chat/stream/${connectionId}/message`)
+        .send({
+          request_id: 'req-hijack',
+          message_id: 'msg-hijack',
+          message: 'tentativa de outra sessão',
+          origin: 'frontend',
+        });
+      assert.equal(hijackedPost.status, 403);
+
+      const hijackedDelete = await request(app.getHttpServer()).delete(
+        `/api/chat/stream/${connectionId}`,
+      );
+      assert.equal(hijackedDelete.status, 403);
+      assert.equal(broadcaster.has(connectionId), true);
+    } finally {
+      sseService.closeConnection(connectionId);
+      await stream.waitForEnd();
+      await waitForCondition(() => broadcaster.size === 0);
+    }
+  });
 });
 
 void describe('SSE · encerramento e desconexão', () => {
@@ -312,6 +362,7 @@ void describe('SSE · encerramento e desconexão', () => {
 
     const closeRes = await request(app.getHttpServer())
       .delete(`/api/chat/stream/${connectionId}`)
+      .set('Cookie', stream.sessionCookie)
       .set('X-Request-Id', 'req-close-1');
 
     assert.equal(closeRes.status, 200);
@@ -360,6 +411,7 @@ void describe('SSE · encerramento e desconexão', () => {
     try {
       const invalidPost = await request(app.getHttpServer())
         .post(`/api/chat/stream/${connectionId}/message`)
+        .set('Cookie', stream.sessionCookie)
         .send({
           message: 'sem campos obrigatórios',
         });
@@ -368,6 +420,7 @@ void describe('SSE · encerramento e desconexão', () => {
 
       const notFound = await request(app.getHttpServer())
         .post('/api/chat/stream/sse-inexistente/message')
+        .set('Cookie', stream.sessionCookie)
         .send({
           request_id: 'req-2',
           message_id: 'msg-2',

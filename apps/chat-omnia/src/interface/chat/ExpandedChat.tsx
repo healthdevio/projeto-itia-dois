@@ -8,6 +8,7 @@ import MessageList from '../messages/MessageList';
 import type { ChatMessage, MessageProps } from '../messages/MessageItem';
 import ChatStateView from '../states/ChatStateView';
 import SuggestionList from '../suggestions/SuggestionList';
+import type { ThemeMode } from '../../hooks/useTheme';
 import type { LoadedData } from '../../hooks/useChatData';
 import type {
   FeedbackRating,
@@ -27,6 +28,7 @@ interface ExpandedChatProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   messages: ChatMessage[];
   onSendMessage: (message: MessageProps) => void;
+  onStopGeneration?: () => void;
   state: ChatViewState;
   errorMessage?: string;
   onRetry?: () => void;
@@ -39,6 +41,10 @@ interface ExpandedChatProps {
   newConversation: NewConversationControl;
   feedbackStates: Record<string, MessageFeedbackState>;
   onFeedback: (messageId: string, rating: FeedbackRating) => void;
+  selectedConversationId?: string;
+  onSelectConversation?: (conversationId: string) => void;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
 }
 
 function ExpandedChat({
@@ -49,6 +55,7 @@ function ExpandedChat({
   inputRef,
   messages,
   onSendMessage,
+  onStopGeneration,
   state,
   errorMessage,
   onRetry,
@@ -61,6 +68,10 @@ function ExpandedChat({
   newConversation,
   feedbackStates,
   onFeedback,
+  selectedConversationId,
+  onSelectConversation,
+  theme,
+  onToggleTheme,
 }: ExpandedChatProps) {
   const handleSendMessage = (content: string) => {
     onSendMessage({ content, author: 'user' });
@@ -89,28 +100,41 @@ function ExpandedChat({
         onClose={onClose}
         panelId={panelId}
         newConversation={newConversation}
-      />
-      <ChatStateView
-        state={state}
-        mensagensCount={messages.length}
-        errorMessage={errorMessage}
-        onRetry={onRetry}
-        retryWarning={retryWarning}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
-        <MessageList
-          className={isHistoryOpen ? 'hidden xl:block' : undefined}
-          messages={messages}
-          feedbackStates={feedbackStates}
-          onFeedback={onFeedback}
-          quickRepliesKey={quickRepliesKey}
-        />
         <HistoryPanel
           data={history}
           isOpen={isHistoryOpen}
           onToggle={() => setIsHistoryOpen((open) => !open)}
           onRetry={onRetryHistory}
+          selectedConversationId={selectedConversationId}
+          onSelectConversation={(conversationId) => {
+            setIsHistoryOpen(false);
+            onSelectConversation?.(conversationId);
+          }}
         />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ChatStateView
+            state={state}
+            mensagensCount={messages.length}
+            errorMessage={errorMessage}
+            onRetry={onRetry}
+            retryWarning={retryWarning}
+          />
+          <MessageList
+            className={
+              isHistoryOpen
+                ? 'hidden min-h-0 flex-1 xl:block'
+                : 'min-h-0 flex-1'
+            }
+            messages={messages}
+            feedbackStates={feedbackStates}
+            onFeedback={onFeedback}
+            quickRepliesKey={quickRepliesKey}
+          />
+        </div>
       </div>
       <SuggestionList
         data={suggestions}
@@ -121,6 +145,7 @@ function ExpandedChat({
         textareaRef={inputRef}
         onSendMessage={handleSendMessage}
         isSending={state === 'streaming' || newConversation.isStarting}
+        onStopGeneration={onStopGeneration}
       />
     </section>
   );
