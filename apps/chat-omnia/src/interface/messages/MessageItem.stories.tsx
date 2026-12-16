@@ -9,7 +9,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Mensagem renderizada como texto React, com prefixo acessível do autor e data semântica opcional.',
+          'Mensagem renderizada como texto React, com prefixo acessível do autor e data semântica opcional exibida para respostas da IA apenas quando há conteúdo.',
       },
     },
   },
@@ -87,6 +87,14 @@ export const ComData: Story = {
     message_id: 'msg-date',
     author: 'omnia',
     content: 'Resposta com data.',
+    date: '2026-12-01T12:00:00.000Z',
+  },
+};
+export const OmniaSemConteudoComData: Story = {
+  args: {
+    message_id: 'msg-ai-empty',
+    author: 'omnia',
+    content: '',
     date: '2026-12-01T12:00:00.000Z',
   },
 };
