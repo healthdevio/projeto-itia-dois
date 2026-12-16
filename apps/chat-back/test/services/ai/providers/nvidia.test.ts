@@ -361,9 +361,7 @@ void describe('provider nvidia', () => {
         if (calls === 1) {
           return new Response(
             JSON.stringify({
-              choices: [
-                { message: { content: '[{"text":"Pergunta seguinte?"}]' } },
-              ],
+              choices: [{ message: { content: 'Resposta' } }],
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
@@ -393,7 +391,6 @@ void describe('provider nvidia', () => {
       message: 'oi',
       context,
       config: DEFAULT_CHAT_CONFIG,
-      onDelta: () => undefined,
     });
     assert.equal(result.response, 'Resposta');
     assert.equal(result.suggestions?.[0]?.text, 'Pergunta seguinte?');
@@ -412,7 +409,6 @@ void describe('provider nvidia', () => {
       message: 'oi',
       context,
       config: DEFAULT_CHAT_CONFIG,
-      onDelta: () => undefined,
     });
     assert.equal(fallbackResult.response, 'Resposta');
     assert.deepEqual(fallbackResult.suggestions, []);
@@ -427,7 +423,6 @@ void describe('provider nvidia', () => {
       message: 'oi',
       context,
       config: DEFAULT_CHAT_CONFIG,
-      onDelta: () => undefined,
     });
     assert.equal(noSuggestionsResult.suggestions, null);
     assert.equal(calls, 1);
