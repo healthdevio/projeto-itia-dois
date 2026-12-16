@@ -73,7 +73,7 @@
   --assistant-bubble: #eef2ff;
   --assistant-bubble-foreground: #0f172a;
   --widget-surface: #2563eb;
-  --widget-foreground: #ffffff;
+  --widget-foreground: #f1f5ff;
   --destructive: #dc2626;
   --border: #cbd5e1;
   --input: #cbd5e1;
@@ -113,8 +113,8 @@
   --surface-elevated: #242428;
   --assistant-bubble: #232327;
   --assistant-bubble-foreground: #f4f4f5;
-  --widget-surface: #232327;
-  --widget-foreground: #f4f4f5;
+  --widget-surface: #2563eb;
+  --widget-foreground: #f1f5ff;
   --destructive: #f87171;
   --border: #323237;
   --input: #3a3a40;
