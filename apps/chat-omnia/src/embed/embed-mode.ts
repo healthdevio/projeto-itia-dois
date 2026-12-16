@@ -3,9 +3,11 @@ export type EmbedTheme = 'light' | 'dark';
 export interface EmbedMode {
   enabled: boolean;
   theme: EmbedTheme | null;
+  desktopLayout: boolean;
 }
 
 export const EMBED_CLOSE_MESSAGE = { type: 'omnia:close' } as const;
+export const EMBED_EXPANDED_MESSAGE = 'omnia:embed-expanded' as const;
 
 export function readEmbedMode(search: string): EmbedMode {
   const params = new URLSearchParams(search);
@@ -13,6 +15,7 @@ export function readEmbedMode(search: string): EmbedMode {
   return {
     enabled: params.get('embed') === '1',
     theme: theme === 'light' || theme === 'dark' ? theme : null,
+    desktopLayout: params.get('layout') === 'desktop',
   };
 }
 

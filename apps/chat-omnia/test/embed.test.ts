@@ -20,6 +20,8 @@ class FakeElement {
   id = '';
   title = '';
   src = '';
+  href = '';
+  rel = '';
   type = '';
   focused = false;
   tagName: string;
@@ -110,8 +112,8 @@ async function loadEmbed(
   };
   const window = {
     location: { href: 'https://host.example.test/pagina' },
-    matchMedia: () => ({
-      matches: mobile,
+    matchMedia: (query: string) => ({
+      matches: query === '(max-width: 767px)' ? mobile : false,
       addEventListener: () => undefined,
     }),
     addEventListener: (type: string, listener: Listener) => {
@@ -138,30 +140,39 @@ async function loadEmbed(
     windowListeners,
     button: document.getElementById('omnia-embed-button'),
     frame: () => document.getElementById('omnia-embed-frame'),
+    styles: () => document.getElementById('omnia-embed-styles'),
   };
 }
 
 describe('embed mode', () => {
-  it('detecta embed=1 e tema válido', () => {
+  it('detecta embed=1, tema válido e layout desktop', () => {
     assert.deepEqual(readEmbedMode('?embed=1&theme=dark'), {
       enabled: true,
       theme: 'dark',
+      desktopLayout: false,
     });
-    assert.deepEqual(readEmbedMode('?embed=1&theme=light'), {
+    assert.deepEqual(readEmbedMode('?embed=1&theme=light&layout=desktop'), {
       enabled: true,
       theme: 'light',
+      desktopLayout: true,
     });
   });
 
   it('mantém modo normal sem embed e ignora tema inválido', () => {
-    assert.deepEqual(readEmbedMode(''), { enabled: false, theme: null });
+    assert.deepEqual(readEmbedMode(''), {
+      enabled: false,
+      theme: null,
+      desktopLayout: false,
+    });
     assert.deepEqual(readEmbedMode('?embed=0&theme=blue'), {
       enabled: false,
       theme: null,
+      desktopLayout: false,
     });
     assert.deepEqual(readEmbedMode('?embed=1&theme=blue'), {
       enabled: true,
       theme: null,
+      desktopLayout: false,
     });
   });
 });
@@ -186,27 +197,99 @@ describe('mensagem de fechamento do embed', () => {
 });
 
 describe('loader embed.js', () => {
-  it('injeta o botão e abre o iframe configurado', async () => {
-    const { button, frame } = await loadEmbed({
+  it('injeta o CSS compartilhado, o botão e o iframe configurado', async () => {
+    const { button, frame, styles } = await loadEmbed({
       theme: 'dark',
       label: 'Fale conosco',
       position: 'bottom-left',
     });
 
+    const link = styles();
+    assert.ok(link);
+    assert.equal(link.rel, 'stylesheet');
+    assert.equal(link.href, 'https://chat.example.test/embed-widget.css');
+
     assert.ok(button);
+    assert.equal(
+      button.getAttribute('class'),
+      'omnia-widget-launcher omnia-widget-theme-dark',
+    );
+    assert.equal(button.getAttribute('data-omnia-position'), 'bottom-left');
+    assert.equal(button.getAttribute('data-omnia-open'), 'false');
     assert.equal(button.getAttribute('aria-label'), 'Fale conosco');
-    assert.equal(button.style.left, 'calc(20px + env(safe-area-inset-left))');
-    assert.equal(button.style.right, 'auto');
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(button.getAttribute('aria-controls'), 'omnia-embed-frame');
+    assert.equal(button.style.zIndex, '2147483000');
+    assert.equal(button.children.length, 2);
+    assert.equal(button.children[0]?.getAttribute('data-omnia-icon'), 'chat');
+    assert.equal(button.children[1]?.getAttribute('data-omnia-icon'), 'close');
 
     button.dispatch('click');
 
     const iframe = frame();
     assert.ok(iframe);
-    assert.equal(iframe.src, 'https://chat.example.test/?embed=1&theme=dark');
+    assert.equal(
+      iframe.src,
+      'https://chat.example.test/?embed=1&theme=dark&layout=desktop',
+    );
     assert.equal(iframe.title, 'Chat Omnia');
-    assert.equal(iframe.style.display, 'block');
-    assert.equal(button.style.display, 'none');
-    assert.equal(iframe.style.left, 'calc(20px + env(safe-area-inset-left))');
+    assert.equal(
+      iframe.getAttribute('class'),
+      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-dark',
+    );
+    assert.equal(iframe.getAttribute('data-omnia-position'), 'bottom-left');
+    assert.equal(iframe.style.zIndex, '2147483001');
+    assert.equal(button.getAttribute('data-omnia-open'), 'true');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.equal(button.getAttribute('aria-label'), 'Fechar chat Omnia');
+  });
+
+  it('usa a paleta clara e posição à direita por padrão no desktop', async () => {
+    const { button, frame } = await loadEmbed();
+    assert.ok(button);
+    assert.equal(
+      button.getAttribute('class'),
+      'omnia-widget-launcher omnia-widget-theme-light',
+    );
+    assert.equal(button.getAttribute('data-omnia-position'), 'bottom-right');
+
+    button.dispatch('click');
+    const iframe = frame();
+    assert.ok(iframe);
+    assert.equal(
+      iframe.getAttribute('class'),
+      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-light',
+    );
+    assert.equal(iframe.getAttribute('data-omnia-position'), 'bottom-right');
+    assert.equal(
+      iframe.src,
+      'https://chat.example.test/?embed=1&layout=desktop',
+    );
+  });
+
+  it('mantém o visual do widget no CSS compartilhado', async () => {
+    const css = await readFile(
+      new URL('../public/embed-widget.css', import.meta.url),
+      'utf8',
+    );
+
+    for (const token of [
+      '--omnia-widget-gradient',
+      '#7c3aed',
+      '#6d28d9',
+      '.omnia-widget-header',
+      '.omnia-widget-launcher',
+      'width: 3rem',
+      'height: 3rem',
+      'border-radius: 9999px',
+      '@media (max-width: 767px)',
+      '@media (min-width: 768px)',
+      'width: min(380px, calc(100vw - 2rem))',
+      'height: min(500px, calc(100dvh - 6rem - env(safe-area-inset-bottom)))',
+      '.omnia-widget-panel--expanded',
+    ]) {
+      assert.ok(css.includes(token), `CSS sem ${token}`);
+    }
   });
 
   it('fecha o iframe ao receber a mensagem do app e permite reabrir', async () => {
@@ -227,20 +310,67 @@ describe('loader embed.js', () => {
       data: { type: 'omnia:close' },
     });
     assert.equal(frame(), null);
-    assert.equal(button.style.display, 'inline-flex');
+    assert.equal(button.getAttribute('data-omnia-open'), 'false');
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(button.getAttribute('aria-label'), 'Abrir chat Omnia');
     assert.equal(button.focused, true);
 
     button.dispatch('click');
     assert.ok(frame());
   });
 
-  it('usa iframe em tela cheia no mobile', async () => {
-    const { button, frame } = await loadEmbed({}, true);
+  it('expande e restaura o painel externo conforme o app', async () => {
+    const { button, frame, windowListeners } = await loadEmbed();
     assert.ok(button);
     button.dispatch('click');
     const iframe = frame();
     assert.ok(iframe);
-    assert.equal(iframe.style.height, '100dvh');
-    assert.equal(iframe.style.borderRadius, '0');
+    const hostListener = windowListeners.get('message')?.[0];
+    assert.ok(hostListener);
+
+    hostListener({
+      source: iframe.contentWindow,
+      data: { type: 'omnia:embed-expanded', expanded: true },
+    });
+    assert.match(
+      iframe.getAttribute('class') ?? '',
+      /omnia-widget-panel--expanded/,
+    );
+
+    hostListener({
+      source: iframe.contentWindow,
+      data: { type: 'omnia:embed-expanded', expanded: false },
+    });
+    assert.doesNotMatch(
+      iframe.getAttribute('class') ?? '',
+      /omnia-widget-panel--expanded/,
+    );
+
+    hostListener({
+      source: iframe.contentWindow,
+      data: { type: 'omnia:close' },
+    });
+    button.dispatch('click');
+    const reopened = frame();
+    assert.ok(reopened);
+    assert.doesNotMatch(
+      reopened.getAttribute('class') ?? '',
+      /omnia-widget-panel--expanded/,
+    );
+  });
+
+  it('no mobile abre o iframe sem layout desktop', async () => {
+    const { button, frame } = await loadEmbed({ theme: 'dark' }, true);
+    assert.ok(button);
+    assert.equal(button.getAttribute('data-omnia-open'), 'false');
+    button.dispatch('click');
+    const iframe = frame();
+    assert.ok(iframe);
+    assert.equal(iframe.src, 'https://chat.example.test/?embed=1&theme=dark');
+    assert.equal(
+      iframe.getAttribute('class'),
+      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-dark',
+    );
+    assert.equal(button.getAttribute('data-omnia-open'), 'true');
   });
 });

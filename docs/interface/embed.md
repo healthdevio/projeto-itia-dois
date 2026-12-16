@@ -30,19 +30,31 @@ flutuante e cria o iframe sob demanda na primeira abertura.
   src="https://chat.suaempresa.com/?embed=1"
   title="Chat Omnia"
   allow="clipboard-write"
-  style="position:fixed;right:20px;bottom:20px;width:400px;height:620px;border:0;border-radius:12px"
+  style="position:fixed;right:16px;bottom:80px;width:min(380px,calc(100vw - 2rem));height:min(500px,calc(100dvh - 6rem));border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);background:#f8faff"
 ></iframe>
 ```
 
 ## Comportamento
 
+- O visual do widget fica em `public/embed-widget.css`: botão circular de 48px
+  com gradiente e ícone, painel de 380x500px a 80px do rodapé, borda, sombra,
+  raio e fundo do cabeçalho. O app carrega esse CSS em `index.html` e o loader
+  injeta o mesmo arquivo na página hospedeira, sem duplicar estilos.
+- As classes `omnia-widget-theme-light` e `omnia-widget-theme-dark` definem as
+  variáveis do widget dentro do app e no botão/iframe externos.
 - `?embed=1` abre o chat automaticamente e esconde o botão flutuante interno; o
   loader desenha o botão externo.
+- No desktop, o botão externo vira `X` enquanto o chat está aberto, como no app;
+  no mobile ele fica oculto e o painel ocupa a tela inteira.
 - Ao fechar, o app envia `{ type: 'omnia:close' }` para `window.parent`. O loader
-  remove o iframe, exibe o botão e devolve o foco para ele. Reabrir cria um
+  remove o iframe, restaura o botão e devolve o foco para ele. Reabrir cria um
   iframe novo.
-- Em viewports de até 640px o iframe ocupa a tela inteira.
-- `?theme=light` ou `?theme=dark` define o tema inicial do app.
+- No desktop o loader abre o iframe com `layout=desktop`, para o app manter o
+  cabeçalho do widget mesmo com a largura interna de 380px. Ao expandir, o app
+  avisa o loader e o iframe passa para até 600x600px.
+- Em viewports de até 767px o iframe ocupa a tela inteira.
+- `?theme=light` ou `?theme=dark` define o tema inicial do app e a paleta do
+  botão/painel do loader.
 
 ## Segurança e proxy
 
@@ -52,8 +64,8 @@ flutuante e cria o iframe sob demanda na primeira abertura.
 - O Nginx envia `Content-Security-Policy: frame-ancestors *`, permitindo qualquer
   domínio. Troque `*` pela lista de domínios autorizados antes de expor o
   widget.
-- O site hospedeiro também precisa permitir o script e o iframe na própria CSP
-  (`script-src` e `frame-src`).
+- O site hospedeiro também precisa permitir o script, o CSS do widget e o iframe
+  na própria CSP (`script-src`, `style-src` e `frame-src` para a origem do chat).
 - As rotas `/api/*` continuam usando a identidade anônima compartilhada. Para uso
   público multi-tenant, ainda é necessário implementar identidade/tenant e rate
   limiting.

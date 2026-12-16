@@ -86,7 +86,7 @@ function ExpandedChat({
     <section
       role="dialog"
       aria-labelledby="chat-title"
-      className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-none md:inset-x-auto md:top-auto md:right-4 md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] md:max-h-[600px] md:w-[min(600px,calc(100vw-2rem))] md:rounded-lg md:border md:pt-0 md:pr-0 md:pb-0 md:pl-0 md:shadow-lg"
+      className="omnia-widget-panel omnia-widget-panel--expanded"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();

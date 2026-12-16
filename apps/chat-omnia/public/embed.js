@@ -26,8 +26,10 @@
   }
   renderUrl.searchParams.set('embed', '1');
 
-  var theme = option('theme', '');
-  if (theme === 'light' || theme === 'dark') {
+  var themeOption = option('theme', '');
+  var theme =
+    themeOption === 'light' || themeOption === 'dark' ? themeOption : null;
+  if (theme) {
     renderUrl.searchParams.set('theme', theme);
   }
 
@@ -38,124 +40,127 @@
   var label = option('label', 'Abrir chat Omnia');
   var title = option('title', 'Chat Omnia');
 
-  var frame = null;
-  var button = null;
+  var BUTTON_ID = 'omnia-embed-button';
+  var FRAME_ID = 'omnia-embed-frame';
+  var STYLE_LINK_ID = 'omnia-embed-styles';
 
-  var mobileQuery =
-    typeof window.matchMedia === 'function'
-      ? window.matchMedia('(max-width: 640px)')
-      : null;
-
-  function isMobile() {
-    return Boolean(mobileQuery && mobileQuery.matches);
+  function prefersDark() {
+    return Boolean(
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches,
+    );
   }
 
-  function createIcon() {
+  function isMobile() {
+    return Boolean(
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 767px)').matches,
+    );
+  }
+
+  var widgetTheme = theme || (prefersDark() ? 'dark' : 'light');
+
+  var frame = null;
+  var button = null;
+  var expanded = false;
+
+  function buildEmbedUrl() {
+    var url = new URL(renderUrl.toString());
+    if (!isMobile()) {
+      url.searchParams.set('layout', 'desktop');
+    } else {
+      url.searchParams.delete('layout');
+    }
+    return url.toString();
+  }
+
+  function createIcon(kind) {
     var namespace = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(namespace, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '24');
-    svg.setAttribute('height', '24');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
     svg.setAttribute('stroke-width', '2');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('data-omnia-icon', kind);
 
-    var path = document.createElementNS(namespace, 'path');
-    path.setAttribute('d', 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z');
-    svg.appendChild(path);
+    if (kind === 'close') {
+      var first = document.createElementNS(namespace, 'path');
+      first.setAttribute('d', 'M18 6 6 18');
+      svg.appendChild(first);
+      var second = document.createElementNS(namespace, 'path');
+      second.setAttribute('d', 'M6 6l12 12');
+      svg.appendChild(second);
+    } else {
+      var path = document.createElementNS(namespace, 'path');
+      path.setAttribute(
+        'd',
+        'M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719',
+      );
+      svg.appendChild(path);
+    }
     return svg;
+  }
+
+  function injectWidgetStyles() {
+    if (document.getElementById(STYLE_LINK_ID)) return;
+    var link = document.createElement('link');
+    link.id = STYLE_LINK_ID;
+    link.rel = 'stylesheet';
+    link.href = new URL('./embed-widget.css', scriptUrl).toString();
+    (document.head || document.body).appendChild(link);
+  }
+
+  function setButtonState(isOpen) {
+    if (!button) return;
+    button.setAttribute('data-omnia-open', isOpen ? 'true' : 'false');
+    button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    button.setAttribute('aria-label', isOpen ? 'Fechar chat Omnia' : label);
   }
 
   function createButton() {
     button = document.createElement('button');
-    button.id = 'omnia-embed-button';
+    button.id = BUTTON_ID;
     button.type = 'button';
+    button.setAttribute(
+      'class',
+      'omnia-widget-launcher omnia-widget-theme-' + widgetTheme,
+    );
+    button.setAttribute('data-omnia-position', position);
+    button.setAttribute('data-omnia-open', 'false');
     button.setAttribute('aria-label', label);
-    button.setAttribute('aria-haspopup', 'dialog');
-    button.appendChild(createIcon());
-
-    Object.assign(button.style, {
-      position: 'fixed',
-      bottom: 'calc(20px + env(safe-area-inset-bottom))',
-      left:
-        position === 'bottom-left'
-          ? 'calc(20px + env(safe-area-inset-left))'
-          : 'auto',
-      right:
-        position === 'bottom-right'
-          ? 'calc(20px + env(safe-area-inset-right))'
-          : 'auto',
-      zIndex: '2147483000',
-      width: '56px',
-      height: '56px',
-      padding: '0',
-      border: '0',
-      borderRadius: '9999px',
-      background: '#171717',
-      color: '#ffffff',
-      cursor: 'pointer',
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      boxShadow: '0 10px 30px rgba(0, 0, 0, 0.25)',
-    });
-
-    button.addEventListener('click', openWidget);
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-controls', FRAME_ID);
+    button.appendChild(createIcon('chat'));
+    button.appendChild(createIcon('close'));
+    button.style.zIndex = '2147483000';
+    button.addEventListener('click', toggleWidget);
     document.body.appendChild(button);
   }
 
-  function styleFrame() {
-    if (!frame) return;
+  function frameClasses() {
+    var classes =
+      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-' +
+      widgetTheme;
+    if (expanded) classes += ' omnia-widget-panel--expanded';
+    return classes;
+  }
 
-    if (isMobile()) {
-      Object.assign(frame.style, {
-        top: '0',
-        right: '0',
-        bottom: '0',
-        left: '0',
-        width: '100%',
-        height: '100dvh',
-        borderRadius: '0',
-        boxShadow: 'none',
-      });
-      return;
-    }
-
-    Object.assign(frame.style, {
-      top: 'auto',
-      bottom: 'calc(20px + env(safe-area-inset-bottom))',
-      left:
-        position === 'bottom-left'
-          ? 'calc(20px + env(safe-area-inset-left))'
-          : 'auto',
-      right:
-        position === 'bottom-right'
-          ? 'calc(20px + env(safe-area-inset-right))'
-          : 'auto',
-      width: 'min(400px, calc(100vw - 32px))',
-      height: 'min(620px, calc(100dvh - 40px))',
-      borderRadius: '12px',
-      boxShadow: '0 20px 60px rgba(0, 0, 0, 0.25)',
-    });
+  function syncFrameClasses() {
+    if (frame) frame.setAttribute('class', frameClasses());
   }
 
   function createFrame() {
     frame = document.createElement('iframe');
-    frame.id = 'omnia-embed-frame';
+    frame.id = FRAME_ID;
     frame.title = title;
-    frame.src = renderUrl.toString();
+    frame.src = buildEmbedUrl();
     frame.setAttribute('allow', 'clipboard-write');
-
-    Object.assign(frame.style, {
-      position: 'fixed',
-      zIndex: '2147483001',
-      border: '0',
-      display: 'block',
-      background: '#ffffff',
-    });
+    frame.setAttribute('class', frameClasses());
+    frame.setAttribute('data-omnia-position', position);
+    frame.style.zIndex = '2147483001';
 
     frame.addEventListener('load', function () {
       if (frame && frame.contentWindow) {
@@ -167,55 +172,61 @@
       }
     });
 
-    styleFrame();
     document.body.appendChild(frame);
+  }
+
+  function focusFrame() {
+    if (!frame || !frame.contentWindow) return;
+    try {
+      frame.contentWindow.focus();
+    } catch (error) {
+      // Ignora restrição de foco do navegador.
+    }
   }
 
   function openWidget() {
     if (!frame) createFrame();
-    styleFrame();
-    frame.style.display = 'block';
-    if (button) button.style.display = 'none';
-    if (frame.contentWindow) {
-      try {
-        frame.contentWindow.focus();
-      } catch (error) {
-        // Ignora restrição de foco do navegador.
-      }
-    }
+    setButtonState(true);
+    focusFrame();
   }
 
   function closeWidget() {
     if (!frame) return;
     frame.remove();
     frame = null;
-    if (button) {
-      button.style.display = 'inline-flex';
-      button.focus();
+    expanded = false;
+    setButtonState(false);
+    if (button) button.focus();
+  }
+
+  function toggleWidget() {
+    if (frame) {
+      closeWidget();
+    } else {
+      openWidget();
     }
   }
 
   function handleMessage(event) {
     if (!frame || event.source !== frame.contentWindow) return;
     var data = event.data;
-    if (!data || typeof data !== 'object' || data.type !== 'omnia:close') {
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'omnia:close') {
+      closeWidget();
       return;
     }
-    closeWidget();
+    if (data.type === 'omnia:embed-expanded') {
+      expanded = Boolean(data.expanded);
+      syncFrameClasses();
+    }
   }
 
   function init() {
     if (!document.body) return;
-    if (document.getElementById('omnia-embed-button')) return;
+    if (document.getElementById(BUTTON_ID)) return;
+    injectWidgetStyles();
     createButton();
     window.addEventListener('message', handleMessage);
-    if (mobileQuery) {
-      if (typeof mobileQuery.addEventListener === 'function') {
-        mobileQuery.addEventListener('change', styleFrame);
-      } else if (typeof mobileQuery.addListener === 'function') {
-        mobileQuery.addListener(styleFrame);
-      }
-    }
   }
 
   if (document.body) {

@@ -19,7 +19,11 @@ import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
 import { useTheme } from './hooks/useTheme';
 import { createChatDataSource } from './transport/createChatDataSource';
-import { notifyHostClose, readEmbedMode } from './embed/embed-mode';
+import {
+  EMBED_EXPANDED_MESSAGE,
+  notifyHostClose,
+  readEmbedMode,
+} from './embed/embed-mode';
 import type {
   ChatRequest,
   ChatViewState,
@@ -66,7 +70,7 @@ function createClientId(prefix: string): string {
 function App() {
   const [embedMode] = useState(() =>
     typeof window === 'undefined'
-      ? { enabled: false, theme: null }
+      ? { enabled: false, theme: null, desktopLayout: false }
       : readEmbedMode(window.location.search),
   );
   const [isOpen, setIsOpen] = useState(embedMode.enabled);
@@ -123,6 +127,14 @@ function App() {
     if (!embedMode.enabled || isOpen) return;
     notifyHostClose(window.parent === window ? null : window.parent);
   }, [embedMode.enabled, isOpen]);
+
+  useEffect(() => {
+    if (!embedMode.enabled || window.parent === window) return;
+    window.parent.postMessage(
+      { type: EMBED_EXPANDED_MESSAGE, expanded: isExpanded },
+      '*',
+    );
+  }, [embedMode.enabled, isExpanded]);
 
   const toggleChat = () => {
     if (isOpen) {
@@ -358,7 +370,10 @@ function App() {
   };
 
   return (
-    <div>
+    <div
+      className={`omnia-widget-theme-${theme}`}
+      data-embed-layout={embedMode.desktopLayout ? 'desktop' : undefined}
+    >
       <div id="chat-panel" hidden={!isOpen}>
         {isOpen ? (
           isExpanded ? (
