@@ -57,6 +57,17 @@ export const Expandido: Story = {
   args: { ...base, isExpanded: true },
   render: (args) => <Preview {...args} />,
 };
+export const IniciandoNovaConversa: Story = {
+  args: {
+    ...base,
+    isExpanded: true,
+    newConversation: {
+      ...base.newConversation,
+      isStarting: true,
+    },
+  },
+  render: (args) => <Preview {...args} />,
+};
 export const ComErro: Story = {
   args: {
     ...base,

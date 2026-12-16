@@ -98,3 +98,11 @@ export const ComData: Story = {
     date: '2026-12-01T12:00:00.000Z',
   },
 };
+export const OmniaSemConteudoComData: Story = {
+  args: {
+    message_id: 'msg-ai-empty',
+    author: 'omnia',
+    content: '',
+    date: '2026-12-01T12:00:00.000Z',
+  },
+};

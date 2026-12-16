@@ -96,23 +96,25 @@ function MiniChat({
         panelId={panelId}
         newConversation={newConversation}
       />
-      <ChatStateView
-        state={state}
-        mensagensCount={messages.length}
-        errorMessage={errorMessage}
-        onRetry={onRetry}
-        retryWarning={retryWarning}
-      />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ChatStateView
+          state={state}
+          mensagensCount={messages.length}
+          errorMessage={errorMessage}
+          onRetry={onRetry}
+          retryWarning={retryWarning}
+        />
         <MessageList
-          className={isHistoryOpen ? 'hidden xl:block' : undefined}
+          className={
+            isHistoryOpen ? 'hidden min-h-0 flex-1 xl:block' : 'min-h-0 flex-1'
+          }
           messages={messages}
           feedbackStates={feedbackStates}
           onFeedback={onFeedback}
           quickRepliesKey={quickRepliesKey}
         />
         <div
-          className={`${isHistoryOpen ? 'min-h-0 flex-1' : 'shrink-0'} flex min-h-0 flex-col xl:flex-1`}
+          className={`${isHistoryOpen ? 'min-h-0 flex-1' : 'shrink-0'} flex min-h-0 flex-col xl:hidden`}
         >
           <HistoryPanel
             data={history}

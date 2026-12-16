@@ -36,7 +36,7 @@ function ChatHeader({
             aria-disabled={newConversation.isStarting}
             aria-busy={newConversation.isStarting}
             aria-label="Iniciar nova conversa"
-            className="min-h-11 rounded border px-2 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border px-3 py-1.5 text-xs font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           >
             {newConversation.isStarting ? 'Iniciando...' : 'Nova conversa'}
           </button>

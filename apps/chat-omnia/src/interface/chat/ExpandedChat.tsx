@@ -96,21 +96,7 @@ function ExpandedChat({
         panelId={panelId}
         newConversation={newConversation}
       />
-      <ChatStateView
-        state={state}
-        mensagensCount={messages.length}
-        errorMessage={errorMessage}
-        onRetry={onRetry}
-        retryWarning={retryWarning}
-      />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
-        <MessageList
-          className={isHistoryOpen ? 'hidden xl:block' : undefined}
-          messages={messages}
-          feedbackStates={feedbackStates}
-          onFeedback={onFeedback}
-          quickRepliesKey={quickRepliesKey}
-        />
         <HistoryPanel
           data={history}
           isOpen={isHistoryOpen}
@@ -122,6 +108,26 @@ function ExpandedChat({
             onSelectConversation?.(conversationId);
           }}
         />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ChatStateView
+            state={state}
+            mensagensCount={messages.length}
+            errorMessage={errorMessage}
+            onRetry={onRetry}
+            retryWarning={retryWarning}
+          />
+          <MessageList
+            className={
+              isHistoryOpen
+                ? 'hidden min-h-0 flex-1 xl:block'
+                : 'min-h-0 flex-1'
+            }
+            messages={messages}
+            feedbackStates={feedbackStates}
+            onFeedback={onFeedback}
+            quickRepliesKey={quickRepliesKey}
+          />
+        </div>
       </div>
       <SuggestionList
         data={suggestions}

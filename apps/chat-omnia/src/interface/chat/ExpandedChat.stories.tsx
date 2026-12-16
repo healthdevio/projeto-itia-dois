@@ -73,6 +73,14 @@ const meta = {
       control: false,
       description: 'Recarga sintética registrada na aba Actions.',
     },
+    selectedConversationId: {
+      control: 'text',
+      description: 'ID da conversa selecionada no histórico.',
+    },
+    onSelectConversation: {
+      control: false,
+      description: 'Ação registrada na aba Actions ao selecionar conversa.',
+    },
     newConversation: {
       control: false,
       description: 'Callbacks de demonstração, sem criar conversa.',
@@ -120,6 +128,8 @@ const baseArgs = {
   onRetrySuggestions: fn(),
   history: historicoExemplo,
   onRetryHistory: fn(),
+  selectedConversationId: undefined,
+  onSelectConversation: fn(),
   newConversation: { onStart: fn(), isStarting: false },
   feedbackStates: feedbackVazio,
   onFeedback: fn(),
@@ -143,6 +153,16 @@ export const ConversaLongaComRolagem: Story = {
     state: 'success',
     messages: mensagensLongas,
     suggestions: sugestoesExemplo,
+  },
+  render: (args) => <Preview {...args} />,
+};
+export const ConversaSelecionadaNoHistorico: Story = {
+  args: {
+    ...baseArgs,
+    state: 'success',
+    messages: mensagensExemplo,
+    suggestions: sugestoesExemplo,
+    selectedConversationId: historicoExemplo.items[0]?.id,
   },
   render: (args) => <Preview {...args} />,
 };

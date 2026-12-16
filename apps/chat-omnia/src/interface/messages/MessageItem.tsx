@@ -95,8 +95,12 @@ function MessageItem({
   onFeedback,
 }: MessageItemProps) {
   const isUser = author === 'user';
-  const avaliavel = !isUser && Boolean(message_id) && feedback && onFeedback;
+  const hasContent = content.trim().length > 0;
   const dataFormatada = formatDateTime(date);
+  const showTimestamp = Boolean(
+    date && dataFormatada && (isUser || hasContent),
+  );
+  const avaliavel = !isUser && Boolean(message_id) && feedback && onFeedback;
 
   return (
     <div className={'mb-2 flex ' + (isUser ? 'justify-end' : 'justify-start')}>
@@ -125,7 +129,7 @@ function MessageItem({
               Trecho incompleto — a resposta não foi concluída.
             </span>
           ) : null}
-          {date && dataFormatada ? (
+          {showTimestamp && date ? (
             <time
               dateTime={date}
               className="mt-1 block text-right text-[10px] font-medium text-current"
