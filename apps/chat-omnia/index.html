@@ -8,6 +8,20 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>Chat Omnia</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('chat-omnia-theme');
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark =
+            stored === 'dark' || (stored !== 'light' && prefersDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        } catch (_e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
