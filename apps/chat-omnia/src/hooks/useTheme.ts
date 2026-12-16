@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { readEmbedMode } from '../embed/embed-mode';
+
 export type ThemeMode = 'light' | 'dark';
 
 const THEME_STORAGE_KEY = 'chat-omnia-theme';
@@ -11,8 +13,17 @@ function applyThemeToDocument(theme: ThemeMode): void {
   document.documentElement.dataset.theme = theme;
 }
 
-function readInitialTheme(): ThemeMode {
+function readEmbedTheme(): ThemeMode | null {
+  if (typeof window === 'undefined') return null;
+  return readEmbedMode(window.location.search).theme;
+}
+
+function readInitialTheme(embedTheme: ThemeMode | null): ThemeMode {
   if (typeof window === 'undefined') return 'light';
+  if (embedTheme) {
+    applyThemeToDocument(embedTheme);
+    return embedTheme;
+  }
   let resolved: ThemeMode = 'light';
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -32,16 +43,20 @@ function readInitialTheme(): ThemeMode {
 }
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme);
+  const embedTheme = readEmbedTheme();
+  const [theme, setThemeState] = useState<ThemeMode>(() =>
+    readInitialTheme(embedTheme),
+  );
 
   useEffect(() => {
     applyThemeToDocument(theme);
+    if (embedTheme) return;
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       // Ignora falha de escrita no localStorage
     }
-  }, [theme]);
+  }, [theme, embedTheme]);
 
   const setTheme = useCallback((nextTheme: ThemeMode) => {
     setThemeState(nextTheme);

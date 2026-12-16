@@ -19,6 +19,7 @@ import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
 import { useTheme } from './hooks/useTheme';
 import { createChatDataSource } from './transport/createChatDataSource';
+import { notifyHostClose, readEmbedMode } from './embed/embed-mode';
 import type {
   ChatRequest,
   ChatViewState,
@@ -63,7 +64,12 @@ function createClientId(prefix: string): string {
 }
 
 function App() {
-  const [isOpen, setIsOpen] = useState(false);
+  const [embedMode] = useState(() =>
+    typeof window === 'undefined'
+      ? { enabled: false, theme: null }
+      : readEmbedMode(window.location.search),
+  );
+  const [isOpen, setIsOpen] = useState(embedMode.enabled);
   const [isExpanded, setIsExpanded] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [state, setState] = useState<ChatViewState | null>(null);
@@ -112,6 +118,11 @@ function App() {
     }
     wasOpenRef.current = isOpen;
   }, [isOpen, isExpanded]);
+
+  useEffect(() => {
+    if (!embedMode.enabled || isOpen) return;
+    notifyHostClose(window.parent === window ? null : window.parent);
+  }, [embedMode.enabled, isOpen]);
 
   const toggleChat = () => {
     if (isOpen) {
@@ -417,12 +428,14 @@ function App() {
           )
         ) : null}
       </div>
-      <FloatingChatButton
-        ref={launcherRef}
-        isOpen={isOpen}
-        onClick={toggleChat}
-        panelId="chat-panel"
-      />
+      {embedMode.enabled ? null : (
+        <FloatingChatButton
+          ref={launcherRef}
+          isOpen={isOpen}
+          onClick={toggleChat}
+          panelId="chat-panel"
+        />
+      )}
     </div>
   );
 }
