@@ -1,6 +1,5 @@
 import type { Preview } from '@storybook/react-vite';
 import '../src/index.css';
-import '../public/embed-widget.css';
 
 const preview: Preview = {
   globalTypes: {
@@ -51,13 +50,10 @@ const preview: Preview = {
   },
   decorators: [
     (Story, context) => {
-      const theme = context.globals.tema === 'escuro' ? 'dark' : 'light';
       document.documentElement.lang = 'pt-BR';
-      document.body.classList.toggle('dark', theme === 'dark');
+      document.body.classList.toggle('dark', context.globals.tema === 'escuro');
       return (
-        <div
-          className={`omnia-widget-theme-${theme} min-h-screen bg-background p-4 text-foreground`}
-        >
+        <div className="min-h-screen bg-background p-4 text-foreground">
           <Story />
         </div>
       );

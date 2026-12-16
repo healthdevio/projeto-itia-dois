@@ -90,8 +90,9 @@ conversa encerrada, pois não há rota para buscar uma conversa por ID.
 ## Embed em outros sites
 
 A interface pode ser incorporada via iframe. O loader `public/embed.js` injeta
-um botão flutuante, carrega o CSS compartilhado `public/embed-widget.css` (o
-mesmo usado pelo app) e abre a interface em um iframe sob demanda:
+um botão flutuante, carrega o CSS da casca externa `public/embed-widget.css`
+(botão e moldura do iframe, espelhando o widget original) e abre a interface —
+sem alterações visuais nos componentes internos — em um iframe sob demanda:
 
 ```html
 <script

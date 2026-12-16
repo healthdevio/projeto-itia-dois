@@ -370,10 +370,7 @@ function App() {
   };
 
   return (
-    <div
-      className={`omnia-widget-theme-${theme}`}
-      data-embed-layout={embedMode.desktopLayout ? 'desktop' : undefined}
-    >
+    <div data-embed-layout={embedMode.desktopLayout ? 'desktop' : undefined}>
       <div id="chat-panel" hidden={!isOpen}>
         {isOpen ? (
           isExpanded ? (

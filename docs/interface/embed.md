@@ -36,12 +36,10 @@ flutuante e cria o iframe sob demanda na primeira abertura.
 
 ## Comportamento
 
-- O visual do widget fica em `public/embed-widget.css`: botão circular de 48px
-  com gradiente e ícone, painel de 380x500px a 80px do rodapé, borda, sombra,
-  raio e fundo do cabeçalho. O app carrega esse CSS em `index.html` e o loader
-  injeta o mesmo arquivo na página hospedeira, sem duplicar estilos.
-- As classes `omnia-widget-theme-light` e `omnia-widget-theme-dark` definem as
-  variáveis do widget dentro do app e no botão/iframe externos.
+- O embed é só outra implantação do mesmo app: dentro do iframe rodam os
+  componentes e estilos originais do widget, sem alterações visuais. A casca
+  externa (botão flutuante e moldura do iframe) usa `public/embed-widget.css`,
+  cujos valores espelham as classes originais do botão e dos painéis.
 - `?embed=1` abre o chat automaticamente e esconde o botão flutuante interno; o
   loader desenha o botão externo.
 - No desktop, o botão externo vira `X` enquanto o chat está aberto, como no app;
@@ -49,9 +47,11 @@ flutuante e cria o iframe sob demanda na primeira abertura.
 - Ao fechar, o app envia `{ type: 'omnia:close' }` para `window.parent`. O loader
   remove o iframe, restaura o botão e devolve o foco para ele. Reabrir cria um
   iframe novo.
-- No desktop o loader abre o iframe com `layout=desktop`, para o app manter o
-  cabeçalho do widget mesmo com a largura interna de 380px. Ao expandir, o app
-  avisa o loader e o iframe passa para até 600x600px.
+- No desktop o loader abre o iframe com `layout=desktop`; como a viewport
+  interna tem 380px, um pequeno bloco CSS ativo só nesse modo (`index.css`)
+  reproduz os tamanhos desktop do cabeçalho, do campo de entrada, do histórico
+  e das sugestões. Ao expandir, o app avisa o loader e o iframe passa para até
+  600x600px, como no widget expandido original.
 - Em viewports de até 767px o iframe ocupa a tela inteira.
 - `?theme=light` ou `?theme=dark` define o tema inicial do app e a paleta do
   botão/painel do loader.

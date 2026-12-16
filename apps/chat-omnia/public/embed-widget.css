@@ -1,8 +1,9 @@
 /*
- * Estilos compartilhados do widget (botão flutuante, painel e gradiente do
- * cabeçalho). O app carrega este arquivo em index.html; o loader do embed
- * injeta o mesmo arquivo na página hospedeira. As variáveis ficam em classes
- * de tema para não vazarem tokens globais na página hospedeira.
+ * Casca externa do embed na página hospedeira: botão flutuante e moldura do
+ * iframe. O app dentro do iframe mantém os componentes e estilos originais
+ * (sem depender deste arquivo); os valores abaixo apenas espelham as classes
+ * originais do widget em develop (FloatingChatButton, MiniChat e
+ * ExpandedChat), porque a página hospedeira não carrega o CSS do app.
  */
 
 .omnia-widget-theme-light {
@@ -29,10 +30,6 @@
   --omnia-widget-background: #060b19;
   --omnia-widget-border: rgba(148, 163, 184, 0.18);
   --omnia-widget-ring: #3b82f6;
-}
-
-.omnia-widget-header {
-  background-image: var(--omnia-widget-gradient);
 }
 
 .omnia-widget-launcher {
@@ -98,22 +95,15 @@
   position: fixed;
   inset: 0;
   z-index: 40;
-  display: flex;
-  flex-direction: column;
+  display: block;
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
-  box-sizing: border-box;
   border: 0;
   border-radius: 0;
   background-color: var(--omnia-widget-background);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
-  box-shadow: none;
-}
-
-.omnia-widget-panel-frame {
   padding: 0;
+  box-shadow: none;
 }
 
 @media (max-width: 767px) {
@@ -130,8 +120,7 @@
     width: min(380px, calc(100vw - 2rem));
     height: min(500px, calc(100dvh - 6rem - env(safe-area-inset-bottom)));
     border: 1px solid var(--omnia-widget-border);
-    border-radius: var(--radius, 0.625rem);
-    padding: 0;
+    border-radius: 0.625rem;
     box-shadow:
       0 10px 15px -3px rgba(0, 0, 0, 0.1),
       0 4px 6px -4px rgba(0, 0, 0, 0.1);

@@ -29,7 +29,10 @@ function ChatHeader({
   const isDark = theme === 'dark';
 
   return (
-    <header className="omnia-widget-header border-b border-white/15 text-white">
+    <header
+      style={{ backgroundImage: 'var(--widget-gradient)' }}
+      className="border-b border-white/15 text-white"
+    >
       <div className="flex items-center justify-between gap-2 px-3 py-2 md:px-4 md:py-3">
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0">

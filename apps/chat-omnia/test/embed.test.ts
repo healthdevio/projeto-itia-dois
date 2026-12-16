@@ -235,7 +235,7 @@ describe('loader embed.js', () => {
     assert.equal(iframe.title, 'Chat Omnia');
     assert.equal(
       iframe.getAttribute('class'),
-      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-dark',
+      'omnia-widget-panel omnia-widget-theme-dark',
     );
     assert.equal(iframe.getAttribute('data-omnia-position'), 'bottom-left');
     assert.equal(iframe.style.zIndex, '2147483001');
@@ -258,7 +258,7 @@ describe('loader embed.js', () => {
     assert.ok(iframe);
     assert.equal(
       iframe.getAttribute('class'),
-      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-light',
+      'omnia-widget-panel omnia-widget-theme-light',
     );
     assert.equal(iframe.getAttribute('data-omnia-position'), 'bottom-right');
     assert.equal(
@@ -277,11 +277,11 @@ describe('loader embed.js', () => {
       '--omnia-widget-gradient',
       '#7c3aed',
       '#6d28d9',
-      '.omnia-widget-header',
       '.omnia-widget-launcher',
       'width: 3rem',
       'height: 3rem',
       'border-radius: 9999px',
+      'border-radius: 0.625rem',
       '@media (max-width: 767px)',
       '@media (min-width: 768px)',
       'width: min(380px, calc(100vw - 2rem))',
@@ -290,6 +290,44 @@ describe('loader embed.js', () => {
     ]) {
       assert.ok(css.includes(token), `CSS sem ${token}`);
     }
+    assert.doesNotMatch(css, /omnia-widget-header/);
+  });
+
+  it('mantém os estilos originais do app (como em develop)', async () => {
+    const read = (relative: string) =>
+      readFile(new URL(relative, import.meta.url), 'utf8');
+    const [button, miniChat, expandedChat, header, indexCss, indexHtml] =
+      await Promise.all([
+        read('../src/interface/chat/FloatingChatButton.tsx'),
+        read('../src/interface/chat/MiniChat.tsx'),
+        read('../src/interface/chat/ExpandedChat.tsx'),
+        read('../src/interface/components/ChatHeader.tsx'),
+        read('../src/index.css'),
+        read('../index.html'),
+      ]);
+
+    // Botão e cabeçalho originais usam o token de gradiente do app.
+    assert.match(button, /var\(--widget-gradient\)/);
+    assert.match(button, /size-12/);
+    assert.match(button, /hidden md:inline-flex/);
+    assert.match(header, /var\(--widget-gradient\)/);
+
+    // Painéis originais mantêm as classes responsivas do widget.
+    assert.match(miniChat, /md:w-\[min\(380px,calc\(100vw-2rem\)\)\]/);
+    assert.match(miniChat, /md:h-\[min\(500px,calc\(100dvh-6rem/);
+    assert.match(expandedChat, /md:max-h-\[600px\]/);
+    assert.match(expandedChat, /md:w-\[min\(600px,calc\(100vw-2rem\)\)\]/);
+
+    // O token existe nos dois temas; o fork embed só adiciona overrides.
+    assert.equal(indexCss.match(/--widget-gradient:/g)?.length, 2);
+    assert.match(indexCss, /\[data-embed-layout='desktop'\]/);
+    assert.match(indexCss, /\[class\*='xl:hidden'\]/);
+    assert.match(indexCss, /\[class\*='xl:flex-row'\]/);
+    assert.match(indexCss, /aria-label='Sugestões'/);
+    assert.doesNotMatch(indexCss, /omnia-widget-launcher/);
+
+    // O CSS da casca externa não é carregado pelo app.
+    assert.doesNotMatch(indexHtml, /embed-widget\.css/);
   });
 
   it('fecha o iframe ao receber a mensagem do app e permite reabrir', async () => {
@@ -369,7 +407,7 @@ describe('loader embed.js', () => {
     assert.equal(iframe.src, 'https://chat.example.test/?embed=1&theme=dark');
     assert.equal(
       iframe.getAttribute('class'),
-      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-dark',
+      'omnia-widget-panel omnia-widget-theme-dark',
     );
     assert.equal(button.getAttribute('data-omnia-open'), 'true');
   });

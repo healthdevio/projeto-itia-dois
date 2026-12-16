@@ -141,9 +141,7 @@
   }
 
   function frameClasses() {
-    var classes =
-      'omnia-widget-panel omnia-widget-panel-frame omnia-widget-theme-' +
-      widgetTheme;
+    var classes = 'omnia-widget-panel omnia-widget-theme-' + widgetTheme;
     if (expanded) classes += ' omnia-widget-panel--expanded';
     return classes;
   }
