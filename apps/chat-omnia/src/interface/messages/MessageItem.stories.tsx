@@ -9,7 +9,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Mensagem renderizada como texto React, com prefixo acessível do autor e data semântica opcional exibida para respostas da IA apenas quando há conteúdo.',
+          'Mensagens do Omnia renderizam Markdown com segurança; mensagens do usuário permanecem como texto simples.',
       },
     },
   },
@@ -23,7 +23,7 @@ const meta = {
     content: {
       control: 'text',
       description:
-        'Conteúdo renderizado como texto, inclusive caracteres especiais.',
+        'Markdown é interpretado para o Omnia e exibido literalmente para o usuário.',
     },
     date: {
       control: 'text',
@@ -53,6 +53,14 @@ export const Omnia: Story = {
     message_id: 'msg-ai',
     author: 'omnia',
     content: 'Olá! Como posso ajudar?',
+  },
+};
+export const Markdown: Story = {
+  args: {
+    message_id: 'msg-markdown',
+    author: 'omnia',
+    content:
+      '# Resumo\n\nResposta com **destaque** e *ênfase*.\nUma linha abaixo.\n\n- Primeiro ponto\n- Segundo ponto',
   },
 };
 export const TextoLongo: Story = {

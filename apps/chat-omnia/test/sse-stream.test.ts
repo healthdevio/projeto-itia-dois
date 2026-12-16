@@ -1034,8 +1034,8 @@ describe('additional SSE transport cases', () => {
     assert.equal(closed, true);
   });
 
-  it('preserva quebra de linha, formato e HTML recebido como texto literal', async () => {
-    const content = 'linha 1\n%s <script>alert("x")</script>';
+  it('preserva Markdown e HTML como texto durante o transporte SSE', async () => {
+    const content = '# Título\n**negrito**\n%s <script>alert("x")</script>';
     const conversationId = 'conversation-text-only';
     const frames = [
       eventFrame('connection.opened', { connectionId: 'sse-text-only' }),
@@ -1093,7 +1093,7 @@ describe('additional SSE transport cases', () => {
 
     assert.equal(response.ai_response, content);
     assert.equal(messages[0].content, content);
-    assert.match(component, /\{content\}/);
+    assert.match(component, /<ReactMarkdown/);
     assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
   });
 });
