@@ -142,7 +142,7 @@ function appendSetCookie(res: ServerResponse, cookie: string): void {
 }
 
 export function resolveRequestIdentity(
-  req: AuthenticatedRequest,
+  req: IncomingMessage & RequestWithVerifiedIdentity,
   res: ServerResponse,
   secret: Buffer | string = resolveSessionSecret(),
 ): RequestIdentity {
@@ -151,7 +151,7 @@ export function resolveRequestIdentity(
 
   if (verifiedUserId) {
     const identity: RequestIdentity = { userId: verifiedUserId };
-    req.identity = identity;
+    attachVerifiedRequestIdentity(req, identity);
     return identity;
   }
 
@@ -173,7 +173,7 @@ export function resolveRequestIdentity(
   appendSetCookie(res, attributes.join('; '));
 
   const identity: RequestIdentity = { userId: newUserId };
-  req.identity = identity;
+  attachVerifiedRequestIdentity(req, identity);
   return identity;
 }
 
@@ -181,7 +181,11 @@ export function resolveRequestIdentity(
 export class IdentityMiddleware implements NestMiddleware {
   private readonly secret = resolveSessionSecret();
 
-  use(req: AuthenticatedRequest, res: ServerResponse, next: () => void): void {
+  use(
+    req: IncomingMessage & RequestWithVerifiedIdentity,
+    res: ServerResponse,
+    next: () => void,
+  ): void {
     resolveRequestIdentity(req, res, this.secret);
     next();
   }

@@ -18,16 +18,6 @@ import type {
   AIProviderResponse,
   ChatMessage,
 } from '../provider.js';
-import {
-  loadOpenAICompatibleConfig,
-  type OpenAICompatibleOptions,
-} from './openai-compatible/config.js';
-import {
-  buildHttpError,
-  classifyFetchFailure,
-  combineAbortSignals,
-} from './openai-compatible/http-errors.js';
-import { readChatCompletionStream } from './openai-compatible/stream-reader.js';
 import { generateFollowUpSuggestions } from './openai-compatible/suggestions.js';
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
@@ -241,6 +231,17 @@ function findSseFrameEnd(value: string): { start: number; end: number } | null {
   return null;
 }
 
+function isJsonObject(value: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return (
+      typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function createOpenAICompatibleProvider(
   env: NodeJS.ProcessEnv = process.env,
   options: OpenAICompatibleOptions = {},
@@ -286,7 +287,10 @@ export function createOpenAICompatibleProvider(
     signal?: AbortSignal,
   ): Promise<Response> {
     const budget = deploymentBudget(messages, maxTokens);
-    const { combinedSignal } = combineAbortSignals(config.timeoutMs, signal);
+    const { signal: combinedSignal } = combineAbortSignals(
+      config.timeoutMs,
+      signal,
+    );
     let response: Response;
     try {
       response = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -697,8 +701,8 @@ export function createOpenAICompatibleProvider(
         input.message,
         response,
         template,
-        input.context.mandatory_guidance!.content,
-        signal,
+        config.noSuggestions,
+        input.signal,
       );
 
       return { response, suggestions };

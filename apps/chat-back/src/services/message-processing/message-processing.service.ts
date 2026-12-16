@@ -39,6 +39,9 @@ import type { RequestIdentity } from '../../middleware/identity.js';
 type OnDelta = (delta: string) => void | Promise<void>;
 type OnStarted = (conversationId: string) => void | Promise<void>;
 
+const TRIVIAL_MEMORY_PATTERN =
+  /^(?:oi|ol[aá]|e\s*a[ií]|bom\s*dia|boa\s*tarde|boa\s*noite|ok|okay|certo|entendi|obrigad[oa]|valeu|tchau)[.!?,\s]*$/iu;
+
 export function resolverKnowledgeHostId(
   identity: RequestIdentity,
   env: NodeJS.ProcessEnv = process.env,
