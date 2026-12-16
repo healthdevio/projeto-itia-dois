@@ -64,7 +64,9 @@ void describe('systemPrompt', () => {
       true,
     );
 
-    assert.equal(prompt, DEFAULT_PROMPT.persona);
+    assert.ok(prompt.startsWith(DEFAULT_PROMPT.persona));
+    assert.match(prompt, /responda em primeira pessoa como a IA do Omnia/);
+    assert.doesNotMatch(prompt, /Reply in English\./);
   });
 
   void it('não deixa buraco duplo quando o template não tem a dica', () => {
@@ -77,10 +79,9 @@ void describe('systemPrompt', () => {
       },
     );
 
-    assert.equal(
-      prompt,
-      `${DEFAULT_PROMPT.persona} Responda em português do Brasil.`,
-    );
+    assert.ok(prompt.startsWith(DEFAULT_PROMPT.persona));
+    assert.match(prompt, /Responda em português do Brasil\./);
+    assert.match(prompt, /responda em primeira pessoa como a IA do Omnia/);
   });
 });
 
