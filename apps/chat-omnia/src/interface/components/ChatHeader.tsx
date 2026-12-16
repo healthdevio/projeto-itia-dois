@@ -62,7 +62,9 @@ function ChatHeader({
               type="button"
               onClick={onToggleTheme}
               aria-label={
-                isDark ? 'Alternar para modo claro' : 'Alternar para modo escuro'
+                isDark
+                  ? 'Alternar para modo claro'
+                  : 'Alternar para modo escuro'
               }
               title={isDark ? 'Modo claro' : 'Modo escuro'}
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-md outline-none transition-colors hover:bg-current/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
