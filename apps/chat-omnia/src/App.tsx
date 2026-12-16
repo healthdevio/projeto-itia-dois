@@ -381,7 +381,6 @@ function App() {
               onSelectConversation={handleSelectConversation}
               theme={theme}
               onToggleTheme={toggleTheme}
-
             />
           ) : (
             <MiniChat
@@ -414,7 +413,6 @@ function App() {
               onSelectConversation={handleSelectConversation}
               theme={theme}
               onToggleTheme={toggleTheme}
-
             />
           )
         ) : null}

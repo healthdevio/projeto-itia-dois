@@ -70,7 +70,12 @@
   --surface-elevated: #ffffff;
   --assistant-bubble: #eef2ff;
   --assistant-bubble-foreground: #0f172a;
-  --widget-gradient: linear-gradient(135deg, #7c3aed 0%, #2563eb 52%, #0d9488 100%);
+  --widget-gradient: linear-gradient(
+    135deg,
+    #7c3aed 0%,
+    #2563eb 52%,
+    #0d9488 100%
+  );
   --destructive: #dc2626;
   --border: #cbd5e1;
   --input: #cbd5e1;
@@ -110,7 +115,12 @@
   --surface-elevated: #111b33;
   --assistant-bubble: #111827;
   --assistant-bubble-foreground: #f1f5f9;
-  --widget-gradient: linear-gradient(135deg, #6d28d9 0%, #1d4ed8 52%, #0f766e 100%);
+  --widget-gradient: linear-gradient(
+    135deg,
+    #6d28d9 0%,
+    #1d4ed8 52%,
+    #0f766e 100%
+  );
   --destructive: #f87171;
   --border: rgba(148, 163, 184, 0.18);
   --input: rgba(148, 163, 184, 0.24);
