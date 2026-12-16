@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { closeDb } from '../src/db/index.js';
 import { searchSimilarChunksByText } from './similarity-search.js';
+import { resolveKnowledgePublications } from '../rag/publication-resolver.js';
 
 async function main() {
   const query =
@@ -18,6 +19,7 @@ async function main() {
     : undefined;
 
   const results = await searchSimilarChunksByText(query, {
+    publications: await resolveKnowledgePublications(),
     limit,
     minSimilarity,
   });

@@ -52,7 +52,7 @@ export class IAOrchestrator {
     const decision = decideCapability({
       need,
       knowledgeAvailable: Boolean(
-        request.knowledgeRequest?.knowledgeBaseId?.trim(),
+        request.knowledgeRequest?.publications?.length,
       ),
       tools: request.availableTools ?? [],
     });

@@ -11,3 +11,5 @@ export {
   type RagSource,
   type RagStats,
 } from './rag-flow.js';
+export { resolveKnowledgePublications } from './publication-resolver.js';
+export { publishKnowledgeRelease } from './release-publisher.js';

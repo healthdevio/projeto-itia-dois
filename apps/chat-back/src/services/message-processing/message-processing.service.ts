@@ -34,44 +34,71 @@ import { isHostContextEnabled } from '../host/host-context.config.js';
 import { HostContextService } from '../host/host-context.service.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
+import type { RequestIdentity } from '../../middleware/identity.js';
 
 type OnDelta = (delta: string) => void | Promise<void>;
 type OnStarted = (conversationId: string) => void | Promise<void>;
 
-const UUID_PATTERN =
-  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-
 const TRIVIAL_MEMORY_PATTERN =
-  /^(oi|olá|ola|opa|ei|bom dia|boa tarde|boa noite|tudo bem|ok|okay|certo|entendi|beleza|valeu|obrigado|obrigada|tchau)[!?.…\s]*$/i;
+  /^(?:oi|ol[aá]|e\s*a[ií]|bom\s*dia|boa\s*tarde|boa\s*noite|ok|okay|certo|entendi|obrigad[oa]|valeu|tchau)[.!?,\s]*$/iu;
 
-/**
- * Resolve o identificador da base de conhecimento a ser utilizada pelo
- * backend. O valor vem exclusivamente de variável de ambiente configurada
- * administrativamente (KNOWLEDGE_BASE_ID_DEFAULT). Nunca é aceito um
- * identificador enviado pelo frontend.
- *
- * Retorna undefined quando a variável não está configurada ou quando o valor
- * não é um UUID válido. Nesse caso, a recuperação de conhecimento é
- * desabilitada e a IA responde normalmente sem contexto do Knowledge.
- */
-export function resolverKnowledgeBaseId(): string | undefined {
-  const configurado = process.env.KNOWLEDGE_BASE_ID_DEFAULT?.trim();
+export function resolverKnowledgeHostId(
+  identity: RequestIdentity,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  if (identity.userId === 'anonymous') return undefined;
 
-  if (!configurado) {
-    console.log(
-      '[Knowledge] Recuperação de conhecimento desabilitada: KNOWLEDGE_BASE_ID_DEFAULT não configurada.',
-    );
-    return undefined;
+  const deploymentMode = env.KNOWLEDGE_HOST_DEPLOYMENT_MODE;
+  if (deploymentMode === 'shared') {
+    const authorized = identity.knowledgeHostId?.trim();
+    return authorized && isValidKnowledgeHostId(authorized)
+      ? authorized
+      : undefined;
   }
 
-  if (!UUID_PATTERN.test(configurado)) {
-    console.warn(
-      '[Knowledge] KNOWLEDGE_BASE_ID_DEFAULT ignorada: valor não é um UUID válido.',
-    );
-    return undefined;
+  if (deploymentMode === 'exclusive') {
+    const configured = env.KNOWLEDGE_HOST_ID?.trim();
+    const deploymentId = env.KNOWLEDGE_HOST_DEPLOYMENT_ID?.trim();
+    const ingressRestricted = env.KNOWLEDGE_HOST_INGRESS_RESTRICTED === '1';
+    if (
+      !configured ||
+      !isValidKnowledgeHostId(configured) ||
+      !deploymentId ||
+      !ingressRestricted
+    ) {
+      return undefined;
+    }
+    if (identity.knowledgeHostId && identity.knowledgeHostId !== configured)
+      return undefined;
+    return configured;
   }
 
-  return configurado;
+  return undefined;
+}
+
+function isValidKnowledgeHostId(value: string): boolean {
+  return /^host_[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(value);
+}
+
+/** Resolves active base/release identifiers only from trusted backend identity and configuration. */
+export async function resolverSnapshotKnowledge(
+  identity: RequestIdentity,
+): Promise<{
+  publications: import('../../../../packages/sdk/contracts/knowledge-request.js').ResolvedKnowledgePublication[];
+  mandatoryGuidance: import('../../../../packages/sdk/contracts/knowledge-request.js').ResolvedMandatoryGuidance;
+}> {
+  const authorizedHostId = resolverKnowledgeHostId(identity);
+  const { resolveKnowledgeSnapshot } =
+    await import('../../../../packages/knowledge/rag/publication-resolver.js');
+  try {
+    return await resolveKnowledgeSnapshot({ authorizedHostId });
+  } catch (cause) {
+    throw new AIError(
+      'A Base Global obrigatória não pôde ser validada; a chamada ao modelo foi bloqueada.',
+      undefined,
+      { code: 'mandatory_guidance_unavailable', retryable: true, cause },
+    );
+  }
 }
 
 /**
@@ -103,6 +130,7 @@ export interface MessageProcessingDependencies {
   orchestrator?: IAOrchestrator;
   repositories?: MessageProcessingRepositories;
   aiProvider?: AIProvider;
+  resolveKnowledgeSnapshot?: typeof resolverSnapshotKnowledge;
 }
 
 /**
@@ -125,6 +153,7 @@ export class MessageProcessingService {
   private readonly injectedOrchestrator?: IAOrchestrator;
   private readonly repositories?: MessageProcessingRepositories;
   private readonly aiProvider?: AIProvider;
+  private readonly resolveSnapshot: typeof resolverSnapshotKnowledge;
 
   constructor(
     private readonly hostContext: HostContextService,
@@ -134,6 +163,8 @@ export class MessageProcessingService {
     this.injectedOrchestrator = deps?.orchestrator;
     this.repositories = deps?.repositories;
     this.aiProvider = deps?.aiProvider;
+    this.resolveSnapshot =
+      deps?.resolveKnowledgeSnapshot ?? resolverSnapshotKnowledge;
   }
 
   private async getOrchestrator(): Promise<IAOrchestrator> {
@@ -171,7 +202,18 @@ export class MessageProcessingService {
     onDelta?: OnDelta,
     signal?: AbortSignal,
     onStarted?: OnStarted,
+    identity?: RequestIdentity,
   ): Promise<MessageProcessingResult> {
+    if (identity && identity.userId !== userId) {
+      throw new AIError(
+        'A identidade confiável não corresponde ao usuário do processamento.',
+        undefined,
+        {
+          code: 'identity_mismatch',
+          retryable: false,
+        },
+      );
+    }
     const chatConfig = this.resolveConfig(request.config);
 
     this.throwIfAborted(signal);
@@ -251,7 +293,12 @@ export class MessageProcessingService {
       await setConvState(userId, 'streaming');
     }
 
-    const knowledgeBaseId = resolverKnowledgeBaseId();
+    // A orientação integral é obrigatória. Se publicação/hash/fonte não puder
+    // ser resolvida, a requisição falha antes de chamar o provider.
+    const knowledgeSnapshot = await this.resolveSnapshot(
+      identity ?? { userId },
+    );
+    const { publications, mandatoryGuidance } = knowledgeSnapshot;
 
     const orchestrator = await this.getOrchestrator();
     let aiResponse;
@@ -270,7 +317,8 @@ export class MessageProcessingService {
         knowledgeRequest: {
           requestId: message.message_id,
           query: request.message,
-          knowledgeBaseId,
+          publications,
+          mandatoryGuidance,
           userId,
           tenantId: tenant,
         },
@@ -306,6 +354,7 @@ export class MessageProcessingService {
     const contextoComConhecimento: typeof contextoComMemoria = {
       ...contextoComMemoria,
       knowledge_context: aiResponse.knowledgeContext ?? '',
+      mandatory_guidance: mandatoryGuidance,
     };
 
     const provedorResposta = await sendToAI(
@@ -368,6 +417,7 @@ export class MessageProcessingService {
     request: ChatRequest,
     tenant?: string,
     signal?: AbortSignal,
+    identity?: RequestIdentity,
   ): Promise<ChatResponse> {
     try {
       const result = await this.processMessage(
@@ -376,6 +426,8 @@ export class MessageProcessingService {
         tenant,
         undefined,
         signal,
+        undefined,
+        identity,
       );
 
       const candidateResponse: ChatResponse = {

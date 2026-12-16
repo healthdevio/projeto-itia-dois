@@ -215,7 +215,7 @@ export function assembleRagContext(
 
 export async function retrieveRagContext(
   query: string,
-  options: RagOptions = {},
+  options: RagOptions,
 ): Promise<RagResult> {
   if (!query.trim()) {
     throw new Error('A consulta do RAG não pode estar vazia.');
@@ -223,7 +223,7 @@ export async function retrieveRagContext(
 
   const startedAt = Date.now();
   const chunks = await searchSimilarChunksByText(query, {
-    knowledgeBaseId: options.knowledgeBaseId,
+    publications: options.publications,
     documentId: options.documentId,
     minSimilarity: options.minSimilarity,
     limit: options.limit,
@@ -245,7 +245,7 @@ export async function retrieveRagContextByEmbedding(
   const startedAt = Date.now();
   const chunks = await searchSimilarChunksByEmbedding({
     embedding: options.embedding,
-    knowledgeBaseId: options.knowledgeBaseId,
+    publications: options.publications,
     documentId: options.documentId,
     minSimilarity: options.minSimilarity,
     limit: options.limit,

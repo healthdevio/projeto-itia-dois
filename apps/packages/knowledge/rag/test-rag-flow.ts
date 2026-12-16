@@ -1,16 +1,19 @@
 import 'dotenv/config';
-import { inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { closeDb, db } from '../src/db/index.js';
 import {
   knowledgeBases,
+  knowledgeBaseReleases,
   knowledgeChunks,
   knowledgeDocuments,
 } from '../src/db/schema.js';
 import { EMBEDDING_DIMENSIONS } from '../vector-store/similarity-search.js';
+import { assertDisposableKnowledgeDatabase } from '../test-utils/isolation.js';
 import {
   assembleRagContext,
   retrieveRagContext,
   retrieveRagContextByEmbedding,
+  resolveKnowledgePublications,
 } from './index.js';
 
 const POSITION = {
@@ -48,18 +51,15 @@ function closeTo(actual: number, expected: number, tolerance = 0.01): boolean {
 }
 
 async function main() {
+  await assertDisposableKnowledgeDatabase();
   let createdBaseIds: string[] = [];
 
   const cleanup = async () => {
     if (createdBaseIds.length === 0) {
       return;
     }
-
-    await db
-      .delete(knowledgeBases)
-      .where(inArray(knowledgeBases.id, createdBaseIds));
+    console.log('Fixtures mantidos até o descarte do PostgreSQL descartável.');
     createdBaseIds = [];
-    console.log('Dados sintéticos removidos.');
   };
 
   try {
@@ -78,6 +78,7 @@ async function main() {
       .values({
         name: 'Teste RAG — base A',
         description: 'Base temporária criada pelo teste do fluxo RAG.',
+        scope: 'global',
       })
       .returning();
 
@@ -87,10 +88,24 @@ async function main() {
 
     createdBaseIds = [baseA.id];
 
+    const [release] = await db
+      .insert(knowledgeBaseReleases)
+      .values({
+        knowledgeBaseId: baseA.id,
+        version: `test-${Date.now()}`,
+      })
+      .returning();
+    if (!release) throw new Error('Não foi possível criar a release de teste.');
+
     const [documentA] = await db
       .insert(knowledgeDocuments)
       .values({
         knowledgeBaseId: baseA.id,
+        releaseId: release.id,
+        sourceKey: 'test/cadastro',
+        role: 'complementary',
+        sourceVersion: '1',
+        contentHash: 'a'.repeat(64),
         title: 'Cadastro de clientes',
         source: 'cadastro.txt',
         content: 'Documento temporário sobre cadastro e relatórios.',
@@ -101,13 +116,32 @@ async function main() {
       .insert(knowledgeDocuments)
       .values({
         knowledgeBaseId: baseA.id,
+        releaseId: release.id,
+        sourceKey: 'test/faturamento',
+        role: 'complementary',
+        sourceVersion: '1',
+        contentHash: 'b'.repeat(64),
         title: 'Faturamento',
         source: 'faturamento.txt',
         content: 'Documento temporário sobre faturamento.',
       })
       .returning();
 
-    if (!documentA || !documentB) {
+    const [mandatoryDocument] = await db
+      .insert(knowledgeDocuments)
+      .values({
+        knowledgeBaseId: baseA.id,
+        releaseId: release.id,
+        sourceKey: 'omnia/global/core-guidance',
+        role: 'mandatory_global_guidance',
+        sourceVersion: '1',
+        contentHash: 'c'.repeat(64),
+        title: 'Orientação integral obrigatória',
+        content: 'Fixture local da orientação obrigatória.',
+      })
+      .returning();
+
+    if (!documentA || !documentB || !mandatoryDocument) {
       throw new Error('Não foi possível criar os documentos de teste.');
     }
 
@@ -144,9 +178,36 @@ async function main() {
       })
       .returning();
 
+    await db.insert(knowledgeChunks).values({
+      documentId: mandatoryDocument.id,
+      content: 'Este chunk obrigatório não deve reaparecer no RAG.',
+      chunkIndex: 0,
+      embedding: unitVector(POSITION.cadastro),
+    });
+
     if (!chunkCadastro || !chunkRelatorios || !chunkFaturamento) {
       throw new Error('Não foi possível criar os chunks de teste.');
     }
+
+    await db
+      .update(knowledgeBaseReleases)
+      .set({
+        manifestHash: 'c'.repeat(64),
+        status: 'validated',
+      })
+      .where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
+    await db
+      .update(knowledgeBaseReleases)
+      .set({ status: 'published' })
+      .where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
+    const publications = [
+      {
+        knowledgeBaseId: baseA.id,
+        releaseId: release.id,
+        scope: 'global' as const,
+        hostId: null,
+      },
+    ];
 
     const queryEmbedding = combine(
       [POSITION.cadastro, 0.8],
@@ -158,7 +219,7 @@ async function main() {
     const result = await retrieveRagContextByEmbedding({
       embedding: queryEmbedding,
       query: 'Como cadastro um novo cliente?',
-      knowledgeBaseId: baseA.id,
+      publications,
       limit: 3,
     });
 
@@ -230,7 +291,7 @@ async function main() {
 
     const diversified = await retrieveRagContextByEmbedding({
       embedding: queryEmbedding,
-      knowledgeBaseId: baseA.id,
+      publications,
       limit: 3,
       maxChunksPerDocument: 1,
     });
@@ -253,7 +314,7 @@ async function main() {
 
     const budgeted = await retrieveRagContextByEmbedding({
       embedding: queryEmbedding,
-      knowledgeBaseId: baseA.id,
+      publications,
       limit: 3,
       maxContextChars: 250,
     });
@@ -275,7 +336,7 @@ async function main() {
 
     const noResults = await retrieveRagContextByEmbedding({
       embedding: queryEmbedding,
-      knowledgeBaseId: baseA.id,
+      publications,
       limit: 3,
       minSimilarity: 0.99,
     });
@@ -319,6 +380,7 @@ async function main() {
       console.log(`\nExecutando o RAG real para: "${textQuery}"`);
 
       const textResult = await retrieveRagContext(textQuery, {
+        publications: await resolveKnowledgePublications(),
         limit: Number(process.env.TEST_LIMIT ?? 5),
       });
 

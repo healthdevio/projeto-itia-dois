@@ -6,6 +6,7 @@ import type { ConversationState } from '../../models/conversation.js';
 import { transitionConversationState } from '../../repositories/conversation-repository.js';
 import { sanitizeForLog } from '../../utils/sanitize-for-log.js';
 import { MessageProcessingService } from '../message-processing/index.js';
+import type { RequestIdentity } from '../../middleware/identity.js';
 import { SseEventValidatorService } from '../sse-event-validator.service.js';
 import { SseBroadcaster, type SseChannel } from './broadcaster.js';
 import { SseConnectionAccessError } from '../../common/exceptions/domain-exceptions.js';
@@ -251,10 +252,17 @@ export class SseService implements OnModuleDestroy {
     request: ChatRequest,
     connectionId: string,
     tenantId?: string,
+    identity?: RequestIdentity,
   ): Promise<ChatResponse> {
     const previous = this.streamQueues.get(connectionId) ?? Promise.resolve();
     const operation = previous.then(() =>
-      this.processStreamMessage(userId, request, connectionId, tenantId),
+      this.processStreamMessage(
+        userId,
+        request,
+        connectionId,
+        tenantId,
+        identity,
+      ),
     );
     const queueTail = operation.then(
       () => undefined,
@@ -274,6 +282,7 @@ export class SseService implements OnModuleDestroy {
     request: ChatRequest,
     connectionId: string,
     tenantId?: string,
+    identity?: RequestIdentity,
   ): Promise<ChatResponse> {
     const validation = this.assertOwner(
       connectionId,
@@ -402,6 +411,7 @@ export class SseService implements OnModuleDestroy {
             throw new Error('N\u00e3o foi poss\u00edvel iniciar o stream SSE');
           }
         },
+        identity,
       );
 
       fullResponse = response.ai_response || fullResponse;

@@ -55,6 +55,19 @@ const fullResponse: KnowledgeResponse = {
     contextChars: 120,
   },
 };
+const testPublication = {
+  knowledgeBaseId: '00000000-0000-0000-0000-000000000010',
+  releaseId: '00000000-0000-0000-0000-000000000011',
+  scope: 'global' as const,
+  hostId: null,
+};
+const testGuidance = {
+  releaseId: testPublication.releaseId,
+  sourceKey: 'omnia/global/core-guidance' as const,
+  sourceVersion: 'test',
+  contentHash: 'a'.repeat(64),
+  content: 'integral guidance',
+};
 
 void describe('IAOrchestrator', () => {
   void it('não devolve dados de conhecimento sem knowledgeRequest', async () => {
@@ -81,7 +94,8 @@ void describe('IAOrchestrator', () => {
           },
           knowledgeRequest: {
             query: 'como cadastro um cliente?',
-            knowledgeBaseId: 'base-1',
+            publications: [testPublication],
+            mandatoryGuidance: testGuidance,
             userId: 'user-1',
           },
         }),
@@ -119,7 +133,8 @@ void describe('IAOrchestrator', () => {
           },
           knowledgeRequest: {
             query: 'consulta de teste',
-            knowledgeBaseId: 'base-1',
+            publications: [testPublication],
+            mandatoryGuidance: testGuidance,
             userId: 'user-1',
           },
         }),
@@ -209,7 +224,8 @@ void describe('IAOrchestrator', () => {
           },
           knowledgeRequest: {
             query: 'explique',
-            knowledgeBaseId: 'base-1',
+            publications: [testPublication],
+            mandatoryGuidance: testGuidance,
             userId: 'user-1',
           },
         }),

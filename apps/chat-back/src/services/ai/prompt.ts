@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ChatConfig } from '../../models/chat-config.js';
 import type { ChatContext } from '../../models/chat-context.js';
 import type { ResolvedPromptTemplate } from '../../models/prompt-template.js';
@@ -46,7 +47,26 @@ export function toChatMessages(
   const systemSections: string[] = [
     systemPrompt(config, template, ignoreConfig),
   ];
-
+  const messages: ChatMessage[] = [];
+  const mandatory = context.mandatory_guidance;
+  if (
+    !mandatory?.content ||
+    !mandatory.releaseId ||
+    mandatory.sourceKey !== 'omnia/global/core-guidance'
+  ) {
+    throw new Error(
+      'A orientação integral obrigatória da Base Global não foi resolvida.',
+    );
+  }
+  const hash = createHash('sha256')
+    .update(Buffer.from(mandatory.content, 'utf8'))
+    .digest('hex');
+  if (hash !== mandatory.contentHash) {
+    throw new Error(
+      'A orientação integral obrigatória diverge do hash da publicação resolvida.',
+    );
+  }
+  messages.push({ role: 'system', content: mandatory.content });
   const hostContext = hostContextPrompt(context.host_context);
   if (hostContext) {
     systemSections.push(hostContext);
@@ -74,9 +94,10 @@ export function toChatMessages(
     );
   }
 
-  const messages: ChatMessage[] = [
-    { role: 'system', content: systemSections.join('\n\n---\n\n') },
-  ];
+  messages.push({
+    role: 'system',
+    content: systemSections.join('\n\n---\n\n'),
+  });
 
   for (const previous of context.previous_messages) {
     if (typeof previous.message !== 'string') continue;
