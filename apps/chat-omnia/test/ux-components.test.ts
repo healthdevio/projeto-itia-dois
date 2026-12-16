@@ -166,7 +166,7 @@ test('user messages stay plain text and assistant HTML is not injected', async (
 
   assert.match(userHtml, /\*\*texto literal\*\*/);
   assert.doesNotMatch(userHtml, /<strong>/);
-  assert.doesNotMatch(assistantHtml, /<script>/);
+  assert.doesNotMatch(assistantHtml, /<\s*script\b/i);
   assert.match(assistantHtml, /<strong>seguro<\/strong>/);
 });
 
