@@ -8,6 +8,7 @@ import MessageList from '../messages/MessageList';
 import type { ChatMessage, MessageProps } from '../messages/MessageItem';
 import ChatStateView from '../states/ChatStateView';
 import SuggestionList from '../suggestions/SuggestionList';
+import type { ThemeMode } from '../../hooks/useTheme';
 import type { LoadedData } from '../../hooks/useChatData';
 import type {
   FeedbackRating,
@@ -42,6 +43,8 @@ interface ExpandedChatProps {
   onFeedback: (messageId: string, rating: FeedbackRating) => void;
   selectedConversationId?: string;
   onSelectConversation?: (conversationId: string) => void;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
 }
 
 function ExpandedChat({
@@ -67,6 +70,8 @@ function ExpandedChat({
   onFeedback,
   selectedConversationId,
   onSelectConversation,
+  theme,
+  onToggleTheme,
 }: ExpandedChatProps) {
   const handleSendMessage = (content: string) => {
     onSendMessage({ content, author: 'user' });
@@ -95,6 +100,8 @@ function ExpandedChat({
         onClose={onClose}
         panelId={panelId}
         newConversation={newConversation}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
         <HistoryPanel

@@ -17,6 +17,7 @@ import {
 import { useChatData } from './hooks/useChatData';
 import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
+import { useTheme } from './hooks/useTheme';
 import { createChatDataSource } from './transport/createChatDataSource';
 import type {
   ChatRequest,
@@ -80,6 +81,7 @@ function App() {
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const wasOpenRef = useRef(false);
 
+  const { theme, toggleTheme } = useTheme();
   const chatData = useChatData(chatDataSource);
   const newConversation = useNewConversation(chatDataSource);
   const messageFeedback = useMessageFeedback();
@@ -377,6 +379,9 @@ function App() {
               onFeedback={messageFeedback.select}
               selectedConversationId={currentConversation?.id}
               onSelectConversation={handleSelectConversation}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+
             />
           ) : (
             <MiniChat
@@ -407,6 +412,9 @@ function App() {
               onFeedback={messageFeedback.select}
               selectedConversationId={currentConversation?.id}
               onSelectConversation={handleSelectConversation}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+
             />
           )
         ) : null}
