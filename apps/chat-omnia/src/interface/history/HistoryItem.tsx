@@ -50,8 +50,8 @@ function HistoryItem({
     <li
       className={`rounded-md border text-xs transition-colors ${
         isSelected
-          ? 'border-foreground bg-accent text-accent-foreground'
-          : 'hover:bg-accent/60'
+          ? 'border-primary bg-sidebar-accent text-sidebar-accent-foreground'
+          : 'border-sidebar-border bg-[var(--surface-elevated)] text-sidebar-foreground hover:bg-sidebar-accent/70'
       }`}
     >
       {onSelect ? (
@@ -59,7 +59,7 @@ function HistoryItem({
           type="button"
           onClick={() => onSelect(conversation.id)}
           aria-current={isSelected ? 'true' : undefined}
-          className="w-full p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+          className="w-full p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {content}
         </button>
