@@ -206,6 +206,27 @@ capacidades de provedores diferentes se somem.
 
 Referências do modelo NVIDIA: [ficha do Nemotron 3.5 Lightning](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/modelcard) e [referência da API de chat](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/apireference).
 
+### Configurar o core no Portainer (PW2C)
+
+O erro `context_budget_unverified` ocorre antes da chamada ao modelo.
+Confira se o editor da stack inclui as entradas `NVIDIA_*` do bloco
+`core.environment` de [docker-stack.yml](../../apps/docker/pw2c/docker-stack.yml).
+O webhook de imagem sozinho preserva o ambiente antigo do serviço.
+
+Use [nvidia.env.example](../../apps/docker/pw2c/nvidia.env.example) como exemplo
+de teste para o Nemotron 3.5 Lightning. O exemplo reserva 4.096 tokens para
+a saída de até 4.000 e limita a entrada a 61.440 numa janela de 65.536.
+As margens de 256 tokens fixos e 64 por mensagem consideram o
+[template de texto sem ferramentas e sem thinking](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4/blob/main/chat_template.jinja).
+Confirme a janela, os limites de entrada e saída e a contagem do template
+do endpoint em uso antes de aplicar esses valores. O teste local usa um
+provedor simulado.
+
+No Portainer, adicione ou atualize as variáveis no ambiente da stack,
+preserve as demais configurações e as tags de imagem em uso e aplique
+a atualização da stack. Confira o ambiente da nova tarefa do core e
+teste uma conversa. A Base Global já publicada permanece no PostgreSQL.
+
 ## Verificações
 
 Testes locais sem rede:
