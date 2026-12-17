@@ -522,7 +522,11 @@ describe('ChatDataSource REST + SSE', () => {
     const source = (() => {
       Object.defineProperty(globalThis, 'window', {
         configurable: true,
-        value: { location: new URL('https://chat.example/?embed=1#omniaTenant=loja.u42.exp.sig') },
+        value: {
+          location: new URL(
+            'https://chat.example/?embed=1#omniaTenant=loja.u42.exp.sig',
+          ),
+        },
       });
       try {
         return createRestChatDataSource({
@@ -554,7 +558,10 @@ describe('ChatDataSource REST + SSE', () => {
     });
 
     for (const call of calls) {
-      assert.equal(call.headers.get('X-Omnia-Tenant-Token'), 'loja.u42.exp.sig');
+      assert.equal(
+        call.headers.get('X-Omnia-Tenant-Token'),
+        'loja.u42.exp.sig',
+      );
     }
     assert.deepEqual(received, [
       'message.started',
