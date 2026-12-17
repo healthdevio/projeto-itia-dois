@@ -17,21 +17,21 @@ Atualizado em 8 de dezembro de 2026.
 
 ## Visão do sistema
 
-| Caminho                   | Responsabilidade                                                            | Estado conhecido                                                                                                                                                      |
-| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/chat-omnia`         | React, Vite, Tailwind e interface do chat                                   | REST/SSE integrado via datasource; mock local quando `VITE_API_BASE_URL` não está definido. A imagem web define `VITE_API_BASE_URL=.` para usar a mesma origem/Nginx. |
-| `apps/chat-back`          | API NestJS, TypeScript, Drizzle, PostgreSQL e integração com provider de IA | Backend atual; inclui testes e rotas de health check.                                                                                                                 |
-| `apps/packages/knowledge` | Schema, migrations, busca por similaridade, embeddings e proteção de dados  | O backend tem integração com Omnia IA/RAG; a recuperação depende de `KNOWLEDGE_BASE_ID_DEFAULT` válido e configuração do banco/provider.                              |
-| `apps/docker`             | Dockerfiles, nginx, compose local, stack Swarm e scripts operacionais       | Configuração alinhada nesta revisão; mudanças devem manter os nomes de serviço e imagem sincronizados.                                                                |
-| `.github/workflows`       | CI, CD, segurança e auto-merge do Dependabot                                | CD publica após CI aprovada em `main` e pode acionar webhooks Portainer; a configuração da stack continua manual.                                                     |
+| Caminho                   | Responsabilidade                                                            | Estado conhecido                                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/chat-omnia`         | React, Vite, Tailwind e interface do chat                                   | REST/SSE integrado via datasource; proxy local em desenvolvimento sem URL. A imagem web define `VITE_API_BASE_URL=.` para usar a mesma origem/Nginx. |
+| `apps/chat-back`          | API NestJS, TypeScript, Drizzle, PostgreSQL e integração com provider de IA | Backend atual; inclui testes e rotas de health check.                                                                                                |
+| `apps/packages/knowledge` | Schema, migrations, busca por similaridade, embeddings e proteção de dados  | O backend tem integração com Omnia IA/RAG; a recuperação depende de `KNOWLEDGE_BASE_ID_DEFAULT` válido e configuração do banco/provider.             |
+| `apps/docker`             | Dockerfiles, nginx, compose local, stack Swarm e scripts operacionais       | Configuração alinhada nesta revisão; mudanças devem manter os nomes de serviço e imagem sincronizados.                                               |
+| `.github/workflows`       | CI, CD, segurança e auto-merge do Dependabot                                | CD publica após CI aprovada em `main` e pode acionar webhooks Portainer; a configuração da stack continua manual.                                    |
 
 ### Caminho de uma requisição
 
-O fluxo da interface pode ser navegador → Nginx → Core → PostgreSQL/provider de IA. O Nginx encaminha `/api` para `core:80`; `Dockerfile.web` injeta `VITE_API_BASE_URL=.` no bundle para as chamadas REST/SSE relativas à mesma origem. No Vite local, configure a URL do Core ou o datasource escolhe o mock.
+O fluxo da interface pode ser navegador → Nginx → Core → PostgreSQL/provider de IA. O Nginx encaminha `/api` para `projeto-itia-2_core:3000`; `Dockerfile.web` injeta `VITE_API_BASE_URL=.` no bundle para as chamadas REST/SSE relativas à mesma origem. Sem URL, o Vite em desenvolvimento usa REST/SSE via proxy em `/` e o build usa mock. `VITE_CHAT_DATA_SOURCE=mock` força o mock mesmo com URL.
 
 ### Identidade e segurança
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 Credenciais de banco, registry, Portainer e provider de IA devem ficar em secrets do ambiente. Uma credencial de banco apareceu em documentação anterior; se foi usada, rotacione-a e avalie a remoção segura do histórico Git com o responsável pelo repositório.
 
@@ -58,7 +58,7 @@ apps/docker/backup-postgres.sh   backup criptografado do Postgres
 - O auto-merge próprio do Dependabot pode mesclar PRs npm e GitHub Actions elegíveis para `develop` depois dos checks exigidos; PRs para `main` e atualizações Docker não entram nessa regra.
 - O CD é iniciado pela conclusão bem-sucedida da CI em `main`, constrói/escaneia e publica `chat-core` e `chat-web` com tags por SHA, branch e `latest`. Com `DEPLOY_ENABLED=true`, aciona webhooks Portainer dos serviços `core` e `web`; não altera o arquivo/configuração da stack.
 - A stack usa os serviços `postgres`, `core` e `web`, na rede overlay `omnia_net`.
-- A imagem do backend roda na porta 80 internamente; somente a porta pública da interface é publicada.
+- A imagem do backend roda na porta 3000 internamente; somente a porta pública da interface é publicada.
 - O Postgres fica preso ao nó `compute01` porque seu volume é local. A perda do nó exige restauração de backup.
 - O redeploy por webhook é automático quando habilitado e a stack usa `latest`. Mudanças de configuração da stack e rollback por tags SHA ainda precisam ser aplicados manualmente no Portainer.
 - Proteja `main` com Pull Request, revisão e CI exigida: o workflow de publicação usa `workflow_run` e acessa as credenciais do registry.
