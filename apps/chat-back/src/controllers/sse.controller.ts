@@ -35,9 +35,9 @@ import type { RequestIdentity } from '../middleware/identity.js';
 import type { ApiResponse } from '../models/api-response.js';
 import type { ValidatedChatRequest } from '../models/chat-request.js';
 import type { ChatResponse } from '../models/chat-response.js';
+import { AIError } from '../services/ai/error.js';
 import { SseResponseChannel } from '../services/sse/channel.js';
 import { SseService } from '../services/sse/sse.service.js';
-import { AIError } from '../services/ai/error.js';
 import { sanitizeForLog } from '../utils/sanitize-for-log.js';
 import {
   ApiEnvelopeDto,
