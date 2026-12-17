@@ -1,4 +1,4 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, Header, Inject } from '@nestjs/common';
 import {
   ApiExtraModels,
   ApiInternalServerErrorResponse,
@@ -32,6 +32,7 @@ export class HealthController {
   }
 
   @Get('ready')
+  @Header('X-Core-Revision', process.env.APP_REVISION ?? 'local')
   @ApiOperation({
     summary: 'Verificar se a API está pronta para receber tráfego.',
   })
