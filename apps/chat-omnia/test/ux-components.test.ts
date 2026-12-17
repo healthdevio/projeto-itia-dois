@@ -187,7 +187,13 @@ test('input presents stop only for an active streaming state and keeps send othe
   const idle = renderToStaticMarkup(
     createElement(ChatInput, { onSendMessage, isSending: false }),
   );
+  const ready = renderToStaticMarkup(
+    createElement(ChatInput, { onSendMessage, initialValue: 'Olá' }),
+  );
 
+  assert.match(generating, /<button[^>]*aria-disabled="false"/);
+  assert.match(idle, /<button[^>]*aria-disabled="true"/);
+  assert.match(ready, /<button[^>]*aria-disabled="false"/);
   assert.match(generating, /aria-label="Parar geração da resposta"/);
   assert.doesNotMatch(generating, /aria-label="Enviar mensagem"/);
   assert.match(idle, /aria-label="Enviar mensagem"/);

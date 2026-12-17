@@ -15,8 +15,7 @@ const FloatingChatButton = forwardRef<
     <button
       ref={ref}
       type="button"
-      style={{ backgroundImage: 'var(--widget-gradient)' }}
-      className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 size-12 items-center justify-center rounded-full text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${isOpen ? 'hidden md:inline-flex' : 'inline-flex'}`}
+      className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 size-12 items-center justify-center rounded-full border border-blue-700/40 bg-[#2563eb] text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${isOpen ? 'hidden md:inline-flex' : 'inline-flex'}`}
       aria-label={isOpen ? 'Fechar chat Omnia' : 'Abrir chat Omnia'}
       aria-expanded={isOpen}
       aria-controls={panelId}

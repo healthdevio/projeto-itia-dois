@@ -29,10 +29,7 @@ function ChatHeader({
   const isDark = theme === 'dark';
 
   return (
-    <header
-      style={{ backgroundImage: 'var(--widget-gradient)' }}
-      className="border-b border-white/15 text-white"
-    >
+    <header className="border-b border-blue-700/40 bg-[#2563eb] text-white">
       <div className="flex items-center justify-between gap-2 px-3 py-2 md:px-4 md:py-3">
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0">
@@ -54,7 +51,7 @@ function ChatHeader({
             aria-disabled={newConversation.isStarting}
             aria-busy={newConversation.isStarting}
             aria-label="Iniciar nova conversa"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-medium text-white outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-medium text-white outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2563eb] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           >
             {newConversation.isStarting ? 'Iniciando...' : 'Nova conversa'}
           </button>
@@ -70,7 +67,7 @@ function ChatHeader({
                   : 'Alternar para modo escuro'
               }
               title={isDark ? 'Modo claro' : 'Modo escuro'}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2563eb]"
             >
               {isDark ? (
                 <Sun aria-hidden="true" className="size-4" />
@@ -83,7 +80,7 @@ function ChatHeader({
             type="button"
             onClick={onClose}
             aria-label="Fechar chat Omnia"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent md:hidden"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2563eb] md:hidden"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
@@ -93,7 +90,7 @@ function ChatHeader({
             aria-label={isExpanded ? 'Minimizar chat' : 'Expandir chat'}
             aria-expanded={isExpanded}
             aria-controls={panelId}
-            className="hidden size-11 shrink-0 items-center justify-center rounded-md text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent md:inline-flex"
+            className="hidden size-11 shrink-0 items-center justify-center rounded-md text-white outline-none transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2563eb] md:inline-flex"
           >
             <span aria-hidden="true">{isExpanded ? '×' : '+'}</span>
           </button>
