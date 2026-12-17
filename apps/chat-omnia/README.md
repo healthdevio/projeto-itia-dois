@@ -50,12 +50,12 @@ está duplicada de propósito, para cada um poder ter as suas medidas.
 
 Os estados da conversa vêm de `CONVERSATION_STATES`; `greeting` é apenas visual:
 
-| Estado     | O que mostra                            |
-| ---------- | --------------------------------------- |
-| `greeting` | "Como posso ajudar?"                    |
-| `idle`     | nada — só as mensagens                  |
-| `streaming` | indicador de resposta em andamento       |
-| `success`   | sem aviso adicional                      |
+| Estado      | O que mostra                                |
+| ----------- | ------------------------------------------- |
+| `greeting`  | "Como posso ajudar?"                        |
+| `idle`      | nada — só as mensagens                      |
+| `streaming` | indicador de resposta em andamento          |
+| `success`   | sem aviso adicional                         |
 | `error`     | falha clara e ação manual de nova tentativa |
 
 O `App.tsx` coordena abertura/fechamento, estado da conversa, carregamento,
@@ -105,18 +105,20 @@ sem alterações visuais nos componentes internos — em um iframe sob demanda:
 
 `?embed=1` abre o chat e esconde o botão interno; ao fechar, o app envia
 `{ type: 'omnia:close' }` para a página hospedeira. O Nginx já envia
-`frame-ancestors` e encaminha `/api` na mesma origem. Detalhes, atributos e
-cuidados de segurança em [`docs/interface/embed.md`](../../docs/interface/embed.md).
+`frame-ancestors`, encaminha `/api` na mesma origem e ajusta o cookie de sessão
+para `SameSite=None; Secure`, necessário para o iframe de outra origem. Detalhes,
+atributos e cuidados de segurança em
+[`docs/interface/embed.md`](../../docs/interface/embed.md).
 
 ## Comandos
 
-| Comando             | O que faz                    |
-| ------------------- | ---------------------------- |
-| `npm run dev`       | Vite em modo desenvolvimento |
-| `npm run build`     | typecheck e build em `dist/` |
-| `npm run preview`   | serve o `dist/`              |
-| `npm run lint`      | ESLint                       |
-| `npm run typecheck` | `tsc -b` e typecheck de `test/` |
+| Comando             | O que faz                        |
+| ------------------- | -------------------------------- |
+| `npm run dev`       | Vite em modo desenvolvimento     |
+| `npm run build`     | typecheck e build em `dist/`     |
+| `npm run preview`   | serve o `dist/`                  |
+| `npm run lint`      | ESLint                           |
+| `npm run typecheck` | `tsc -b` e typecheck de `test/`  |
 | `npm test`          | Testes Node.js do transporte SSE |
 
 O `format` e o `format:check` desta pasta existem, mas quem manda é o da raiz:
@@ -146,7 +148,7 @@ Detalhamento em [`docs/ci_cd/deploy.md`](../../docs/ci_cd/deploy.md).
 | Documento                                                                                                                                                                   | Assunto                            |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | [estrutura_componentes.md](../../docs/interface/estrutura_componentes.md)                                                                                                   | Os componentes e o que cada um faz |
-| [embed.md](../../docs/interface/embed.md)                                                                                                                                   | Incorporação via iframe             |
+| [embed.md](../../docs/interface/embed.md)                                                                                                                                   | Incorporação via iframe            |
 | [ExpandedChat.md](../../docs/interface/ExpandedChat.md)                                                                                                                     | A janela expandida                 |
 | [MiniChat.md](../../docs/interface/MiniChat.md)                                                                                                                             | A janela compacta                  |
 | [FloatingChatButton.md](../../docs/interface/FloatingChatButton.md)                                                                                                         | O botão que abre o chat            |

@@ -296,6 +296,17 @@ describe('loader embed.js', () => {
     assert.doesNotMatch(css, /omnia-widget-header/);
   });
 
+  it('mantém o cookie de sessão utilizável no iframe de outra origem', async () => {
+    const nginx = await readFile(
+      new URL('../../docker/nginx.conf', import.meta.url),
+      'utf8',
+    );
+    assert.match(
+      nginx,
+      /proxy_cookie_flags\s+omnia_sid\s+samesite=none\s+secure;/,
+    );
+  });
+
   it('mantém os estilos originais do app e o embed sincronizado com develop', async () => {
     const read = (relative: string) =>
       readFile(new URL(relative, import.meta.url), 'utf8');
