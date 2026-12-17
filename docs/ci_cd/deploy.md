@@ -50,4 +50,4 @@ O CD publica tag de SHA para permitir identificar o artefato aprovado. Para roll
 - O backup criptografado é um script operacional separado e exige filesystem externo montado e chave pública `age`; a stack não agenda backup automaticamente.
 - O CD pode publicar imagens sem fazer deploy quando `DEPLOY_ENABLED` estiver desativado.
 - Um webhook bem-sucedido comprova o disparo da requisição, não que a aplicação ficou saudável. Verifique o Portainer e os endpoints depois.
-- A API é descrita em documentação como temporariamente sem autenticação e com identidade compartilhada. Não exponha serviço/porta da API diretamente; revise autenticação e isolamento antes de abrir acesso.
+- A API é descrita em documentação como temporariamente sem autenticação e com sessão pseudônima individual. Não exponha serviço/porta da API diretamente; revise autenticação e isolamento antes de abrir acesso.

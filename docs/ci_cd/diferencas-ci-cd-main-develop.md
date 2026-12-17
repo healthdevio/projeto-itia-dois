@@ -1,5 +1,7 @@
 # Diferenças de CI e CD entre `main` e `develop`
 
+> Histórico. Para decisões operacionais use a [referência atual](../Documentacao-Tecnica-Chat-Omnia.md). Portas, versões e resultados deste registro pertencem à época da mudança.
+
 > **Registro histórico:** esta comparação usa referências de 28 de outubro de 2026 e não representa necessariamente os workflows atuais. Confira [visão geral da CI/CD](visao-geral.md) e os arquivos em `.github/workflows/` antes de usar como procedimento.
 
 Comparação dos workflows versionados nas referências remotas verificadas em
@@ -23,8 +25,9 @@ backend, formatação e imagens Docker.
 
 ### O que isso muda
 
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-  A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
+
 - A referência do Trivy em `main` não foi resolvida pelo runner durante a falha
 - Fora esses pontos e a remoção de um comentário, os jobs da CI são equivalentes.
 
