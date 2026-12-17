@@ -53,11 +53,11 @@ O entry point Host exporta os tipos correspondentes ao contrato do backend:
 
 Esse módulo fornece contratos e tipagem para quem implementa um Host. Não
 implementa transporte, autenticação, autorização ou execução de ferramentas.
-O provedor Host do backend permanece não configurado, e o processamento de
-`POST /api/messages` ainda não consome contexto ou ferramentas Host. A
-identidade atual do backend continua compartilhada como `anonymous`; portanto,
-esta entrega não fornece isolamento de usuários nem valida integração Host
-ponta a ponta.
+No backend, o fluxo REST/SSE já transporta o resultado limitado e correlacionado
+de volta ao orquestrador e ao provider quando recebe uma ToolCall. A geração
+padrão ainda não produz ToolCalls (I.A. [20] pendente), e o adaptador Host de
+produção não está configurado; portanto, a integração real ponta a ponta ainda
+depende dessas etapas.
 
 ## Verificação registrada
 

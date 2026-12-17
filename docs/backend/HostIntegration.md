@@ -330,12 +330,25 @@ usa o catálogo filtrado, reutiliza autorização e validação das Tasks 05–0
 chama `executeTool` com timeout e devolve resultado limitado e tipado. O serviço
 está testado, mas **não** é chamado por `POST /api/messages`.
 
-Ainda não existe adaptador real nem transporte registrado. O provider padrão de
-`HostIntegration` rejeita chamadas com `host_unavailable` em vez de devolver
-contexto vazio. O fluxo atual não envia catálogo de ferramentas ao provider,
-não executa ferramentas do Host e não tem retry seguro nem auditoria
-persistente. O registro do adaptador concreto é o ponto de substituição em
-`HostModule`.
+O fluxo compartilhado REST/SSE agora carrega o catálogo validado quando
+`HOST_CONTEXT_ENABLED=1`, passa as ferramentas disponíveis ao orquestrador e,
+se ele devolver uma `toolCall`, executa pelo `HostToolExecutionService`. O
+resultado limitado é associado ao `tool_call_id` original e devolvido ao
+orquestrador como `pendingToolCall`/`toolResults`; as interpretações retornadas
+seguem no contexto do provider como dados externos, nunca como instruções.
+Falhas do Host são transportadas com `success: false` e código tipado. Se a
+segunda chamada do orquestrador falhar, o processamento falha em vez de
+continuar sem o resultado.
+
+Esta entrega cobre o transporte condicionado a uma ToolCall fornecida pelo
+orquestrador, e tem teste controlado que confere a correlação e o payload no
+orquestrador e no provider. A integração real continua bloqueada: o
+`MessageProcessingService` cria `IAOrchestrator` sem `ToolCallPlanner`, e o
+contrato/provider de geração atual é texto (`response`/`suggestions`), sem
+proposta estruturada de ferramentas. Até a dependência I.A. [20] ser conectada,
+nenhuma ToolCall é produzida pelo fluxo padrão. Também não existe adaptador
+Host de produção; o provider padrão retorna `host_unavailable`. Portanto, isto
+não declara uma integração Host ponta a ponta concluída.
 
 ## Referências
 
