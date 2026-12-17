@@ -26,6 +26,12 @@
   }
   renderUrl.searchParams.set('embed', '1');
 
+  // Keep the bearer token out of HTTP URLs and referrers.
+  var tenantToken = option('tenant-token', '');
+  if (tenantToken) {
+    renderUrl.hash = 'omniaTenant=' + encodeURIComponent(tenantToken);
+  }
+
   var themeOption = option('theme', '');
   var theme =
     themeOption === 'light' || themeOption === 'dark' ? themeOption : null;

@@ -5,7 +5,11 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Injectable, type NestMiddleware } from '@nestjs/common';
+import {
+  UnauthorizedException,
+  Injectable,
+  type NestMiddleware,
+} from '@nestjs/common';
 
 export type RequestIdentity = {
   userId: string;
@@ -141,11 +145,64 @@ function appendSetCookie(res: ServerResponse, cookie: string): void {
   res.setHeader('Set-Cookie', cookie);
 }
 
+export function verifyEmbedToken(
+  token: string | string[],
+  env: NodeJS.ProcessEnv = process.env,
+): RequestIdentity | undefined {
+  if (
+    env.KNOWLEDGE_HOST_DEPLOYMENT_MODE !== 'shared' ||
+    typeof token !== 'string'
+  )
+    return;
+  const match =
+    /^([a-zA-Z0-9_-]{1,64})\.([a-zA-Z0-9_-]{1,128})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/.exec(
+      token,
+    );
+  if (!match) return;
+  const [, tenantId, subject, expires, signature] = match;
+  if (Number(expires) <= Date.now() / 1000) return;
+
+  // Each host can issue credentials only for its own tenant.
+  let config;
+  try {
+    config = JSON.parse(env.OMNIA_EMBED_TENANTS ?? '{}')?.[tenantId];
+  } catch {
+    return;
+  }
+  const secret = config?.secret;
+  const knowledgeHostId = config?.hostId;
+  if (
+    typeof secret !== 'string' ||
+    secret.trim().length < 32 ||
+    typeof knowledgeHostId !== 'string' ||
+    !/^host_[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(knowledgeHostId)
+  )
+    return;
+  const expected = createHmac('sha256', secret)
+    .update(tenantId + '.' + subject + '.' + expires)
+    .digest('base64url');
+  if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return;
+  return {
+    userId: 'embed:' + tenantId + ':' + subject,
+    tenantId,
+    knowledgeHostId,
+  };
+}
+
 export function resolveRequestIdentity(
   req: IncomingMessage & RequestWithVerifiedIdentity,
   res: ServerResponse,
   secret: Buffer | string = resolveSessionSecret(),
 ): RequestIdentity {
+  const token = req.headers['x-omnia-tenant-token'];
+  if (token !== undefined) {
+    const identity = verifyEmbedToken(token);
+    if (!identity)
+      throw new UnauthorizedException('Token do embed inválido ou expirado.');
+    attachVerifiedRequestIdentity(req, identity);
+    return identity;
+  }
+
   const rawCookie = readCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
   const verifiedUserId = verifySessionCookieValue(rawCookie, secret);
 
