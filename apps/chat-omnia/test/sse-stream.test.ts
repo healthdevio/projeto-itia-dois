@@ -497,6 +497,7 @@ describe('ChatDataSource REST + SSE', () => {
     const fetcher: typeof fetch = async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
+      assert.equal(init?.credentials, 'include');
       calls.push({ url, method, headers: new Headers(init?.headers) });
       if (method === 'GET') {
         return new Response(streamFrom(encodedChunks(frames.join(''), 37)), {
