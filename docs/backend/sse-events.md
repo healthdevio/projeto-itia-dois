@@ -1,5 +1,7 @@
 # SSE Events
 
+Este documento detalha eventos de mensagem. Consulte [o ciclo HTTP completo](api.md) para connection.opened, connection.closed, conversation.state, cookies, heartbeat e cancelamento.
+
 ## Objetivo
 
 Este documento define o contrato dos eventos enviados pelo backend durante o processamento de uma mensagem por meio de Server-Sent Events (SSE).
@@ -132,6 +134,6 @@ Durante o processamento de uma mensagem, os eventos devem seguir esta sequência
 - O campo `error` deve conter apenas uma mensagem segura e adequada para consumo pelo frontend.
 - Não devem ser expostos stack traces, credenciais, tokens ou detalhes internos da infraestrutura.
 - Este documento define os nomes e os payloads; o transporte do Chat Back está implementado em `src/controllers/sse.controller.ts` e `src/services/sse/`.
-- A existência desse transporte do Chat Back não significa que exista uma API pública separada de streaming da Omnia IA. A integração com essa API depende de um contrato/provider próprio.
+- O Core adapta a [API interna de streaming](AIStreaming.md) ao canal HTTP.
 - Os eventos desta versão não definem cursor de replay nem suporte a `Last-Event-ID`.
 - Os tipos definidos em `apps/chat-back/src/models/sse-events.ts` devem permanecer alinhados com este documento.

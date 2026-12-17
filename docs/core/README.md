@@ -1,5 +1,7 @@
 # Core
 
+> Esta árvore preserva documentação anterior do Core. Para o contrato vigente, consulte [backend](../backend/README.md) e [API](../backend/api.md).
+
 Contrato da API, para quem consome.
 
 | Documento                          | Assunto                                                       |
@@ -33,21 +35,14 @@ Contrato da API, para quem consome.
 
 ## Identidade
 
-```bash
-
-```
-
-> usuário. Headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados.
-
-`tenant_id`) e escolhe apenas o prompt da requisição. Ele não concede acesso.
+O middleware verifica o cookie `omnia_sid`. Headers X-User-Id e X-Tenant-Id não definem identidade. Veja [métodos, payloads e códigos](../backend/api.md).
 
 ## Onde a API está documentada
 
-O contrato completo está no `README.md` de `apps/chat-back`. Esta pasta tem a
-especificação por modelo; o README tem o ponto de entrada prático.
+A referência atual é [API HTTP](../backend/api.md). Consulte também o [guia de instalação](../../README.md).
 
 O processo de migração da camada HTTP de Hono para NestJS (causas, mudanças,
 verificação e rollback) está em
 [refatoracao-hono-para-nest.md](refatoracao-hono-para-nest.md).
 
-> **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.
+> O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.

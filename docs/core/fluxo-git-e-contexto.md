@@ -1,5 +1,7 @@
 # Fluxo de Trabalho Git e Contexto do Projeto — Chat Omnia
 
+> Histórico. Para decisões operacionais use a [referência atual](../Documentacao-Tecnica-Chat-Omnia.md). Portas, versões e resultados deste registro pertencem à época da mudança.
+
 ## Data: 2026-10-21
 
 ## Branch atual: `develop` | Remote: `itia`

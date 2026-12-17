@@ -33,15 +33,13 @@ AI ───────────────────▶┐   interface �
 
 A produção da sugestão é da **AI** — o Core não sabe o que é um modelo de linguagem, então não decide o que é uma boa sugestão. O Core é o meio: guarda o que a AI devolveu, no lugar certo, e entrega o que está guardado.
 
-> **A sugestão sai do Core, a conversa não.** Assim como as mensagens, as sugestões são estado interno do Core, e a conversa continua nunca sendo enviada para a AI.
+> **A sugestão sai do Core, a conversa não.** Assim como as mensagens, as sugestões são estado interno do Core, e o Core envia ao provider somente o contexto montado para o turno, que pode incluir mensagens anteriores.
 
 ---
 
 ## Identidade e multi-usuário
 
-O repositório continua aplicando o escopo por `userId`, mas a API usa temporariamente
-`anonymous` para todos os clientes. Portanto, os dados ficam compartilhados até
-a nova autenticação restaurar o isolamento por usuário:
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 | Garantia                                             | Onde                             |
 | ---------------------------------------------------- | -------------------------------- |
@@ -56,7 +54,7 @@ Um cliente não consegue ler nem escrever as sugestões de outra pessoa, nem pas
 
 ## Endpoints
 
-Todos exigem `X-User-Id` e operam apenas nas sugestões da conversa ativa de quem fez a requisição.
+Os endpoints usam a sessão assinada e operam apenas nas sugestões da conversa ativa de quem fez a requisição.
 
 | Método   | Rota               | Quem chama                        |
 | -------- | ------------------ | --------------------------------- |
@@ -241,13 +239,4 @@ A tabela **não tem `user_id`**, pelo mesmo motivo das mensagens: `conversation_
 
 ## Testar
 
-O harness de desenvolvimento fica em `apps/chat-back/local/` e **é git-ignored**: um REPL de terminal e um smoke test. Ver a seção “Harness local” no [README do backend](../../apps/chat-back/README.md).
-
-```bash
-npm run repl    # REPL de terminal contra o Core
-npm run smoke   # checagem ponta a ponta, sem interação
-```
-
-O provider que produz as sugestões roda dentro do Core, em `src/services/ai/providers/`. Sem chave de modelo, `AI_PROVIDER=echo` devolve uma lista fixa — o suficiente para o smoke passar sem gastar cota.
-
-> **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.
+Na raiz use `npm --prefix apps/chat-back test`. Para exercitar os endpoints siga os [exemplos HTTP](../backend/api.md) e preserve o cookie. A geração com echo também exige a orientação Global no fluxo completo.

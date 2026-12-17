@@ -1,5 +1,7 @@
 # Integração com Host — Task 02: Receber contexto do Host
 
+> Registro histórico da etapa. Consulte a [validação de 17/12/2026](../../../validacao-host.md) para o estado atual do planner, do adaptador e das tasks.
+
 ## Objetivo
 
 Implementar o recebimento controlado das informações fornecidas pelo Sistema
@@ -13,7 +15,7 @@ O Core agora possui uma camada de recebimento entre a porta `HostIntegration` e
 o fluxo de mensagens:
 
 1. monta o `HostPrincipal` somente a partir da identidade já validada pelo
-   A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+   middleware de sessão do Core.
 2. aplica deadline e propagação de cancelamento à chamada do Host;
 3. trata a resposta como dado não confiável: valida, limita e reconstrói campo
    a campo antes de usar;
@@ -26,10 +28,10 @@ o fluxo de mensagens:
 ## Fluxo
 
 ```text
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+Cliente → cookie omnia_sid
   |
   v
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+Core → principal derivado da assinatura
   |
   v
 MessagesController
@@ -66,8 +68,8 @@ AIContext.host_context -> prompt do provider
 
 ### Identidade
 
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- A identidade anônima temporária não possui `tenant_id`.
+- O UUID é individual por sessão.
+- A sessão pseudônima individual não possui `tenant_id`.
 - Headers, corpo, contexto do cliente ou texto da IA não constroem o principal.
 
 ### Deadline e cancelamento
@@ -171,7 +173,7 @@ a decisão continua nas Tasks 05–08 e é revalidada pelo Host.
 - retry;
 - envio do catálogo de ferramentas ao provider;
 - execução real de ferramentas;
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- autenticação de contas.
 
 ## Pendências herdadas da Task 01
 

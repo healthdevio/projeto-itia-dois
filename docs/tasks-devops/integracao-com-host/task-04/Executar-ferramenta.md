@@ -1,5 +1,7 @@
 # Integração com Host — Task 04: Executar ferramenta através do Host
 
+> Registro histórico da etapa. Consulte a [validação de 17/12/2026](../../../validacao-host.md) para o estado atual do planner, do adaptador e das tasks.
+
 ## Objetivo
 
 Receber uma `ToolCall` proposta pelo provider de IA e processá-la por um
@@ -196,7 +198,7 @@ prompt é montado nesta task.
 O serviço deve ser chamado no turno de mensagem, depois que o provider devolver
 uma chamada de ferramenta e **antes** de devolver qualquer resposta ao
 cliente — no ponto onde hoje `messages.controller.ts` já tem `identity` do
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+middleware. O mesmo principal participa do carregamento do
 contexto do Host:
 
 1. carregar o catálogo com `HostToolCatalogService.getAvailableTools` com a
