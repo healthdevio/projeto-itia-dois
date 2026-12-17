@@ -1,5 +1,7 @@
 # Processo de Migração — Oracle Cloud VM → PW2C Docker Swarm
 
+> Histórico. Para decisões operacionais use a [referência atual](../../Documentacao-Tecnica-Chat-Omnia.md). Portas, versões e resultados deste registro pertencem à época da mudança.
+
 **Data:** 2026-10-19
 **Branch:** `feat/deploy-pw2c-swarm` → `develop`
 **Merge final:** `47540cd` → `develop`
