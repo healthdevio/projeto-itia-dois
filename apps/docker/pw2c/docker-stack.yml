@@ -101,7 +101,8 @@ services:
       update_config:
         parallelism: 1
         delay: 10s
-        order: start-first
+        # A tarefa anterior precisa liberar a porta host no compute01.
+        order: stop-first
         failure_action: rollback
       restart_policy:
         condition: any
