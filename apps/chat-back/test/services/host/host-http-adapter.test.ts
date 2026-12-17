@@ -13,6 +13,19 @@ import {
 import { createConfiguredHostIntegration } from '../../../src/services/host/host-integration.provider.js';
 
 void describe('adaptador HTTP do Host', () => {
+  void it('distingue loopback de um domínio com prefixo numérico', () => {
+    const config = (hostname: string) =>
+      loadHostHttpConfig({
+        NODE_ENV: 'development',
+        HOST_HTTP_BASE_URL: `http://${hostname}:4319`,
+        HOST_HTTP_API_KEY: 'test-only',
+      });
+    assert.throws(() => config('127.example.test'), /HTTPS/);
+    for (const host of ['127.0.0.1', '127.0.0.2', '[::1]', 'localhost']) {
+      assert.doesNotThrow(() => config(host));
+    }
+  });
+
   void it('envia identidade e execução a caminhos fixos sem encaminhar o AbortSignal', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const integration = createHttpHostIntegration(

@@ -22,10 +22,8 @@ import {
 /**
  * Módulo da integração com o Host.
  *
- * O provider de `HOST_INTEGRATION` é o único ponto que precisa ser substituído
- * quando o Host real e o transporte forem escolhidos. Até lá, a implementação
- * padrão recusa chamadas explicitamente (`host_unavailable`) em vez de
- * devolver contexto vazio.
+ * HOST_ADAPTER seleciona o transporte HTTP ou a implementação sem
+ * configuração, que recusa chamadas com host_unavailable.
  */
 @Module({
   providers: [
