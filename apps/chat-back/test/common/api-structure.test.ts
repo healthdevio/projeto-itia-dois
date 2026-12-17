@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import {
   BadRequestException,
+  Logger,
   NotFoundException,
   UnauthorizedException,
   type ArgumentsHost,
@@ -32,6 +33,11 @@ function createMockHost() {
 
   const host = {
     switchToHttp: () => ({
+      getRequest: () => ({
+        method: 'GET',
+        route: { path: '/api/conversations/current' },
+        url: '/api/conversations/current?token=private',
+      }),
       getResponse: () => response,
     }),
   } as unknown as ArgumentsHost;
@@ -125,6 +131,23 @@ void describe('ApiExceptionFilter', () => {
     assert.deepEqual(mock404.getBody(), {
       success: false,
       error: 'Recurso não encontrado',
+    });
+  });
+
+  void it('registra rota e causa sem expor a consulta ou a URL', (t) => {
+    const mock = createMockHost();
+    const log = t.mock.method(Logger.prototype, 'error', () => {});
+    const cause = Object.assign(new Error('private data'), { code: '23505' });
+    filter.catch(new Error('private query', { cause }), mock.host);
+
+    assert.equal(mock.getStatus(), 500);
+    const [entry] = log.mock.calls[0].arguments;
+    assert.deepEqual(JSON.parse(String(entry)), {
+      event: 'http.unhandled_exception',
+      method: 'GET',
+      route: '/api/conversations/current',
+      causeCode: '23505',
+      errorName: 'Error',
     });
   });
 

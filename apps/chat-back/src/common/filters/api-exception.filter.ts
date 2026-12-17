@@ -26,6 +26,24 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// Drizzle wraps driver errors. Never log the query, parameters or raw message.
+function causeCode(error: unknown): string | undefined {
+  let current = error;
+  for (let depth = 0; depth < 6 && isObjectRecord(current); depth++) {
+    const code = current.code;
+    if (
+      typeof code === 'string' &&
+      /^(?:[0-9A-Z]{5}|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EHOSTUNREACH|ENETUNREACH)$/.test(
+        code,
+      )
+    ) {
+      return code;
+    }
+    current = current.cause;
+  }
+  return undefined;
+}
+
 function extractHttpExceptionMessage(exception: HttpException): string {
   const payload = exception.getResponse();
 
@@ -222,6 +240,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
     this.logger.error(
       JSON.stringify({
         event: 'http.unhandled_exception',
+        method: sanitizeForLog(request?.method ?? ''),
+        route: sanitizeForLog(request?.route?.path ?? 'unmatched'),
+        causeCode: causeCode(exception),
         errorName:
           exception instanceof Error
             ? sanitizeForLog(exception.name)

@@ -48,7 +48,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-omnia_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .Env da stack}
       POSTGRES_DB: ${POSTGRES_DB:-omnia}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-omnia_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .Env da stack}@postgres:5432/${POSTGRES_DB:-omnia}
+      # Use o nome completo do servico Swarm para evitar o alias compartilhado postgres.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-omnia_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .Env da stack}@${OMNIA_POSTGRES_HOST:-projeto-itia-2_postgres}:5432/${POSTGRES_DB:-omnia}
       CORE_PORT: '3000'
       SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET nas variáveis da stack do Portainer}
       AI_PROVIDER: ${AI_PROVIDER:-nvidia}
@@ -101,7 +102,8 @@ services:
       update_config:
         parallelism: 1
         delay: 10s
-        order: start-first
+        # A tarefa anterior precisa liberar a porta host no compute01.
+        order: stop-first
         failure_action: rollback
       restart_policy:
         condition: any
