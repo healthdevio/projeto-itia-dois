@@ -201,7 +201,9 @@ void describe('fluxo de referência REST e callback SSE com Host HTTP real', () 
           config: DEFAULT_CHAT_CONFIG,
         },
         undefined,
-        async (delta) => adminDeltas.push(delta),
+        (delta) => {
+          adminDeltas.push(delta);
+        },
         undefined,
         undefined,
         { userId: DEMO_ADMIN_ID },

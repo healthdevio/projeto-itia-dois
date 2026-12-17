@@ -4,7 +4,7 @@
     "noEmit": true,
     "declaration": false,
     "sourceMap": false,
-    "rootDir": ".",
+    "rootDir": "../..",
     "types": ["vitest/globals", "node"]
   },
   "include": ["src/**/*", "test/**/*"]
