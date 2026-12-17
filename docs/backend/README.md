@@ -70,18 +70,11 @@ adaptador Host com os contratos públicos do pacote, consulte o
 
 ## Identidade
 
-```bash
-
-```
-
-> usuário. Headers `X-User-Id` e `X-Tenant-Id` enviados pelo cliente são ignorados.
-
-`tenant_id`) e escolhe apenas o prompt da requisição. Ele não concede acesso.
+O middleware verifica o cookie `omnia_sid`. Headers X-User-Id e X-Tenant-Id não definem identidade. Veja [métodos, payloads e códigos](../backend/api.md).
 
 ## Onde a API está documentada
 
-O contrato completo está no `README.md` de `apps/chat-back`. Esta pasta tem a
-especificação por modelo; o README tem o ponto de entrada prático.
+A referência atual é [API HTTP](../backend/api.md). Consulte também o [guia de instalação](../../README.md).
 
 O processo de migração da camada HTTP de Hono para NestJS (causas, mudanças,
 verificação e rollback) está em

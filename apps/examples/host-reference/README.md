@@ -6,10 +6,12 @@ sintéticos e não deve ser publicada nem habilitada em produção.
 
 ## Executar localmente
 
+Parta da raiz do repositório. Use a mesma chave aleatória no Host e no adaptador local. Os valores abaixo são demonstrativos.
+
 ```powershell
 $env:HOST_REFERENCE_API_KEY = 'local-reference-secret-change-me'
 $env:HOST_REFERENCE_ADMIN_USER_ID = '00000000-0000-4000-8000-000000000002'
-npm start
+npm --prefix apps/examples/host-reference start
 ```
 
 O serviço escuta em `127.0.0.1:4319`. Para conectar um Chat Back executado na
@@ -23,8 +25,7 @@ HOST_HTTP_API_KEY=local-reference-secret-change-me
 NVIDIA_TOOL_CALLING_ENABLED=1
 ```
 
-O adaptador HTTP só permite HTTP sem TLS para loopback. Em deploy remoto usa-se
-HTTPS. As chamadas não seguem redirects e a chave só é enviada aos dois
+Por padrão, HTTP sem TLS só é aceito em loopback fora da produção. A exceção HOST_HTTP_ALLOW_INSECURE deve permanecer desligada. Produção exige HTTPS. As chamadas não seguem redirects e a chave só é enviada aos dois
 caminhos fixos documentados no protocolo.
 
 O Host atribui o perfil administrador somente ao UUID configurado em
@@ -32,6 +33,8 @@ O Host atribui o perfil administrador somente ao UUID configurado em
 recebe o perfil comum. O navegador não pode enviar ou elevar permissões. Para
 testes, o usuário comum recebe `system.help` e `reports.read`; o administrador
 recebe também `reports.admin_read`.
+
+No Bash use `export HOST_REFERENCE_API_KEY=...` e `export HOST_REFERENCE_ADMIN_USER_ID=...` antes do mesmo comando npm. Para experimentar o perfil admin, associe ao Host o UUID de uma sessão emitida pelo Core que você controla e reinicie o Host. O UUID de exemplo não cria uma sessão. Veja o [ensaio local](../../../docs/validacao-host.md).
 
 ## Ferramentas sintéticas
 

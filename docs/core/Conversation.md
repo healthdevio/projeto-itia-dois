@@ -15,10 +15,7 @@ Diferente da `message`, que é enviada para a AI, a `conversation` é **lida** p
 
 ## Identidade e escopo temporário
 
-O modelo de dados suporta separar conversas por usuário, mas a autenticação está
-desativada temporariamente. Todas as requisições recebem a identidade
-`anonymous`, portanto todos os clientes compartilham a mesma conversa ativa,
-histórico e sugestões. **Não existe isolamento entre clientes neste estado.**
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 ---
 
@@ -28,7 +25,7 @@ histórico e sugestões. **Não existe isolamento entre clientes neste estado.**
 
 Entrega a conversa atual compartilhada para a interface.
 
-**URL completa:** `http://localhost:3001/api/conversations/current`
+**URL completa:** `http://localhost:3000/api/conversations/current`
 
 Cria a conversa automaticamente na primeira chamada, de modo que a interface nunca receba `404` e possa renderizar a tela de abertura sem um passo de "criar" separado.
 
@@ -209,7 +206,7 @@ O Core aplica as transições sozinho conforme o resultado do envio para a AI. A
 
 As transições são **validadas no repositório**: `transitionConversationState` recusa qualquer movimento fora da tabela com `InvalidStateTransitionError`, sem escrever nada — a conversa continua no estado anterior e a rota devolve `500`, porque uma transição ilegal é sempre bug do Core, nunca do cliente. A única escrita que não passa pela máquina é o `rotate`, que encerra a conversa (lifecycle, não transição: pode fechar até uma conversa em `streaming`).
 
-`streaming` cobre a espera inteira pela resposta — hoje ela chega de uma vez, e o nome já antecipa o streaming de verdade (token a token), quando ele existir.
+`streaming` cobre o processamento. REST devolve a resposta completa e SSE permite receber deltas.
 
 Valores antigos (`greeting`, `thinking`) ainda podem estar no banco: na leitura, o Core os normaliza para o equivalente atual (`idle`, `streaming`), e a próxima escrita já grava o valor novo. Ver `normalizeConversationState` em `src/models/conversation.ts`.
 
@@ -343,43 +340,8 @@ A AI não guarda conversa. Todo o histórico é reconstruído pelo Core a partir
 
 A mesma coisa vale para a configuração: o `config` do envio é um despacho, não estado. Ele não é storeado, não sobrevive à mensagem seguinte e não volta em nenhum endpoint de conversa. Ver [ChatConfig.md](./ChatConfig.md).
 
-### A fronteira: o Core não sabe o que é IA
+### Providers e escopo
 
-O Core não conhece provider, modelo, prompt nem formato de requisição de
-nenhuma API de IA. Isso mora atrás da interface `AIProvider`, em
-`src/services/ai/providers/`. O Core monta o contexto e chama o provider;
-quem decide como gerar o texto é o outro lado da interface.
+O serviço resolve a conversa ativa pela sessão verificada. Além do histórico, AIContext pode incluir host_context, knowledge_context, mandatory_guidance e tool_results. O provider monta o prompt dentro do Core e pode enviar os dados selecionados ao modelo externo. Veja [contratos de geração](./Message.md#contrato-com-o-provider-da-ai), [timeout](./Message.md#tempo-de-espera-pelo-modelo) e [limites](../ambiente.md).
 
-O provider roda dentro do processo do Core — a AI não é mais um serviço
-separado, e não há mais endpoint para configurar. Isso muda o
-transporte, não a fronteira: o provider continua sem conhecer rotas, conversa,
-sugestões ou banco, e o Core continua sem conhecer provider.
-
-O mesmo vale para as opções que a interface escolhe: idioma, tom e tamanho
-chegam como etiquetas e saem como etiquetas. O Core valida o formato, não o
-significado — ele sabe o que `formal` quer dizer na tela, e o que isso vira no
-modelo é do provider.
-
-Falar de "a AI tem consciência do contexto" não significa que o Core integra
-um modelo: significa que o Core reconstrói, a cada envio, tudo o que a IA
-precisa para não começar do zero — e ela não precisa guardar nada.
-
-Na prática, o contrato é `AIProvider.respond({ message, context, config })` com
-`{ "response": "...", "suggestions": [...] }` de volta. Ver
-[Message.md](./Message.md#contrato-com-o-provider-da-ai).
-
-Falhas do provider viram `502` com a causa preservada, em vez de um `500`
-genérico. O tempo de espera é do provider, e é folgado o bastante para uma
-geração longa: o modelo escreve token a token, e cortar cedo devolvia erro no
-meio da digitação. Ver
-[Tempo de espera pelo modelo](./Message.md#tempo-de-espera-pelo-modelo).
-
-### TODO
-
-- [ ] Retry com backoff quando o provider da AI responde `502`
-- [ ] Streaming da resposta, para a AI aparecer token a token
-- [ ] Circuit breaker para o provider (hoje só há timeout)
-- [ ] Resumo automático de conversas longas em vez de truncamento
-- [ ] Implementar o novo mecanismo de autenticação e reativar o isolamento por usuário
-
-> **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.
+Continuam pendentes autenticação de conta e vínculo confiável de tenant. Resumo automático de conversas longas é uma possibilidade futura.

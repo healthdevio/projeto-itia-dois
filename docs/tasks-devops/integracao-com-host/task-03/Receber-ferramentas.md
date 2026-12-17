@@ -1,5 +1,7 @@
 # Integração com Host — Task 03: Receber ferramentas do Host
 
+> Registro histórico da etapa. Consulte a [validação de 17/12/2026](../../../validacao-host.md) para o estado atual do planner, do adaptador e das tasks.
+
 ## Objetivo
 
 Receber o catálogo de ferramentas publicado pelo Host junto com o contexto da
@@ -25,7 +27,7 @@ catálogo em task posterior; nesta task nada é conectado ao fluxo de mensagens.
 ## Fluxo
 
 ```text
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+Sessão verificada → HostContextService
                                    |
                                    v
 HostToolCatalogService.getAvailableTools(identity, conversationId, signal?)
@@ -58,7 +60,7 @@ Ajv: schema compilável? -> authorizeToolCall: grants suficientes?
 
 ## Identidade
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+O catálogo recebe o principal resolvido pelo
 `HostContextService`, exatamente como no recebimento de contexto. Nenhum dado do
 cliente — corpo, headers, `chat_context` ou texto da IA — pode construir o
 principal nem acrescentar grants.
@@ -180,7 +182,7 @@ Nada disso está ligado nesta task: `POST /api/messages`, `AIContext`,
 
 - executar ferramentas no Host ou ligar chamadas ao provider de IA;
 - escolher transporte, protocolo ou autenticação serviço-a-serviço;
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- autenticar contas ou resolver tenants.
 - persistir auditoria/cache em banco;
 - adicionar dependências (Ajv já existia).
 

@@ -1,5 +1,7 @@
 # Integração com Host — Task 01: Definir o contrato
 
+> Registro histórico da etapa. Consulte a [validação de 17/12/2026](../../../validacao-host.md) para o estado atual do planner, do adaptador e das tasks.
+
 ## Objetivo
 
 Definir a fronteira entre o Core da Omnia IA e o Sistema Host. O contrato
@@ -79,7 +81,7 @@ opcional.
 
 ## Contrato de identidade
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+O Core constrói o principal a partir da identidade
 verificada:
 
 ```ts
@@ -246,7 +248,7 @@ do Core. Vale a regra já existente de que o modelo não autoriza nada — a dec
 ## Fluxo e responsabilidades
 
 ```text
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+Cliente → Core (sessão assinada) → Host
                                                    <-- contexto + ferramentas
 Core --mensagem e contexto autorizado--> provider de IA
 Core --autorização + validação--> Adaptador do Host --operação--> Sistema Host
@@ -267,7 +269,7 @@ Core --autorização + validação--> Adaptador do Host --operação--> Sistema 
   pressupõe HTTP, chamadas locais ou um SDK específico.
 - **Contexto e catálogo juntos:** grants e ferramentas vêm do mesmo carregamento
   de contexto e escopo.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- A sessão não fornece conta nem tenant.
 - **Autorização em duas fronteiras:** o Core bloqueia chamadas sem grants e o
 - **Falhas explícitas e tipadas:** erros de execução não viram sucesso vazio e
 - **Dados mínimos:** contexto e resultados não devem expor credenciais ou dados
@@ -276,7 +278,7 @@ Core --autorização + validação--> Adaptador do Host --operação--> Sistema 
 
 - Implementar ou escolher um protocolo de rede para o adaptador.
 - Registrar um adaptador no módulo NestJS ou configurar credenciais de produção.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+- Autenticar contas e identificar tenants.
 - Carregar `ChatContext` e ferramentas no fluxo atual de mensagens.
 - Conectar chamadas de ferramentas ao provider de IA ou executar ferramentas
 - Definir o formato de erro específico de cada Host.
