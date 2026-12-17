@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InvalidChatResponseError } from '../../common/exceptions/domain-exceptions.js';
 import type { ChatConfig } from '../../models/chat-config.js';
 import { validateChatConfig } from '../../models/chat-config.js';
@@ -32,6 +32,13 @@ import {
 import type { AIProvider } from '../ai/provider.js';
 import { isHostContextEnabled } from '../host/host-context.config.js';
 import { HostContextService } from '../host/host-context.service.js';
+import {
+  HostToolCatalogService,
+  type HostToolCatalogResult,
+} from '../host/host-tool-catalog.service.js';
+import { HostToolExecutionService } from '../host/host-tool-execution.service.js';
+import type { ToolCall } from '../../models/tool-call.js';
+import type { ToolResult } from '../../../../packages/sdk/contracts/resolution.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 import type { RequestIdentity } from '../../middleware/identity.js';
@@ -159,6 +166,12 @@ export class MessageProcessingService {
     private readonly hostContext: HostContextService,
     @Optional()
     deps?: MessageProcessingDependencies,
+    @Optional()
+    @Inject(HostToolCatalogService)
+    private readonly hostToolCatalog?: HostToolCatalogService,
+    @Optional()
+    @Inject(HostToolExecutionService)
+    private readonly hostToolExecution?: HostToolExecutionService,
   ) {
     this.injectedOrchestrator = deps?.orchestrator;
     this.repositories = deps?.repositories;
@@ -262,12 +275,26 @@ export class MessageProcessingService {
 
     // O contexto do Host é carregado antes de gravar a mensagem: uma falha
     // explícita não pode ser substituída por um contexto vazio.
-    const hostContext = isHostContextEnabled()
-      ? await this.hostContext.load(
-          { userId, tenantId: tenant },
+    const hostEnabled = isHostContextEnabled();
+    let hostCatalog: HostToolCatalogResult | undefined;
+    const hostIdentity = identity ?? { userId, tenantId: tenant };
+    let hostContext;
+    if (hostEnabled) {
+      if (this.hostToolCatalog) {
+        hostCatalog = await this.hostToolCatalog.getAvailableTools({
+          identity: hostIdentity,
+          conversationId: conversation.id,
+          signal,
+        });
+        hostContext = hostCatalog;
+      } else {
+        hostContext = await this.hostContext.load(
+          hostIdentity,
           conversation.id,
-        )
-      : undefined;
+          signal,
+        );
+      }
+    }
 
     this.throwIfAborted(signal);
 
@@ -302,11 +329,18 @@ export class MessageProcessingService {
 
     const orchestrator = await this.getOrchestrator();
     let aiResponse;
+    let toolResultTransportAttempted = false;
+    let toolResultsForProvider: ToolResult[] | undefined;
     try {
       aiResponse = await orchestrator.processar({
         historyIds,
         config: chatConfig,
         hostContext: hostContext?.chat_context,
+        availableTools: hostCatalog?.tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          input_schema: tool.input_schema,
+        })),
         relevantMemories: memórias,
         message,
         conversationId: conversation.id,
@@ -326,11 +360,57 @@ export class MessageProcessingService {
         tenantId: tenant,
         signal,
       });
+      if (aiResponse.toolCall && hostCatalog && this.hostToolExecution) {
+        const call = aiResponse.toolCall;
+        const execution = await this.hostToolExecution.executeToolCall({
+          identity: hostIdentity,
+          conversationId: conversation.id,
+          catalog: hostCatalog,
+          toolCall: call as ToolCall,
+          signal,
+        });
+        const toolResult: ToolResult = execution.success
+          ? { tool_call_id: call.id, success: true, output: execution.output }
+          : {
+              tool_call_id: call.id,
+              success: false,
+              error: {
+                code: execution.code,
+                message: 'A ferramenta não pôde ser executada.',
+              },
+            };
+        toolResultsForProvider = [toolResult];
+        toolResultTransportAttempted = true;
+        aiResponse = await orchestrator.processar({
+          historyIds,
+          config: chatConfig,
+          hostContext: hostContext?.chat_context,
+          relevantMemories: memórias,
+          message,
+          conversationId: conversation.id,
+          previousMessages: conversation.messages.map((m) => ({
+            role: m.role,
+            content: m.message,
+          })),
+          availableTools: hostCatalog.tools.map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+            input_schema: tool.input_schema,
+          })),
+          pendingToolCall: call,
+          toolResults: [toolResult],
+          resolutionIteration: 2,
+          userId,
+          tenantId: tenant,
+          signal,
+        });
+      }
     } catch (error) {
       if (
         signal?.aborted ||
         (error instanceof Error && error.name === 'AbortError') ||
-        error instanceof AIError
+        error instanceof AIError ||
+        toolResultTransportAttempted
       ) {
         throw error;
       }
@@ -355,6 +435,7 @@ export class MessageProcessingService {
       ...contextoComMemoria,
       knowledge_context: aiResponse.knowledgeContext ?? '',
       mandatory_guidance: mandatoryGuidance,
+      tool_results: toolResultsForProvider,
     };
 
     const provedorResposta = await sendToAI(

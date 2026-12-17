@@ -16,6 +16,9 @@ import type { Message } from '../../../src/models/message.js';
 import type { Suggestion } from '../../../src/models/suggestion.js';
 import { AIError } from '../../../src/services/ai/index.js';
 import type { HostContextService } from '../../../src/services/host/host-context.service.js';
+import type { HostToolCatalogService } from '../../../src/services/host/host-tool-catalog.service.js';
+import type { HostToolExecutionService } from '../../../src/services/host/host-tool-execution.service.js';
+import type { AIProvider } from '../../../src/services/ai/provider.js';
 import {
   MessageProcessingService,
   type MessageProcessingRepositories,
@@ -85,6 +88,122 @@ async function createRestTestApp(service: MessageProcessingService) {
 }
 
 describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
+  it('transporta resultado Host correlacionado do Core ao orquestrador e ao provider de IA', async () => {
+    const previousEnabled = process.env.HOST_CONTEXT_ENABLED;
+    process.env.HOST_CONTEXT_ENABLED = '1';
+    const conv = makeConversation('conv-host-result-001');
+    const call = {
+      id: 'call-status-001',
+      tool_name: 'get_request_status',
+      arguments: { requestId: 'REQ-42' },
+      context: { conversation_id: conv.id },
+    };
+    const catalog = {
+      tools: [
+        {
+          name: call.tool_name,
+          description: 'Status',
+          input_schema: { type: 'object' },
+        },
+      ],
+      chat_context: { permissions: ['request:read'] },
+      identity: { userId: 'user-1' },
+      conversationId: conv.id,
+    };
+    const hostToolCatalog = {
+      getAvailableTools: async () => catalog,
+    } as unknown as HostToolCatalogService;
+    const hostToolExecution = {
+      executeToolCall: async (input: { toolCall: typeof call }) => {
+        assert.equal(input.toolCall.id, call.id);
+        return {
+          success: true as const,
+          output: { status: 'approved' },
+          host_called: true as const,
+        };
+      },
+    } as unknown as HostToolExecutionService;
+    let orchestrationCalls = 0;
+    const fakeOrchestrator: Pick<IAOrchestrator, 'processar'> = {
+      async processar(
+        req: AIOrchestrationRequest,
+      ): Promise<AIOrchestrationResponse> {
+        orchestrationCalls += 1;
+        if (orchestrationCalls === 1)
+          return { response: '', suggestions: [], toolCall: call };
+        assert.equal(req.pendingToolCall?.id, call.id);
+        assert.deepEqual(req.toolResults?.[0], {
+          tool_call_id: call.id,
+          success: true,
+          output: { status: 'approved' },
+        });
+        return {
+          response: '',
+          suggestions: [],
+          toolInterpretations: [
+            {
+              toolCallId: call.id,
+              status: 'success',
+              summary: 'approved',
+              useful: true,
+              output: { status: 'approved' },
+            },
+          ],
+        };
+      },
+    };
+    let providerResult: unknown;
+    const provider: AIProvider = {
+      name: 'test',
+      describe: () => 'test provider',
+      async respond(req) {
+        providerResult = req.context.tool_results?.[0];
+        return { response: 'A solicitação está aprovada.', suggestions: [] };
+      },
+    };
+    const service = new MessageProcessingService(
+      mockHostContext,
+      {
+        orchestrator: fakeOrchestrator as unknown as IAOrchestrator,
+        repositories: createFakeRepositories(conv),
+        aiProvider: provider,
+        resolveKnowledgeSnapshot: async () => ({
+          publications: [],
+          mandatoryGuidance: {
+            releaseId: '00000000-0000-0000-0000-000000000001',
+            sourceKey: 'omnia/global/core-guidance',
+            sourceVersion: 'test',
+            contentHash: 'a'.repeat(64),
+            content: 'test guidance',
+          },
+        }),
+      },
+      hostToolCatalog,
+      hostToolExecution,
+    );
+
+    try {
+      const result = await service.processRestMessage(
+        'user-1',
+        { ...baseRequest, message: 'Qual o status?' },
+        undefined,
+        undefined,
+        { userId: 'user-1' },
+      );
+      assert.equal(orchestrationCalls, 2);
+      assert.deepEqual(providerResult, {
+        tool_call_id: call.id,
+        success: true,
+        output: { status: 'approved' },
+      });
+      assert.equal(result.ai_response, 'A solicitação está aprovada.');
+    } finally {
+      if (previousEnabled === undefined)
+        delete process.env.HOST_CONTEXT_ENABLED;
+      else process.env.HOST_CONTEXT_ENABLED = previousEnabled;
+    }
+  });
+
   it('encaminha solicitação válida pelo fluxo REST até ChatResponse preservando correlação', async () => {
     const previousProvider = process.env.AI_PROVIDER;
     process.env.AI_PROVIDER = 'echo';
