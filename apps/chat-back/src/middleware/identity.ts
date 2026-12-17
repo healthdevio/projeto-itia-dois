@@ -1,15 +1,25 @@
 import {
+  createHash,
   createHmac,
   randomBytes,
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Injectable, type NestMiddleware } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  type NestMiddleware,
+} from '@nestjs/common';
 
 export type RequestIdentity = {
   userId: string;
   tenantId?: string;
+  hostAccount?: Readonly<{
+    hostId: string;
+    subject: string;
+    sessionId: string;
+  }>;
   /** Host claim populated only by trusted authentication/authorization middleware. */
   knowledgeHostId?: string;
 };
@@ -177,16 +187,78 @@ export function resolveRequestIdentity(
   return identity;
 }
 
+// A single trusted backend per Core. The browser's cookie and grants are ignored.
+export function loadHostGateway(env: NodeJS.ProcessEnv = process.env) {
+  const hostId = env.HOST_GATEWAY_ID?.trim();
+  const key = env.HOST_GATEWAY_KEY?.trim();
+  if (!hostId && !key) return undefined;
+  if (
+    !hostId ||
+    !/^host_[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/.test(hostId) ||
+    !key ||
+    !/^[\x21-\x7e]{32,256}$/.test(key) ||
+    key === env.HOST_HTTP_API_KEY?.trim() ||
+    key === env.SESSION_SECRET?.trim()
+  ) {
+    throw new Error(
+      'Configure HOST_GATEWAY_ID e uma HOST_GATEWAY_KEY exclusiva de 32 a 256 caracteres.',
+    );
+  }
+  const expected = Buffer.from('Bearer ' + key);
+  return (req: IncomingMessage): RequestIdentity => {
+    const actual = Buffer.from(req.headers.authorization ?? '');
+    const subject = req.headers['x-omnia-subject'];
+    const sessionId = req.headers['x-omnia-session'];
+    const tenantId = req.headers['x-omnia-tenant'];
+    const valid = (id: unknown): id is string =>
+      typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+    if (
+      actual.length !== expected.length ||
+      !timingSafeEqual(actual, expected) ||
+      !valid(subject) ||
+      !valid(sessionId) ||
+      (tenantId !== undefined && !valid(tenantId))
+    ) {
+      throw new UnauthorizedException(
+        'Identidade do Host ausente ou inválida.',
+      );
+    }
+    const scope = JSON.stringify([
+      hostId,
+      tenantId ?? null,
+      subject,
+      sessionId,
+    ]);
+    return {
+      userId: 'host:' + createHash('sha256').update(scope).digest('base64url'),
+      hostAccount: { hostId, subject, sessionId },
+      ...(tenantId ? { tenantId } : {}),
+    };
+  };
+}
+
 @Injectable()
 export class IdentityMiddleware implements NestMiddleware {
-  private readonly secret = resolveSessionSecret();
+  private readonly gateway = loadHostGateway();
+  private readonly secret = this.gateway ? undefined : resolveSessionSecret();
 
   use(
     req: IncomingMessage & RequestWithVerifiedIdentity,
     res: ServerResponse,
     next: () => void,
   ): void {
-    resolveRequestIdentity(req, res, this.secret);
+    if (this.gateway) {
+      const path =
+        (req as IncomingMessage & { originalUrl?: string }).originalUrl ??
+        req.url;
+      if (
+        !/^\/health(?:\/(?:live|ready))?\/?$/.test(path?.split('?')[0] ?? '')
+      ) {
+        attachVerifiedRequestIdentity(req, this.gateway(req));
+      }
+    } else {
+      resolveRequestIdentity(req, res, this.secret);
+    }
     next();
   }
 }
