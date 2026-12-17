@@ -37,6 +37,7 @@ import type { ValidatedChatRequest } from '../models/chat-request.js';
 import type { ChatResponse } from '../models/chat-response.js';
 import { SseResponseChannel } from '../services/sse/channel.js';
 import { SseService } from '../services/sse/sse.service.js';
+import { AIError } from '../services/ai/error.js';
 import { sanitizeForLog } from '../utils/sanitize-for-log.js';
 import {
   ApiEnvelopeDto,
@@ -272,6 +273,11 @@ O servidor envia comentários keep-alive a cada 25 segundos. A conexão é encer
         this.logger.error(
           JSON.stringify({
             event: 'sse.message_failed',
+            aiCode:
+              error instanceof AIError && error.code
+                ? sanitizeForLog(error.code)
+                : undefined,
+            aiStatus: error instanceof AIError ? error.status : undefined,
             userId: sanitizeForLog(userId),
             connectionId: sanitizeForLog(connectionId),
             requestId: sanitizeForLog(chatRequest.request_id),

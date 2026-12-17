@@ -131,6 +131,21 @@ describe('streamed message helper', () => {
     assert.equal(messages[0], userMessage);
   });
 
+  it('remove a resposta vazia quando o stream falha antes do texto', () => {
+    const user: ChatMessage = {
+      message_id: request.message_id,
+      content: request.message,
+      author: 'user',
+    };
+    for (const content of ['', '  ']) {
+      const messages: ChatMessage[] = [
+        user,
+        { message_id: 'ai', content, author: 'omnia' },
+      ];
+      assert.deepEqual(markAssistantMessageIncomplete(messages, 'ai'), [user]);
+    }
+  });
+
   it('marca texto parcial como incompleto sem alterar a mensagem do usuário', () => {
     const messages: ChatMessage[] = [
       { message_id: request.message_id, content: 'pergunta', author: 'user' },
