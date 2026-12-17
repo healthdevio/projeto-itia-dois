@@ -519,10 +519,20 @@ describe('ChatDataSource REST + SSE', () => {
       }
       return Response.json({ success: true, data: { connectionId } });
     };
-    const source = createRestChatDataSource({
-      baseUrl: 'http://localhost:3000/',
-      fetcher,
-    });
+    const source = (() => {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: { location: new URL('https://chat.example/?embed=1#omniaTenant=loja.u42.exp.sig') },
+      });
+      try {
+        return createRestChatDataSource({
+          baseUrl: 'http://localhost:3000/',
+          fetcher,
+        });
+      } finally {
+        Reflect.deleteProperty(globalThis, 'window');
+      }
+    })();
     const userMessage: ChatMessage = {
       message_id: request.message_id,
       content: request.message,
@@ -543,6 +553,9 @@ describe('ChatDataSource REST + SSE', () => {
       }
     });
 
+    for (const call of calls) {
+      assert.equal(call.headers.get('X-Omnia-Tenant-Token'), 'loja.u42.exp.sig');
+    }
     assert.deepEqual(received, [
       'message.started',
       'message.delta',
