@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { getDatabase } from '../db/client.js';
 import { conversations, messages } from '../db/schema.js';
 import type {
@@ -17,8 +17,12 @@ import {
 import type { Message } from '../models/message.js';
 const HISTORY_LIMIT = 20;
 const LEGACY_USER_ID = 'legacy';
+const ACTIVE_CONVERSATION_INDEX = 'conversations_user_single_active_idx';
 type DB = ReturnType<typeof getDatabase>;
-export function isUniqueViolation(error: unknown): boolean {
+export function isUniqueViolation(
+  error: unknown,
+  constraint?: string,
+): boolean {
   const seen = new Set<object>();
   let current = error;
 
@@ -26,7 +30,14 @@ export function isUniqueViolation(error: unknown): boolean {
     if (seen.has(current)) return false;
     seen.add(current);
 
-    if ('code' in current && current.code === '23505') return true;
+    if (
+      'code' in current &&
+      current.code === '23505' &&
+      (!constraint ||
+        ('constraint' in current && current.constraint === constraint))
+    ) {
+      return true;
+    }
     if (!('cause' in current)) return false;
     current = current.cause;
   }
@@ -122,8 +133,11 @@ async function hydrate(
     updated_at: row.updatedAt.toISOString(),
   };
 }
-async function findActive(userId: string): Promise<Conversation | null> {
-  const rows = await getDatabase()
+async function findActive(
+  userId: string,
+  db: DB = getDatabase(),
+): Promise<Conversation | null> {
+  const rows = await db
     .select()
     .from(conversations)
     .where(
@@ -133,36 +147,76 @@ async function findActive(userId: string): Promise<Conversation | null> {
   if (rows.length === 0) return null;
   return hydrate(rows[0]);
 }
+
+async function lockConversationOwner(
+  tx: Parameters<Parameters<DB['transaction']>[0]>[0],
+  userId: string,
+): Promise<void> {
+  // Transaction-scoped PostgreSQL lock: serializes this user's conversation
+  // mutations across processes and replicas, including the empty-active case.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`,
+  );
+}
+
 export async function getOrCreateActiveConversation(
   userId: string,
 ): Promise<Conversation> {
-  const existing = await findActive(userId);
-  if (existing) return existing;
   const db = getDatabase();
-  const id = randomUUID();
-  const now = new Date();
+  let created = false;
+  let row: typeof conversations.$inferSelect | undefined;
   try {
-    await db.insert(conversations).values({
-      id,
-      userId,
-      state: 'idle',
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
+    row = await db.transaction(async (tx) => {
+      await lockConversationOwner(tx, userId);
+      const activeRows = await tx
+        .select()
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.userId, userId),
+            eq(conversations.isActive, true),
+          ),
+        )
+        .limit(1);
+      if (activeRows[0]) return activeRows[0];
+
+      const now = new Date();
+      const id = randomUUID();
+      await tx.insert(conversations).values({
+        id,
+        userId,
+        state: 'idle',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+      created = true;
+      return {
+        id,
+        userId,
+        state: 'idle',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      };
     });
   } catch (error) {
-    if (!isUniqueViolation(error)) throw error;
+    if (!isUniqueViolation(error, ACTIVE_CONVERSATION_INDEX)) throw error;
     const winner = await findActive(userId);
     if (winner) return winner;
     throw error;
   }
-  return {
-    id,
-    state: 'idle',
-    messages: [],
-    created_at: now.toISOString(),
-    updated_at: now.toISOString(),
-  };
+  if (!row) throw new Error('Transação não retornou conversa ativa');
+  if (created) {
+    return {
+      id: row.id,
+      state: normalizeConversationState(row.state),
+      messages: [],
+      created_at: row.createdAt.toISOString(),
+      updated_at: row.updatedAt.toISOString(),
+    };
+  }
+  return hydrate(row);
 }
 export async function getHistoryIds(
   userId: string,
@@ -233,30 +287,47 @@ export async function rotateConversation(
   userId: string,
   db: DB = getDatabase(),
 ): Promise<Conversation> {
-  const now = new Date();
-  const id = randomUUID();
-  await db.transaction(async (tx) => {
-    await tx
-      .update(conversations)
-      .set({ isActive: false, state: 'idle', updatedAt: now })
-      .where(
-        and(eq(conversations.userId, userId), eq(conversations.isActive, true)),
-      );
-    await tx.insert(conversations).values({
-      id,
-      userId,
-      state: 'idle',
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    });
-  });
-  return {
-    id,
-    state: 'idle',
-    messages: [],
-    created_at: now.toISOString(),
-    updated_at: now.toISOString(),
-  };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const now = new Date();
+    const id = randomUUID();
+    try {
+      await db.transaction(async (tx) => {
+        await lockConversationOwner(tx, userId);
+        await tx
+          .update(conversations)
+          .set({ isActive: false, state: 'idle', updatedAt: now })
+          .where(
+            and(
+              eq(conversations.userId, userId),
+              eq(conversations.isActive, true),
+            ),
+          );
+        await tx.insert(conversations).values({
+          id,
+          userId,
+          state: 'idle',
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
+      return {
+        id,
+        state: 'idle',
+        messages: [],
+        created_at: now.toISOString(),
+        updated_at: now.toISOString(),
+      };
+    } catch (error) {
+      if (
+        attempt === 0 &&
+        isUniqueViolation(error, ACTIVE_CONVERSATION_INDEX)
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error('Não foi possível concluir a rotação da conversa');
 }
 export const legacyUserId = LEGACY_USER_ID;

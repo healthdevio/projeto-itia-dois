@@ -35,9 +35,7 @@ ARG APP_REVISION=local
 RUN sed -i "s|</head>|<meta name=\"revision\" content=\"$APP_REVISION\" /></head>|" /usr/share/nginx/html/index.html
 
 # nginx (uid 101) é dono dos arquivos para reescrever o cache sem root.
-RUN chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx \
-    && touch /var/run/nginx.pid \
-    && chown nginx:nginx /var/run/nginx.pid
+RUN chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx
 
 USER nginx
 
@@ -46,4 +44,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
   CMD wget --quiet --tries=1 --spider http://127.0.0.1:8080/ || exit 1
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["nginx", "-g", "pid /tmp/nginx.pid; daemon off;"]

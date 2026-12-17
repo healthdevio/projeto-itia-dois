@@ -116,6 +116,9 @@ Variáveis reconhecidas diretamente no YAML da stack atual:
 | `CORE_PORT`                                                                                                      | Porta interna do Core; a stack define 3000 e o health check usa essa porta.           |
 | `OMNIA_WEB_PORT`                                                                                                 | Porta publicada pelo serviço `web`, padrão 8080.                                      |
 | `AI_PROVIDER`, `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `NVIDIA_BASE_URL`, `NVIDIA_TIMEOUT_MS`, `NVIDIA_MAX_TOKENS`     | Seleção/configuração do provider NVIDIA. Não imprima a chave em logs ou suporte.      |
+| `NVIDIA_CONTEXT_WINDOW_TOKENS`, `NVIDIA_MAX_INPUT_TOKENS`, `NVIDIA_MAX_OUTPUT_TOKENS`                           | Limites de contexto/entrada/saída verificados para o endpoint NVIDIA. Obrigatórios.    |
+| `NVIDIA_TOKEN_BUDGET_METHOD`, `NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS`, `NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS` | Contagem conservadora e overhead medido do template. Obrigatórios.             |
+| `NVIDIA_REASONING_MODE`, `NVIDIA_REASONING_BUDGET_TOKENS`                                                       | Transporte e reserva de reasoning; use `disabled` e `0` se não verificados.           |
 | `NVIDIA_EMBEDDING_BASE_URL`, `NVIDIA_EMBEDDING_MODEL`                                                            | Provider/modelo de embeddings usado pelo Knowledge.                                   |
 | `KNOWLEDGE_BASE_ID_DEFAULT`                                                                                      | UUID da base de conhecimento; vazio desabilita o RAG.                                 |
 | `EMBEDDING_PROTECTION_HMAC_KEY`, `EMBEDDING_PROTECTION_AUDIT_ENABLED`, `EMBEDDING_PROTECTION_BLOCK_ON_SENSITIVE` | Proteção dos textos enviados ao provider de embeddings.                               |

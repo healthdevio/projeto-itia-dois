@@ -284,7 +284,13 @@ function App() {
         markAssistantMessageIncomplete(previous ?? [], assistantMessageId),
       );
       setState(stateFromConversation('error'));
-      setStreamError('Não foi possível concluir a resposta.');
+      setStreamError(
+        error instanceof Error &&
+          error.name === 'SseMessageError' &&
+          error.message.trim()
+          ? error.message
+          : 'Não foi possível concluir a resposta.',
+      );
       setRetryContent(trimmedContent);
     } finally {
       if (activeRequestRef.current === abortController) {

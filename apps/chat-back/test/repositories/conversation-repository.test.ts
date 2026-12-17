@@ -11,10 +11,19 @@ void describe('conversation-repository', () => {
   void it('detecta violação de unicidade encapsulada pelo Drizzle', () => {
     const postgresError = Object.assign(new Error('duplicate key'), {
       code: '23505',
+      constraint: 'conversations_user_single_active_idx',
     });
     const drizzleError = new Error('query failed', { cause: postgresError });
 
     assert.equal(isUniqueViolation(drizzleError), true);
+    assert.equal(
+      isUniqueViolation(drizzleError, 'conversations_user_single_active_idx'),
+      true,
+    );
+    assert.equal(
+      isUniqueViolation(drizzleError, 'unrelated_unique_idx'),
+      false,
+    );
   });
 
   void it('não classifica outros erros como violação de unicidade', () => {
@@ -31,6 +40,9 @@ void describe('conversation-repository', () => {
       async transaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
         ops.push('tx:begin');
         const tx = {
+          execute: async () => {
+            ops.push('tx:lock');
+          },
           update() {
             return {
               set: () => ({
@@ -58,7 +70,13 @@ void describe('conversation-repository', () => {
 
     assert.equal(created.state, 'idle');
     assert.deepEqual(created.messages, []);
-    assert.deepEqual(ops, ['tx:begin', 'tx:update', 'tx:insert', 'tx:commit']);
+    assert.deepEqual(ops, [
+      'tx:begin',
+      'tx:lock',
+      'tx:update',
+      'tx:insert',
+      'tx:commit',
+    ]);
   });
 
   void it('carrega histórico e mensagens em lote sem N+1', async () => {

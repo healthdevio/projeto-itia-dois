@@ -7,6 +7,7 @@ import {
   validateSseEvent,
 } from '../../src/models/sse-events.js';
 import { SseEventValidatorService } from '../../src/services/sse-event-validator.service.js';
+import { AIError } from '../../src/services/ai/error.js';
 
 const meta = {
   request_id: 'req-1',
@@ -124,5 +125,36 @@ void describe('buildSafeSseErrorEvent e SseEventValidatorService', () => {
     assert.equal(decision.action, 'error');
     assert.doesNotMatch(logEntries.join('\n'), /secret|internal\.ts|stack/);
     assert.match(logEntries.join('\n'), /"errorName":"Error"/);
+  });
+
+  void it('diferencia erro de configuração de indisponibilidade do provider', () => {
+    const service = new SseEventValidatorService();
+    const configError = service.handleStreamFailure(
+      new AIError('detalhe interno', undefined, {
+        code: 'context_budget_unverified',
+      }),
+      meta,
+    );
+    const providerError = service.handleStreamFailure(
+      new AIError('detalhe interno', undefined, { code: 'network' }),
+      meta,
+    );
+
+    assert.equal(configError.event.event, 'message.error');
+    assert.equal(providerError.event.event, 'message.error');
+    if (
+      configError.event.event === 'message.error' &&
+      providerError.event.event === 'message.error'
+    ) {
+      assert.match(
+        configError.event.data.error,
+        /configuração do serviço de IA/,
+      );
+      assert.match(
+        providerError.event.data.error,
+        /temporariamente indisponível/,
+      );
+      assert.doesNotMatch(configError.event.data.error, /detalhe interno/);
+    }
   });
 });

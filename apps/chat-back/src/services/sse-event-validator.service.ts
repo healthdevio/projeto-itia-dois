@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { ContractValidationIssue } from '../models/contract-validation.js';
+import { AIError } from './ai/error.js';
 import {
   buildSafeSseErrorEvent,
   validateSseEvent,
@@ -16,6 +17,31 @@ export type StreamEventDecision =
       reason: string;
       issues?: ContractValidationIssue[];
     };
+
+function safeFailureMessage(error: unknown): string {
+  if (!(error instanceof AIError)) return 'Erro ao processar mensagem';
+  if (
+    error.code === 'context_budget_unverified' ||
+    error.code === 'invalid_configuration' ||
+    error.code === 'invalid_context_budget' ||
+    error.code === 'reasoning_transport_unsupported'
+  ) {
+    return 'A configuração do serviço de IA está incompleta. Tente novamente mais tarde ou contate o suporte.';
+  }
+  if (error.code === 'context_budget_exceeded') {
+    return 'O conteúdo excede o limite de contexto permitido. Reduza o conteúdo e tente novamente.';
+  }
+  if (
+    error.code === 'network' ||
+    error.code === 'timeout' ||
+    error.code === 'idle_timeout' ||
+    error.status === 429 ||
+    (error.status !== undefined && error.status >= 500)
+  ) {
+    return 'O serviço de IA está temporariamente indisponível. Tente novamente.';
+  }
+  return 'Erro ao processar mensagem';
+}
 
 @Injectable()
 export class SseEventValidatorService {
@@ -54,13 +80,15 @@ export class SseEventValidatorService {
       JSON.stringify({
         event: 'sse.validator.stream_failure',
         requestId: sanitizeForLog(meta.request_id),
-        errorName: error instanceof Error ? 'Error' : 'UnknownError',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+        aiCode: error instanceof AIError ? error.code : undefined,
+        httpStatus: error instanceof AIError ? error.status : undefined,
       }),
     );
 
     return {
       action: 'error',
-      event: buildSafeSseErrorEvent(meta, 'Erro ao processar mensagem'),
+      event: buildSafeSseErrorEvent(meta, safeFailureMessage(error)),
       reason: 'stream_interrupted',
     };
   }

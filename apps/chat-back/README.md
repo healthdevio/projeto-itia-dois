@@ -35,6 +35,14 @@ existir; a stack Docker define `80`). Para rodar localmente sem NVIDIA, use
 | `NVIDIA_BASE_URL`              | não          | `https://integrate.api.nvidia.com/v1`   | Endpoint compatível com OpenAI                                 |
 | `NVIDIA_TIMEOUT_MS`            | não          | `300000`                                | Timeout por chamada ao provider                                |
 | `NVIDIA_MAX_TOKENS`            | não          | `400`                                   | Teto de tokens da resposta                                     |
+| `NVIDIA_CONTEXT_WINDOW_TOKENS`  | com NVIDIA   | sem padrão                              | Janela de contexto verificada para o endpoint/modelo            |
+| `NVIDIA_MAX_INPUT_TOKENS`       | com NVIDIA   | sem padrão                              | Limite verificado de entrada, incluindo overhead                |
+| `NVIDIA_MAX_OUTPUT_TOKENS`      | com NVIDIA   | sem padrão                              | Limite verificado de saída                                       |
+| `NVIDIA_TOKEN_BUDGET_METHOD`    | com NVIDIA   | sem padrão                              | Deve ser `utf8-bytes-plus-verified-template-overhead-v1`         |
+| `NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS` | com NVIDIA | sem padrão                         | Overhead fixo medido/verificado do template                     |
+| `NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS` | com NVIDIA | sem padrão                | Overhead medido/verificado por mensagem                         |
+| `NVIDIA_REASONING_MODE`         | com NVIDIA   | sem padrão                              | `enabled` ou `disabled`, conforme o endpoint                    |
+| `NVIDIA_REASONING_BUDGET_TOKENS`| não          | `0`                                      | Reserva adicional quando reasoning estiver habilitado           |
 | `AI_STREAM_IDLE_TIMEOUT_MS`    | não          | `30000`                                 | Limite de inatividade entre leituras do stream                 |
 | `AI_MAX_RESPONSE_CHARS`        | não          | `1000000`                               | Limite do texto acumulado da resposta                          |
 | `OPENAI_API_KEY`               | com `openai` | —                                       | Chave da API do provedor OpenAI-compatible                     |
