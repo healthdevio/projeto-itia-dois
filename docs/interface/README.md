@@ -42,7 +42,7 @@ Os documentos de componentes usam o mesmo nome do arquivo React correspondente (
 
 ## Status e precisão
 
-A documentação distingue o registro histórico do código atual. A fonte de dados usa fixtures quando VITE_API_BASE_URL está ausente e seleciona o adaptador REST quando configurada; não há login OIDC interativo nem persistência de feedback conectada. O histórico lista conversas anteriores, mas ainda não as reabre.
+A documentação distingue o registro histórico do código atual. Sem URL, o Vite em desenvolvimento usa REST/SSE via proxy em `/` e o build usa mock. `VITE_CHAT_DATA_SOURCE=mock` força o mock mesmo com URL. Não há login OIDC interativo nem persistência de feedback conectada. O painel permite selecionar uma conversa carregada. A seleção interrompe o envio e exibe as mensagens em memória, sem reabrir a conversa no servidor.
 
 As descrições históricas de props e detalhes de implementação devem ser conferidas nos arquivos `.tsx` atuais antes de serem tratadas como contratos definitivos. O código atual já contém cliente REST configurável e as Tasks 08–10 implementadas; não use a descrição anterior de fixtures sem Core como estado atual. Consulte [fonte-de-dados.md](fonte-de-dados.md) e a auditoria de [acessibilidade](acessibilidade.md).
 

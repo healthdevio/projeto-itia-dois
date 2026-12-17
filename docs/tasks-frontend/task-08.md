@@ -1,5 +1,7 @@
 # Front-end [08] — Sugestões e histórico
 
+> Histórico da implementação. Veja [seleção da fonte e histórico](../interface/fonte-de-dados.md) para o comportamento vigente.
+
 **Status:** implementado no working tree; integração com o Core **não** realizada.  
 **Branch de implementação:** `feat/integracao-host-task-01`; **branch deste commit:** `feat/implementar-sugestoes-histórico`.  
 **Escopo autorizado:** `apps/chat-omnia` e documentação diretamente relacionada em `docs/interface/` (mais este registro em `docs/tasks-frontend/`).  
@@ -9,7 +11,7 @@
 
 ## 1. Objetivo
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 Antes desta task:
 
@@ -92,6 +94,9 @@ Formas observadas:
 
 ```json
 { "success": true, "data": { "suggestions": [] } }
+```
+
+```json
 { "success": false, "error": "Erro interno ao obter as sugestões" }
 ```
 
@@ -144,8 +149,8 @@ O repositório `conversation-repository.ts` confirma que:
 
 ### 2.7 Divergências documentação × código
 
-1. A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-2. `docs/backend/Conversation.md:409` ainda contém TODO: “Autenticação de verdade: validar token e derivar `user_id` de um subject, em vez de confiar no header”. O middleware já faz isso, então o TODO está desatualizado.
+1. Consulte a identidade vigente no início deste documento.
+2. `docs/backend/Conversation.md:409` ainda contém TODO: “Autenticação de verdade: validar token e derivar `user_id` de um subject, em vez de confiar no header”. O middleware atual assina uma sessão pseudônima, sem autenticar uma conta.
 3. Os documentos históricos de `docs/interface/` marcavam a Task 08 como WIP e os componentes como não implementados. O código do branch agora está implementado e a documentação foi ajustada.
 
 ---
@@ -217,8 +222,6 @@ Adaptador temporário com fixtures em memória:
 - 2 conversas anteriores;
 - mensagens com `role`, `origin`, `date`, `created_at` e `updated_at`.
 
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
-
 ### `apps/chat-omnia/src/hooks/useChatData.ts`
 
 Hook que consome `ChatDataSource` e expõe:
@@ -249,8 +252,6 @@ formatDateTime(value?: string): string | null
 Retorna `null` para valor ausente ou inválido.
 
 ### `docs/interface/fonte-de-dados.md`
-
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
 
 ---
 
@@ -451,7 +452,6 @@ O dev server foi encerrado ao final.
 ### Pendente para outras tasks/trilhas
 
 - cliente REST de `ChatDataSource` com rotas relativas `/api/...`;
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - carregamento das mensagens da conversa ativa (`data.messages`);
 - ligação dos estados `idle`/`streaming`/`success`/`error` ao Core;
 - `thinking`/`error` reais na interface;
@@ -484,8 +484,6 @@ Casos sugeridos:
 ## 10. Dependências não confirmadas
 
 - Não foi possível confirmar se a Front-end [02] define outro padrão de transporte, hook ou estado que deva ser reutilizado.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
 - `.env`, secrets e configuração de autenticação não foram abertos.
 - Não foi confirmado que os artefatos de Back-end [02, 03] estejam implantados no ambiente de destino exatamente com este formato de `ConversationView`/`Suggestion`.
 

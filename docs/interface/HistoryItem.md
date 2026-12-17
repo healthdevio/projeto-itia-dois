@@ -8,14 +8,15 @@
 
 ## Objetivo
 
-Representar **uma conversa anterior** dentro do `HistoryPanel`. Não é botão:
-o contrato atual não expõe uma rota para reabrir uma conversa encerrada.
+Representar **uma conversa anterior** dentro do `HistoryPanel`. Com `onSelect`, exibe botão nativo. Sem callback, exibe somente conteúdo.
 
 ## Props
 
 ```ts
 interface HistoryItemProps {
   conversation: Conversation;
+  isSelected?: boolean;
+  onSelect?: (conversationId: string) => void;
 }
 ```
 
@@ -34,7 +35,7 @@ da mensagem vem do Back-end e é renderizado como **texto**, nunca como HTML.
 
 ## Pendências
 
-- Definir seleção/reabertura quando o Back-end expuser busca por ID de conversa.
+- Avaliar reabertura persistente quando o Back-end expuser busca por ID de conversa.
 - Confirmar se a prévia da última mensagem é desejada pelo produto (ela usa
   somente campos do contrato, mas é uma decisão de apresentação).
 - Verificar aparência, zoom, teclado e leitor de tela na interface.
