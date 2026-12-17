@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import { initializeGlobalGuidance } from '../canonical/initialize.js';
+import { resolveKnowledgeSnapshot } from '../rag/publication-resolver.js';
 import 'dotenv/config';
 import { sql } from 'drizzle-orm';
 import { closeDb, db } from '../src/db/index.js';
@@ -241,6 +244,32 @@ async function main(): Promise<void> {
       ),
       'Metadados de versão dos chunks também devem ser atualizados.',
     );
+
+    // The isolated runner removes real credentials. Never contact the provider.
+    const originalFetch = globalThis.fetch;
+    const previousKey = process.env.NVIDIA_API_KEY;
+    try {
+      process.env.NVIDIA_API_KEY = 'mock';
+      globalThis.fetch = async () => new Response(null, { status: 503 });
+      await assert.rejects(initializeGlobalGuidance, /HTTP 503/);
+      await assert.rejects(resolveKnowledgeSnapshot, /encontradas 0/);
+
+      globalThis.fetch = async () =>
+        Response.json({ data: [{ embedding: validEmbedding() }] });
+      await initializeGlobalGuidance();
+      const initial = await resolveKnowledgeSnapshot();
+      globalThis.fetch = async () => assert.fail('Unexpected embedding call');
+      await initializeGlobalGuidance();
+      const unchanged = await resolveKnowledgeSnapshot();
+      assert.equal(
+        unchanged.mandatoryGuidance.releaseId,
+        initial.mandatoryGuidance.releaseId,
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (previousKey === undefined) delete process.env.NVIDIA_API_KEY;
+      else process.env.NVIDIA_API_KEY = previousKey;
+    }
 
     console.log(
       'Teste de ingestão passou: hash, no-op, atualização transacional de metadados, perfis de chunk/modelo e embeddings mockados.',

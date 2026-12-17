@@ -32,11 +32,12 @@ export function markAssistantMessageIncomplete(
   messages: ChatMessage[],
   messageId: string,
 ): ChatMessage[] {
-  return messages.map((message) =>
-    message.message_id === messageId && message.author === 'omnia'
-      ? { ...message, incomplete: true }
-      : message,
-  );
+  return messages.flatMap((message) => {
+    if (message.message_id !== messageId || message.author !== 'omnia') {
+      return [message];
+    }
+    return message.content.trim() ? [{ ...message, incomplete: true }] : [];
+  });
 }
 
 export function removeEmptyAssistantMessage(

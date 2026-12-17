@@ -284,9 +284,7 @@ function App() {
         markAssistantMessageIncomplete(previous ?? [], assistantMessageId),
       );
       setState(stateFromConversation('error'));
-      setStreamError(
-        'Não foi possível concluir a resposta. O trecho recebido está incompleto.',
-      );
+      setStreamError('Não foi possível concluir a resposta.');
       setRetryContent(trimmedContent);
     } finally {
       if (activeRequestRef.current === abortController) {
