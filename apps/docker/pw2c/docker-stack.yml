@@ -5,9 +5,9 @@ services:
     image: pgvector/pgvector:pg16
     command: ['postgres', '-c', 'shared_preload_libraries=pg_stat_statements']
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-omnia}
-      POSTGRES_USER: ${POSTGRES_USER:-omnia_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .Env da stack}
+      POSTGRES_DB: '${POSTGRES_DB:-omnia}'
+      POSTGRES_USER: '${POSTGRES_USER:-omnia_user}'
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}'
     volumes:
       - omnia_postgres_data:/var/lib/postgresql/data
     networks:
@@ -17,7 +17,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 30s
+      start_period: 60s
+    stop_grace_period: 60s
     deploy:
       mode: replicated
       replicas: 1
@@ -26,14 +27,55 @@ services:
           - node.hostname == compute01
       restart_policy:
         condition: any
-        delay: 5s
+        delay: 10s
+        window: 120s
       update_config:
         parallelism: 1
         order: stop-first
+        monitor: 90s
+        failure_action: pause
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 90s
         failure_action: pause
 
   core:
-    image: ${OMNIA_CORE_IMAGE:-registry.cloud.grupopw2c.com.br/chat-core:latest}
+    image: '${OMNIA_CORE_IMAGE:-registry.cloud.grupopw2c.com.br/chat-core:latest}'
+    environment:
+      POSTGRES_USER: '${POSTGRES_USER:-omnia_user}'
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}'
+      POSTGRES_DB: '${POSTGRES_DB:-omnia}'
+      DATABASE_URL: 'postgresql://${POSTGRES_USER:-omnia_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@projeto-itia-2_postgres:5432/${POSTGRES_DB:-omnia}'
+      CORE_PORT: '3000'
+      SESSION_SECRET: '${SESSION_SECRET:?defina SESSION_SECRET}'
+      AI_PROVIDER: '${AI_PROVIDER:-nvidia}'
+      NVIDIA_API_KEY: '${NVIDIA_API_KEY:-}'
+      NVIDIA_MODEL: '${NVIDIA_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}'
+      NVIDIA_BASE_URL: '${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}'
+      NVIDIA_TIMEOUT_MS: '${NVIDIA_TIMEOUT_MS:-300000}'
+      NVIDIA_MAX_TOKENS: '${NVIDIA_MAX_TOKENS:-4000}'
+      NVIDIA_CONTEXT_WINDOW_TOKENS: '${NVIDIA_CONTEXT_WINDOW_TOKENS:?defina NVIDIA_CONTEXT_WINDOW_TOKENS}'
+      NVIDIA_MAX_INPUT_TOKENS: '${NVIDIA_MAX_INPUT_TOKENS:?defina NVIDIA_MAX_INPUT_TOKENS}'
+      NVIDIA_MAX_OUTPUT_TOKENS: '${NVIDIA_MAX_OUTPUT_TOKENS:?defina NVIDIA_MAX_OUTPUT_TOKENS}'
+      NVIDIA_TOKEN_BUDGET_METHOD: '${NVIDIA_TOKEN_BUDGET_METHOD:?defina NVIDIA_TOKEN_BUDGET_METHOD}'
+      NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS: '${NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS:?defina NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS}'
+      NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: '${NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS:?defina NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS}'
+      NVIDIA_REASONING_MODE: '${NVIDIA_REASONING_MODE:?defina NVIDIA_REASONING_MODE}'
+      NVIDIA_REASONING_BUDGET_TOKENS: '${NVIDIA_REASONING_BUDGET_TOKENS:-0}'
+      NVIDIA_MAX_REASONING_TOKENS: '${NVIDIA_MAX_REASONING_TOKENS:-}'
+      NVIDIA_REASONING_ACCOUNTING: '${NVIDIA_REASONING_ACCOUNTING:-}'
+      AI_IGNORE_CONFIG: '${AI_IGNORE_CONFIG:-1}'
+      AI_NO_SUGGESTIONS: '${AI_NO_SUGGESTIONS:-1}'
+      CORS_ORIGINS: '${CORS_ORIGINS:-}'
+      KNOWLEDGE_BASE_ID_DEFAULT: '${KNOWLEDGE_BASE_ID_DEFAULT:-}'
+      NVIDIA_EMBEDDING_BASE_URL: '${NVIDIA_EMBEDDING_BASE_URL:-https://integrate.api.nvidia.com/v1}'
+      NVIDIA_EMBEDDING_MODEL: '${NVIDIA_EMBEDDING_MODEL:-nvidia/nemotron-3.5-embed-1b}'
+      EMBEDDING_PROTECTION_HMAC_KEY: '${EMBEDDING_PROTECTION_HMAC_KEY:-}'
+      EMBEDDING_PROTECTION_AUDIT_ENABLED: '${EMBEDDING_PROTECTION_AUDIT_ENABLED:-false}'
+      EMBEDDING_PROTECTION_BLOCK_ON_SENSITIVE: '${EMBEDDING_PROTECTION_BLOCK_ON_SENSITIVE:-false}'
+    networks:
+      - omnia_net
     healthcheck:
       test:
         [
@@ -43,60 +85,32 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 90s
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-omnia_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .Env da stack}
-      POSTGRES_DB: ${POSTGRES_DB:-omnia}
-      # Use o nome completo do servico Swarm para evitar o alias compartilhado postgres.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-omnia_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .Env da stack}@${OMNIA_POSTGRES_HOST:-projeto-itia-2_postgres}:5432/${POSTGRES_DB:-omnia}
-      CORE_PORT: '3000'
-      SESSION_SECRET: ${SESSION_SECRET:?defina SESSION_SECRET nas variáveis da stack do Portainer}
-      AI_PROVIDER: ${AI_PROVIDER:-nvidia}
-      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
-      NVIDIA_MODEL: ${NVIDIA_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}
-      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
-      NVIDIA_TIMEOUT_MS: ${NVIDIA_TIMEOUT_MS:-300000}
-      NVIDIA_MAX_TOKENS: ${NVIDIA_MAX_TOKENS:-4000}
-      # Limites do endpoint no Portainer. Consulte nvidia.env.example.
-      NVIDIA_CONTEXT_WINDOW_TOKENS: ${NVIDIA_CONTEXT_WINDOW_TOKENS:-}
-      NVIDIA_MAX_INPUT_TOKENS: ${NVIDIA_MAX_INPUT_TOKENS:-}
-      NVIDIA_MAX_OUTPUT_TOKENS: ${NVIDIA_MAX_OUTPUT_TOKENS:-}
-      NVIDIA_TOKEN_BUDGET_METHOD: ${NVIDIA_TOKEN_BUDGET_METHOD:-}
-      NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS: ${NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS:-}
-      NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: ${NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS:-}
-      NVIDIA_REASONING_MODE: ${NVIDIA_REASONING_MODE:-}
-      NVIDIA_REASONING_BUDGET_TOKENS: ${NVIDIA_REASONING_BUDGET_TOKENS:-0}
-      NVIDIA_MAX_REASONING_TOKENS: ${NVIDIA_MAX_REASONING_TOKENS:-}
-      NVIDIA_REASONING_ACCOUNTING: ${NVIDIA_REASONING_ACCOUNTING:-}
-      AI_IGNORE_CONFIG: ${AI_IGNORE_CONFIG:-1}
-      AI_NO_SUGGESTIONS: ${AI_NO_SUGGESTIONS:-1}
-      CORS_ORIGINS: ${CORS_ORIGINS:-}
-      KNOWLEDGE_BASE_ID_DEFAULT: ${KNOWLEDGE_BASE_ID_DEFAULT:-}
-      NVIDIA_EMBEDDING_BASE_URL: ${NVIDIA_EMBEDDING_BASE_URL:-https://integrate.api.nvidia.com/v1}
-      NVIDIA_EMBEDDING_MODEL: ${NVIDIA_EMBEDDING_MODEL:-nvidia/nemotron-3.5-embed-1b}
-      EMBEDDING_PROTECTION_HMAC_KEY: ${EMBEDDING_PROTECTION_HMAC_KEY:-}
-      EMBEDDING_PROTECTION_AUDIT_ENABLED: ${EMBEDDING_PROTECTION_AUDIT_ENABLED:-false}
-      EMBEDDING_PROTECTION_BLOCK_ON_SENSITIVE: ${EMBEDDING_PROTECTION_BLOCK_ON_SENSITIVE:-false}
-    networks:
-      - omnia_net
+      start_period: 120s
+    stop_grace_period: 30s
     deploy:
       mode: replicated
       replicas: 1
       placement:
         constraints:
           - node.hostname == compute01
+      restart_policy:
+        condition: any
+        delay: 10s
+        window: 120s
       update_config:
         parallelism: 1
         delay: 10s
-        order: start-first
+        order: stop-first
+        monitor: 180s
         failure_action: rollback
-      restart_policy:
-        condition: any
-        delay: 5s
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 180s
+        failure_action: pause
 
   web:
-    image: ${OMNIA_WEB_IMAGE:-registry.cloud.grupopw2c.com.br/chat-web:latest}
+    image: '${OMNIA_WEB_IMAGE:-registry.cloud.grupopw2c.com.br/chat-web:latest}'
     ports:
       - target: 8080
         published: ${OMNIA_WEB_PORT:-8080}
@@ -104,25 +118,43 @@ services:
         mode: host
     networks:
       - omnia_net
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget --quiet --tries=1 --spider http://127.0.0.1:8080/ || exit 1',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    stop_grace_period: 30s
     deploy:
       mode: replicated
       replicas: 1
       placement:
         constraints:
           - node.hostname == compute01
+      restart_policy:
+        condition: any
+        delay: 10s
+        window: 60s
       update_config:
         parallelism: 1
         delay: 10s
-        # A tarefa anterior precisa liberar a porta host no compute01.
         order: stop-first
+        monitor: 90s
         failure_action: rollback
-      restart_policy:
-        condition: any
-        delay: 5s
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+        monitor: 90s
+        failure_action: pause
 
 volumes:
   omnia_postgres_data:
 
 networks:
   omnia_net:
-    driver: overlay
+    external: true
+    name: saudehd_network
