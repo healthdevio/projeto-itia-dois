@@ -146,6 +146,81 @@
   }
 }
 
+/* Mantém o layout desktop do widget quando o chat roda em um iframe de 380px. */
+[data-embed-layout='desktop'] header > div {
+  padding: 0.75rem 1rem;
+}
+
+[data-embed-layout='desktop'] header h1 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+[data-embed-layout='desktop'] header button[aria-label='Fechar chat Omnia'] {
+  display: none;
+}
+
+[data-embed-layout='desktop'] header button[aria-label='Expandir chat'],
+[data-embed-layout='desktop'] header button[aria-label='Minimizar chat'] {
+  display: inline-flex;
+}
+
+[data-embed-layout='desktop'] textarea {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* Efeitos `xl:` do widget original dentro do iframe de 380/600px. */
+[data-embed-layout='desktop']
+  section:not([class*='md:max-h-[600px]'])
+  div[class*='xl:hidden'] {
+  display: none;
+}
+
+[data-embed-layout='desktop'] [class*='xl:block'] {
+  display: block;
+}
+
+[data-embed-layout='desktop']
+  section[class*='md:max-h-[600px]']
+  div[class*='xl:flex-row'] {
+  flex-direction: row;
+}
+
+[data-embed-layout='desktop']
+  section[class*='md:max-h-[600px]']
+  button[class*='xl:hidden'] {
+  display: none;
+}
+
+[data-embed-layout='desktop'] aside[class*='xl:block'] {
+  height: 100%;
+  width: 40%;
+  max-width: 12rem;
+  flex: none;
+  border-left: 1px solid var(--sidebar-border);
+  padding: 0.75rem;
+}
+
+[data-embed-layout='desktop'] section[class*='md:max-h-[600px]'] h2 {
+  margin-bottom: 0.5rem;
+}
+
+[data-embed-layout='desktop'] section[aria-label='Sugestões'] {
+  padding: 0.5rem 0.75rem;
+}
+
+[data-embed-layout='desktop'] section[aria-label='Sugestões'] ul {
+  gap: 0.5rem;
+}
+
+[data-embed-layout='desktop'] section[aria-label='Sugestões'] ul button {
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

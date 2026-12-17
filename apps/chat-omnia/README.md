@@ -87,6 +87,27 @@ silenciosa. O histórico exibe até 20 conversas anteriores vindas de
 `GET /api/conversations/current`; `HistoryItem` é informativo e não reabre
 conversa encerrada, pois não há rota para buscar uma conversa por ID.
 
+## Embed em outros sites
+
+A interface pode ser incorporada via iframe. O loader `public/embed.js` injeta
+um botão flutuante, carrega o CSS da casca externa `public/embed-widget.css`
+(botão e moldura do iframe, espelhando o widget original) e abre a interface —
+sem alterações visuais nos componentes internos — em um iframe sob demanda:
+
+```html
+<script
+  src="https://chat.suaempresa.com/embed.js"
+  data-position="bottom-right"
+  data-theme="light"
+  defer
+></script>
+```
+
+`?embed=1` abre o chat e esconde o botão interno; ao fechar, o app envia
+`{ type: 'omnia:close' }` para a página hospedeira. O Nginx já envia
+`frame-ancestors` e encaminha `/api` na mesma origem. Detalhes, atributos e
+cuidados de segurança em [`docs/interface/embed.md`](../../docs/interface/embed.md).
+
 ## Comandos
 
 | Comando             | O que faz                    |
@@ -125,6 +146,7 @@ Detalhamento em [`docs/ci_cd/deploy.md`](../../docs/ci_cd/deploy.md).
 | Documento                                                                                                                                                                   | Assunto                            |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | [estrutura_componentes.md](../../docs/interface/estrutura_componentes.md)                                                                                                   | Os componentes e o que cada um faz |
+| [embed.md](../../docs/interface/embed.md)                                                                                                                                   | Incorporação via iframe             |
 | [ExpandedChat.md](../../docs/interface/ExpandedChat.md)                                                                                                                     | A janela expandida                 |
 | [MiniChat.md](../../docs/interface/MiniChat.md)                                                                                                                             | A janela compacta                  |
 | [FloatingChatButton.md](../../docs/interface/FloatingChatButton.md)                                                                                                         | O botão que abre o chat            |

@@ -15,7 +15,7 @@
 | Entender a busca por similaridade                                  | [Busca por similaridade na camada Knowledge](backend/knowledge-similarity-search.md)                                                    |
 | Entender o fluxo RAG                                               | [Fluxo RAG na camada Knowledge](backend/knowledge-rag-flow.md)                                                                          |
 | Consultar as tasks Omnia IA [14–24]                                | [Relatório de implementação](omnia-ai/tasks-ia-14-24.md)                                                                                |
-| Entender a interface                                               | [Documentação da interface](interface/README.md)                                                                                        |
+| Entender a interface                                               | [Documentação da interface](interface/README.md) e [embed em outros sites](interface/embed.md)                                          |
 | Entender a integração local com IA NVIDIA                          | [Integração local da IA](ia-frankstein/README.md)                                                                                       |
 | Entender Docker, Swarm e Portainer                                 | [Guia Docker e Portainer](estrutura/docker.md), [operação](ci_cd/operacao.md) e [ambientes](estrutura/ambientes.md)                     |
 | Consultar as correções do projeto e arquivos de ambiente removidos | [Correções do projeto e remoção de arquivos de exemplo](chore-correcoes-projeto-env-examples/README.md)                                 |
