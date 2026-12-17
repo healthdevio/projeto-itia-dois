@@ -87,4 +87,4 @@ O processo de migração da camada HTTP de Hono para NestJS (causas, mudanças,
 verificação e rollback) está em
 [refatoracao-hono-para-nest.md](refatoracao-hono-para-nest.md).
 
-> **Estado temporário:** todas as rotas da API estão públicas e usam a identidade compartilhada `anonymous`. Restrinja o acesso à API até implementar a nova autenticação.
+> **Identidade:** as rotas não exigem autenticação de conta. O Core atribui um ID pseudônimo individual por cookie de sessão assinado; isso não substitui autenticação de usuários nem fornece identidade/escopo de tenant.

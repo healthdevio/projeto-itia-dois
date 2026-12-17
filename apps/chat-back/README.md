@@ -92,10 +92,10 @@ As respostas usam o envelope `{ success: true, data }` ou
 
 ## Identidade
 
-A autenticação foi removida temporariamente. Todas as rotas `/api/*` são
-públicas e usam a identidade compartilhada `anonymous`. Isso faz com que todos
-os clientes compartilhem conversas, mensagens e sugestões. Não exponha o Core à
-internet até implementar o novo mecanismo de autenticação.
+As rotas `/api/*` não exigem autenticação de conta. O Core emite um ID pseudônimo
+individual por cookie `omnia_sid` assinado e usa esse ID para separar conversas,
+mensagens e sugestões. O cookie não autentica uma conta nem fornece identidade
+ou escopo de tenant; não trate a sessão pseudônima como autorização de negócio.
 
 ## Banco e migrations
 
