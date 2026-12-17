@@ -72,6 +72,6 @@ flutuante e cria o iframe sob demanda na primeira abertura.
   esse fluxo.
 - O site hospedeiro também precisa permitir o script, o CSS do widget e o iframe
   na própria CSP (`script-src`, `style-src` e `frame-src` para a origem do chat).
-- As rotas `/api/*` continuam usando a identidade anônima compartilhada. Para uso
+- As rotas `/api/*` continuam usando a sessão pseudônima individual. Para uso
   público multi-tenant, ainda é necessário implementar identidade/tenant e rate
   limiting.

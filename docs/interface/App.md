@@ -24,8 +24,7 @@ mensagem anterior pode já ter sido registrada.
 As callbacks verificam se o `AbortController` ainda é o ativo antes de atualizar
 estado, evitando que eventos de uma solicitação antiga atinjam uma operação mais
 recente. A solicitação é abortada ao fechar o chat, iniciar nova conversa ou
-desmontar o App. O painel resume conversas anteriores, mas não permite
-selecioná-las porque o backend não oferece rota de reabertura por ID.
+desmontar o App. O painel permite selecionar uma conversa carregada. A seleção interrompe o envio e exibe as mensagens em memória, sem reabrir a conversa no servidor.
 
 ## Compatibilidade e limitações
 
@@ -33,9 +32,9 @@ Os hooks continuam usando REST para carregar conversa, histórico, sugestões e
 criar nova conversa. O `ChatDataSource.sendMessage` REST também permanece
 disponível; o fluxo de geração da interface usa `sendMessageStreaming`.
 
-Quando `VITE_API_BASE_URL` está ausente, a fonte mock emite eventos locais. Com
+Sem URL, o Vite em desenvolvimento usa REST/SSE via proxy em `/` e o build usa mock. `VITE_CHAT_DATA_SOURCE=mock` força o mock mesmo com URL. Com
 URL configurada, o adaptador abre o endpoint SSE e submete o POST correspondente.
-O backend atual usa identidade `anonymous` e não há login ativo no frontend.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 O contrato SSE não contém resposta completa no evento terminal. O App depende
 dos deltas e não pode recuperar texto de um provider que conclua sem emitir

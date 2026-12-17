@@ -4,11 +4,11 @@
 
 `createChatDataSource()` escolhe a fonte usada pelos hooks e pelo envio:
 
-- sem `VITE_API_BASE_URL`, usa `mockChatDataSource` com fixtures em memória;
+- Sem URL, o Vite em desenvolvimento usa REST/SSE via proxy em `/` e o build usa mock. `VITE_CHAT_DATA_SOURCE=mock` força o mock mesmo com URL.
 - com `VITE_API_BASE_URL`, cria `RestChatDataSource` e usa `fetch` nas rotas
   `/api/...`.
 
-O backend atual injeta a identidade anônima compartilhada. O adaptador não
+O backend atual injeta a sessão pseudônima individual. O adaptador não
 envia token Bearer e o frontend não possui fluxo de login OIDC. Não há token
 transmitido na URL.
 
@@ -63,7 +63,7 @@ representa uma conexão real com o backend ou com a IA.
 
 ## Limites
 
-- O endpoint backend usa identidade anônima compartilhada; autenticação de
+- O endpoint backend usa sessão pseudônima individual; autenticação de
   usuário ainda não está implementada.
 - O contrato SSE não define cursor ou recuperação após desconexão. O frontend
   não reconecta nem reenvia automaticamente uma mensagem interrompida.
@@ -72,11 +72,9 @@ representa uma conexão real com o backend ou com a IA.
   da geração.
 - `message.completed` não contém o texto final; o consumidor depende de deltas.
   Um provider que não gere deltas pode concluir sem conteúdo reconstruível.
-- A interface pública de streaming da Omnia IA ainda não está integrada no
-  backend, conforme a pendência descrita em
-  [Task 24](../backend/task-24-ciclo-processamento-sse.md).
-- Feedback continua somente visual e o painel de histórico não seleciona nem
-  reabre conversas.
+- O Core transmite deltas do provider. Veja o [contrato](../backend/api.md).
+- Feedback é local. O painel permite selecionar uma conversa carregada. A seleção interrompe o envio e exibe as mensagens em memória, sem reabrir a conversa no servidor.
+
 - `npm test` usa `node:test` e o suporte de TypeScript do Node 26; não depende
   de `tsx`. Os testes SSE simulam a rede e rodam no CI. `tsconfig.test.json`
   acrescenta testes ao typecheck, enquanto build do Vite não inclui `test/`.

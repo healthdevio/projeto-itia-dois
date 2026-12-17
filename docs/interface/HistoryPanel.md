@@ -17,17 +17,15 @@ um botão; no expandido, aparece ao lado das mensagens.
 
 - O controle de abrir/recolher é um botão nativo com `aria-expanded` e
   `aria-controls`.
-- A lista usa `<ol>` e cada `HistoryItem` é um resumo informativo, não um botão.
+- A lista usa `<ol>` e cada `HistoryItem` com onSelect inclui botão.
 - Carregamento usa `role="status"`; falha usa `role="alert"` e botão de recarga.
 - Texto e prévia vindos do backend são renderizados como texto.
 
 ## Limite do contrato
 
-O backend não oferece rota para buscar ou reabrir conversa anterior por ID. O
-frontend exibe resumos, mas não permite selecioná-los. `POST
+O backend não oferece rota para buscar ou reabrir conversa anterior por ID. O painel permite selecionar uma conversa carregada. A seleção interrompe o envio e exibe as mensagens em memória, sem reabrir a conversa no servidor. `POST
 /api/conversations/rotate` já é usado pelo botão "Nova conversa" no cabeçalho.
 Stories usam fixtures sintéticas e não fazem requests.
 
-A autenticação está desativada no backend; as chamadas compartilham a identidade
-`anonymous`. A validação visual e de acessibilidade no navegador continua
+A sessão é individual e assinada. A validação visual e de acessibilidade no navegador continua
 pendente na interface. Consulte [task-25.md](../tasks-frontend/task-25.md).
