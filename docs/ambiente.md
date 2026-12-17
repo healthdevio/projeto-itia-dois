@@ -65,6 +65,7 @@ Substitua P por NVIDIA ou OPENAI em cada linha. Os limites verificados são exig
 | Nome                                                          | Comportamento                                                                                                               |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | HOST_CONTEXT_ENABLED, HOST_ADAPTER                            | Leitura com 1. Adaptador none por padrão, unconfigured equivalente ou http. Ativo sem adaptador falha.                      |
+| HOST_GATEWAY_ID, HOST_GATEWAY_KEY | Par opcional. Ativa [acesso exclusivo do backend Host](backend/HostIntegration.md#identidade-e-confiança). Chave secreta própria de 32 a 256 caracteres ASCII visíveis. |
 | HOST_HTTP_BASE_URL, HOST_HTTP_API_KEY                         | http exige URL absoluta e bearer **secreto**, mínimo 32 caracteres em produção. Use somente origem, caminhos são absolutos. |
 | HOST_HTTP_ALLOW_INSECURE                                      | Desligado. 1 permite HTTP remoto fora de produção. Evite.                                                                   |
 | HOST_HTTP_MAX_RESPONSE_BYTES                                  | 32768 no transporte, separado da validação lógica                                                                           |
