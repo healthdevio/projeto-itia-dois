@@ -242,6 +242,9 @@ export async function resolveConfiguredProvider(
         : primary.describe();
     },
     respond: (request) => router.respond(request),
+    ...(primary.createToolCall
+      ? { createToolCall: (request) => primary.createToolCall!(request) }
+      : {}),
   };
 }
 

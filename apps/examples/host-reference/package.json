@@ -1,0 +1,8 @@
+{
+  "name": "@projeto-chat-omnia/host-reference",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

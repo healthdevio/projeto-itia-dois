@@ -64,6 +64,12 @@ flutuante e cria o iframe sob demanda na primeira abertura.
 - O Nginx envia `Content-Security-Policy: frame-ancestors *`, permitindo qualquer
   domínio. Troque `*` pela lista de domínios autorizados antes de expor o
   widget.
+- Em iframes de outro domínio o cookie de sessão `omnia_sid` é de terceiros. O
+  proxy `/api` do Nginx reescreve o cookie para `SameSite=None; Secure`
+  (`proxy_cookie_flags`), para que a abertura do SSE, o envio da mensagem e as
+  demais chamadas compartilhem a mesma sessão. O chat precisa ser servido por
+  HTTPS; navegadores com bloqueio total de cookies de terceiros ainda impedem
+  esse fluxo.
 - O site hospedeiro também precisa permitir o script, o CSS do widget e o iframe
   na própria CSP (`script-src`, `style-src` e `frame-src` para a origem do chat).
 - As rotas `/api/*` continuam usando a identidade anônima compartilhada. Para uso
