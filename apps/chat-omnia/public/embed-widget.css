@@ -8,12 +8,7 @@
 
 .omnia-widget-theme-light {
   color-scheme: light;
-  --omnia-widget-gradient: linear-gradient(
-    135deg,
-    #7c3aed 0%,
-    #2563eb 52%,
-    #0d9488 100%
-  );
+  --omnia-widget-surface: #2563eb;
   --omnia-widget-background: #f8faff;
   --omnia-widget-border: #cbd5e1;
   --omnia-widget-ring: #2563eb;
@@ -21,14 +16,9 @@
 
 .omnia-widget-theme-dark {
   color-scheme: dark;
-  --omnia-widget-gradient: linear-gradient(
-    135deg,
-    #6d28d9 0%,
-    #1d4ed8 52%,
-    #0f766e 100%
-  );
-  --omnia-widget-background: #060b19;
-  --omnia-widget-border: rgba(148, 163, 184, 0.18);
+  --omnia-widget-surface: #2563eb;
+  --omnia-widget-background: #141416;
+  --omnia-widget-border: #323237;
   --omnia-widget-ring: #3b82f6;
 }
 
@@ -40,13 +30,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 3rem;
   height: 3rem;
   padding: 0;
-  border: 0;
+  border: 1px solid rgba(29, 78, 216, 0.4);
   border-radius: 9999px;
-  background-color: transparent;
-  background-image: var(--omnia-widget-gradient);
+  background-color: var(--omnia-widget-surface);
   color: #ffffff;
   cursor: pointer;
   box-shadow:
@@ -99,6 +89,7 @@
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
+  box-sizing: border-box;
   border: 0;
   border-radius: 0;
   background-color: var(--omnia-widget-background);

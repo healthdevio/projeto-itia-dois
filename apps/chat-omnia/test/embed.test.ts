@@ -274,9 +274,11 @@ describe('loader embed.js', () => {
     );
 
     for (const token of [
-      '--omnia-widget-gradient',
-      '#7c3aed',
-      '#6d28d9',
+      '--omnia-widget-surface',
+      '#2563eb',
+      '#141416',
+      '#323237',
+      'border: 1px solid rgba(29, 78, 216, 0.4)',
       '.omnia-widget-launcher',
       'width: 3rem',
       'height: 3rem',
@@ -290,13 +292,14 @@ describe('loader embed.js', () => {
     ]) {
       assert.ok(css.includes(token), `CSS sem ${token}`);
     }
+    assert.doesNotMatch(css, /gradient/);
     assert.doesNotMatch(css, /omnia-widget-header/);
   });
 
-  it('mantém os estilos originais do app (como em develop)', async () => {
+  it('mantém os estilos originais do app e o embed sincronizado com develop', async () => {
     const read = (relative: string) =>
       readFile(new URL(relative, import.meta.url), 'utf8');
-    const [button, miniChat, expandedChat, header, indexCss, indexHtml] =
+    const [button, miniChat, expandedChat, header, indexCss, indexHtml, css] =
       await Promise.all([
         read('../src/interface/chat/FloatingChatButton.tsx'),
         read('../src/interface/chat/MiniChat.tsx'),
@@ -304,13 +307,19 @@ describe('loader embed.js', () => {
         read('../src/interface/components/ChatHeader.tsx'),
         read('../src/index.css'),
         read('../index.html'),
+        read('../public/embed-widget.css'),
       ]);
 
-    // Botão e cabeçalho originais usam o token de gradiente do app.
-    assert.match(button, /var\(--widget-gradient\)/);
+    // Botão e cabeçalho originais usam azul sólido, sem degradê.
+    const buttonSurface = button.match(/bg-\[(#[0-9a-f]{6})\]/)?.[1];
+    assert.ok(buttonSurface);
+    assert.match(button, /border-blue-700\/40/);
     assert.match(button, /size-12/);
     assert.match(button, /hidden md:inline-flex/);
-    assert.match(header, /var\(--widget-gradient\)/);
+    assert.doesNotMatch(button, /gradient/);
+    assert.equal(header.match(/bg-\[(#[0-9a-f]{6})\]/)?.[1], buttonSurface);
+    assert.match(header, /border-blue-700\/40/);
+    assert.doesNotMatch(header, /gradient/);
 
     // Painéis originais mantêm as classes responsivas do widget.
     assert.match(miniChat, /md:w-\[min\(380px,calc\(100vw-2rem\)\)\]/);
@@ -318,8 +327,43 @@ describe('loader embed.js', () => {
     assert.match(expandedChat, /md:max-h-\[600px\]/);
     assert.match(expandedChat, /md:w-\[min\(600px,calc\(100vw-2rem\)\)\]/);
 
-    // O token existe nos dois temas; o fork embed só adiciona overrides.
-    assert.equal(indexCss.match(/--widget-gradient:/g)?.length, 2);
+    // Tokens do app não têm mais gradiente e existem nos dois temas.
+    assert.doesNotMatch(indexCss, /--widget-gradient/);
+    assert.equal(
+      indexCss.match(new RegExp(`--widget-surface: ${buttonSurface};`, 'g'))
+        ?.length,
+      2,
+    );
+
+    // A casca externa acompanha os tokens do app nos temas claro e escuro.
+    const lightBlock = indexCss.slice(
+      indexCss.indexOf(':root {'),
+      indexCss.indexOf('.dark {'),
+    );
+    const darkBlock = indexCss.slice(
+      indexCss.indexOf('.dark {'),
+      indexCss.indexOf('@layer base'),
+    );
+    const cssVar = (block: string, name: string) =>
+      block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim();
+    const lightBackground = cssVar(lightBlock, '--background');
+    const darkBackground = cssVar(darkBlock, '--background');
+    const lightBorder = cssVar(lightBlock, '--border');
+    const darkBorder = cssVar(darkBlock, '--border');
+    const darkRing = cssVar(darkBlock, '--ring');
+    assert.ok(lightBackground);
+    assert.ok(darkBackground);
+    assert.ok(lightBorder);
+    assert.ok(darkBorder);
+    assert.ok(darkRing);
+    assert.ok(css.includes(`--omnia-widget-surface: ${buttonSurface}`));
+    assert.ok(css.includes(`--omnia-widget-background: ${lightBackground}`));
+    assert.ok(css.includes(`--omnia-widget-background: ${darkBackground}`));
+    assert.ok(css.includes(`--omnia-widget-border: ${lightBorder}`));
+    assert.ok(css.includes(`--omnia-widget-border: ${darkBorder}`));
+    assert.ok(css.includes(`--omnia-widget-ring: ${darkRing}`));
+
+    // O fork embed só adiciona overrides de layout em index.css.
     assert.match(indexCss, /\[data-embed-layout='desktop'\]/);
     assert.match(indexCss, /\[class\*='xl:hidden'\]/);
     assert.match(indexCss, /\[class\*='xl:flex-row'\]/);
