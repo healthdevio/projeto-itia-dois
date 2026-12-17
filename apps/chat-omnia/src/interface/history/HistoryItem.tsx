@@ -21,12 +21,15 @@ function HistoryItem({
   const content = (
     <article aria-label="Conversa anterior" className="text-left">
       {updatedAt ? (
-        <time dateTime={conversation.updated_at} className="font-medium">
+        <time
+          dateTime={conversation.updated_at}
+          className="block truncate text-xs font-medium"
+        >
           {updatedAt}
         </time>
       ) : null}
       {createdAt && createdAt !== updatedAt ? (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="truncate text-[11px] text-muted-foreground">
           Criada em {createdAt}
         </p>
       ) : null}
@@ -34,7 +37,7 @@ function HistoryItem({
         {count === 1 ? '1 mensagem' : `${count} mensagens`}
       </p>
       {lastMessage ? (
-        <p className="mt-1 line-clamp-2 text-muted-foreground">
+        <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">
           {lastMessage.role === 'user'
             ? 'Você: '
             : lastMessage.role === 'assistant'
@@ -48,10 +51,10 @@ function HistoryItem({
 
   return (
     <li
-      className={`rounded-md border text-xs transition-colors ${
+      className={`rounded-lg border p-2.5 text-xs transition-colors ${
         isSelected
           ? 'border-primary bg-sidebar-accent text-sidebar-accent-foreground'
-          : 'border-sidebar-border bg-[var(--surface-elevated)] text-sidebar-foreground hover:bg-sidebar-accent/70'
+          : 'border-sidebar-border bg-surface-elevated text-sidebar-foreground hover:bg-sidebar-accent/70'
       }`}
     >
       {onSelect ? (
@@ -59,12 +62,12 @@ function HistoryItem({
           type="button"
           onClick={() => onSelect(conversation.id)}
           aria-current={isSelected ? 'true' : undefined}
-          className="w-full p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {content}
         </button>
       ) : (
-        <div className="p-2">{content}</div>
+        <div>{content}</div>
       )}
     </li>
   );

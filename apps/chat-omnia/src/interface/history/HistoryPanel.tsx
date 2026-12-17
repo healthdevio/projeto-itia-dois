@@ -46,10 +46,10 @@ function HistoryPanel({
       <aside
         id={panelId}
         aria-label="Histórico de conversas"
-        className={`${isOpen ? 'block min-h-0 flex-1' : 'hidden'} w-full overflow-y-auto bg-sidebar p-2 text-sidebar-foreground xl:block xl:h-full xl:w-2/5 xl:max-w-48 xl:flex-none xl:border-l xl:border-sidebar-border xl:p-3`}
+        className={`${isOpen ? 'flex min-h-0 flex-1 flex-col' : 'hidden'} w-full overflow-y-auto bg-sidebar p-3 text-sidebar-foreground`}
       >
         {data.status === 'loading' ? (
-          <div role="status" className="flex items-center justify-center">
+          <div role="status" className="flex items-center justify-center py-4">
             <span className="sr-only">Carregando histórico.</span>
             <LoadingIndicator />
           </div>
@@ -61,7 +61,7 @@ function HistoryPanel({
             <button
               type="button"
               onClick={onRetry}
-              className="min-h-9 rounded border border-border bg-[var(--surface-elevated)] px-3 text-xs text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-9 rounded border border-border bg-surface-elevated px-3 text-xs text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               Tentar novamente
             </button>
@@ -72,7 +72,7 @@ function HistoryPanel({
           </p>
         ) : (
           <>
-            <h2 className="mb-1 text-xs font-semibold text-sidebar-foreground xl:mb-2">
+            <h2 className="mb-2 text-xs font-semibold text-sidebar-foreground">
               Histórico
             </h2>
             <ol className="flex flex-col gap-2">

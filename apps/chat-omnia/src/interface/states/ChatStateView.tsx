@@ -1,3 +1,4 @@
+import StatusBadge from '../components/StatusBadge';
 import LoadingIndicator from '../components/LoadingIndicator';
 import type { ChatViewState } from '../../types/chat-contracts';
 
@@ -21,9 +22,7 @@ function ChatStateView({
 }: ChatStateViewProps) {
   const comHistorico = mensagensCount > 0;
 
-  if (state === 'greeting' && comHistorico) {
-    return null;
-  }
+  if (state === 'greeting' && comHistorico) return null;
   if (state === 'idle' || state === 'success' || state === 'cancelled') {
     return null;
   }
@@ -35,6 +34,7 @@ function ChatStateView({
   if (state === 'greeting') {
     return (
       <div className={`${classes} flex-col gap-1 text-center`}>
+        <StatusBadge />
         <p className="text-sm font-semibold text-foreground">
           Olá, como posso ajudar hoje?
         </p>
@@ -74,7 +74,7 @@ function ChatStateView({
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-11 rounded-md border border-border bg-[var(--surface-elevated)] px-4 py-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="min-h-11 rounded-md border border-border bg-surface-elevated px-4 py-2 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Tentar novamente
         </button>
