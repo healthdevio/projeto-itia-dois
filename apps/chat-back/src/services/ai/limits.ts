@@ -67,6 +67,7 @@ export function assertDeploymentContextBudget(
   prefix: string,
   requestedOutputTokens: number,
   reasoningTransport: ReasoningTransport = 'unsupported',
+  additionalInput = '',
 ): DeploymentContextBudget {
   const requiredNames = [
     `${prefix}_CONTEXT_WINDOW_TOKENS`,
@@ -258,6 +259,7 @@ export function assertDeploymentContextBudget(
   );
   const inputUpperBound =
     payloadBytes +
+    Buffer.byteLength(additionalInput, 'utf8') +
     fixedTemplateOverhead +
     messages.length * perMessageTemplateOverhead;
   if (

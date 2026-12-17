@@ -26,6 +26,7 @@ import {
   buildContext,
   injetarMemoriasNoContexto,
   recuperarMemoriaRelevante,
+  getProvider,
   sendToAI,
   withHostContext,
 } from '../ai/index.js';
@@ -40,7 +41,10 @@ import { HostToolExecutionService } from '../host/host-tool-execution.service.js
 import type { ToolCall } from '../../models/tool-call.js';
 import type { ToolResult } from '../../../../packages/sdk/contracts/resolution.js';
 import { registrarMensagemRecebida } from '../../utils/message-log.js';
-import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
+import type {
+  IAOrchestrator,
+  ToolCallPlanner,
+} from '../../../../packages/omnia-ai/orchestration/index.js';
 import type { RequestIdentity } from '../../middleware/identity.js';
 
 type OnDelta = (delta: string) => void | Promise<void>;
@@ -163,6 +167,7 @@ export class MessageProcessingService {
   private readonly resolveSnapshot: typeof resolverSnapshotKnowledge;
 
   constructor(
+    @Inject(HostContextService)
     private readonly hostContext: HostContextService,
     @Optional()
     deps?: MessageProcessingDependencies,
@@ -185,10 +190,28 @@ export class MessageProcessingService {
       return this.injectedOrchestrator;
     }
     if (!this.orchestratorPromise) {
-      this.orchestratorPromise =
-        import('../../../../packages/omnia-ai/orchestration/index.js').then(
-          (module) => new module.IAOrchestrator(),
-        );
+      this.orchestratorPromise = (async () => {
+        const provider = this.aiProvider ?? (await getProvider());
+        const toolPlanner = provider.createToolCall
+          ? {
+              createToolCall: (
+                input: Parameters<ToolCallPlanner['createToolCall']>[0],
+              ) =>
+                provider.createToolCall!({
+                  message: input.need.goal,
+                  tool: input.tool,
+                  conversationId: input.conversationId,
+                  requestId: input.requestId,
+                  previousMessages: input.previousMessages,
+                  hostContext: input.hostContext,
+                  signal: input.signal,
+                }),
+            }
+          : undefined;
+        const module =
+          await import('../../../../packages/omnia-ai/orchestration/index.js');
+        return new module.IAOrchestrator(toolPlanner);
+      })();
     }
     return this.orchestratorPromise;
   }

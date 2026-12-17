@@ -23,7 +23,10 @@ export interface ToolCallPlanner {
     tool: AvailableTool;
     conversationId: string;
     requestId: string;
-  }): Promise<ToolCallRequest>;
+    previousMessages: AIOrchestrationRequest['previousMessages'];
+    hostContext?: AIOrchestrationRequest['hostContext'];
+    signal?: AbortSignal;
+  }): Promise<ToolCallRequest | undefined>;
 }
 
 /**
@@ -68,7 +71,9 @@ export class IAOrchestrator {
     if (
       decision.capability === 'tool' &&
       decision.toolName &&
-      this.toolPlanner
+      this.toolPlanner &&
+      !request.pendingToolCall &&
+      !request.toolResults?.length
     ) {
       const tool = (request.availableTools ?? []).find(
         (item) => item.name === decision.toolName,
@@ -79,8 +84,12 @@ export class IAOrchestrator {
           tool,
           conversationId: request.conversationId,
           requestId,
+          previousMessages: request.previousMessages,
+          hostContext: request.hostContext,
+          signal: request.signal,
         });
         if (
+          planned &&
           planned.tool_name === tool.name &&
           planned.context.conversation_id === request.conversationId &&
           planned.id.trim() &&

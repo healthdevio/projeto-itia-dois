@@ -51,20 +51,23 @@ export function decideCapability(input: {
       reason: 'A necessidade está ambígua ou vazia.',
     };
   }
+  const normalize = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase();
+  const normalizedGoal = normalize(input.need.goal);
   const asksForTool =
-    /\b(busque|pesquise|consulte|abra|envie|crie|atualize|apague|execute)\b/i.test(
-      input.need.goal,
+    /\b(busque|pesquise|consulte|abra|envie|crie|atualize|apague|execute|explique|mostre|liste|quais|qual|como funciona|como faco|onde encontro)\b/i.test(
+      normalizedGoal,
     );
   if (asksForTool && input.tools.length) {
-    const terms = input.need.goal
-      .toLocaleLowerCase()
-      .split(/\W+/)
-      .filter((term) => term.length > 3);
+    const terms = normalizedGoal.split(/\W+/).filter((term) => term.length > 3);
     const match = input.tools
       .map((tool) => ({
         tool,
         score: terms.filter((term) =>
-          `${tool.name} ${tool.description}`.toLocaleLowerCase().includes(term),
+          normalize(`${tool.name} ${tool.description}`).includes(term),
         ).length,
       }))
       .sort((a, b) => b.score - a.score)[0];
