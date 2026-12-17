@@ -11,12 +11,19 @@ import type {
 import {
   appendAssistantDelta,
   ensureAssistantMessage,
+  removeEmptyAssistantMessage,
   markAssistantMessageIncomplete,
 } from './interface/messages/streamed-message';
 import { useChatData } from './hooks/useChatData';
 import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
+import { useTheme } from './hooks/useTheme';
 import { createChatDataSource } from './transport/createChatDataSource';
+import {
+  EMBED_EXPANDED_MESSAGE,
+  notifyHostClose,
+  readEmbedMode,
+} from './embed/embed-mode';
 import type {
   ChatRequest,
   ChatViewState,
@@ -61,11 +68,15 @@ function createClientId(prefix: string): string {
 }
 
 function App() {
-  const [isOpen, setIsOpen] = useState(false);
+  const [embedMode] = useState(() =>
+    typeof window === 'undefined'
+      ? { enabled: false, theme: null, desktopLayout: false }
+      : readEmbedMode(window.location.search),
+  );
+  const [isOpen, setIsOpen] = useState(embedMode.enabled);
   const [isExpanded, setIsExpanded] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [state, setState] = useState<ChatViewState | null>(null);
-  const [showLoadingIndicator, setShowLoadingIndicator] = useState(false);
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
   const [streamError, setStreamError] = useState<string | undefined>();
@@ -80,6 +91,7 @@ function App() {
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const wasOpenRef = useRef(false);
 
+  const { theme, toggleTheme } = useTheme();
   const chatData = useChatData(chatDataSource);
   const newConversation = useNewConversation(chatDataSource);
   const messageFeedback = useMessageFeedback();
@@ -87,13 +99,13 @@ function App() {
   const currentConversation = activeConversation ?? chatData.activeConversation;
   const currentMessages =
     messages ??
-    (chatData.activeConversation
-      ? chatData.activeConversation.messages.map(toChatMessage)
+    (currentConversation
+      ? currentConversation.messages.map(toChatMessage)
       : []);
   const currentState =
     state ??
-    (chatData.activeConversation
-      ? stateFromConversation(chatData.activeConversation.state)
+    (currentConversation
+      ? stateFromConversation(currentConversation.state)
       : 'greeting');
 
   useEffect(() => {
@@ -110,6 +122,19 @@ function App() {
     }
     wasOpenRef.current = isOpen;
   }, [isOpen, isExpanded]);
+
+  useEffect(() => {
+    if (!embedMode.enabled || isOpen) return;
+    notifyHostClose(window.parent === window ? null : window.parent);
+  }, [embedMode.enabled, isOpen]);
+
+  useEffect(() => {
+    if (!embedMode.enabled || window.parent === window) return;
+    window.parent.postMessage(
+      { type: EMBED_EXPANDED_MESSAGE, expanded: isExpanded },
+      '*',
+    );
+  }, [embedMode.enabled, isExpanded]);
 
   const toggleChat = () => {
     if (isOpen) {
@@ -128,18 +153,15 @@ function App() {
     activeRequestRef.current = null;
     activeMessageRef.current = null;
     if (activeMessage) {
-      setShowLoadingIndicator(false);
       setMessages((previous) =>
-        markAssistantMessageIncomplete(
+        removeEmptyAssistantMessage(
           previous ?? [],
           activeMessage.assistantMessageId,
         ),
       );
-      setState('error');
-      setStreamError(
-        'A resposta foi interrompida. O trecho recebido está incompleto.',
-      );
-      setRetryContent(activeMessage.content);
+      setState('cancelled');
+      setStreamError(undefined);
+      setRetryContent(null);
     }
   };
 
@@ -176,7 +198,6 @@ function App() {
 
     setMessages((prev) => [...(prev ?? currentMessages), userMessage]);
     setState(stateFromConversation('streaming'));
-    setShowLoadingIndicator(true);
     setStreamError(undefined);
     setRetryContent(null);
 
@@ -219,7 +240,6 @@ function App() {
                 : null;
             });
           } else if (event.event === 'message.delta') {
-            setShowLoadingIndicator(false);
             setMessages((prev) =>
               appendAssistantDelta(
                 prev ?? [],
@@ -228,7 +248,6 @@ function App() {
               ),
             );
           } else if (event.event === 'message.error') {
-            setShowLoadingIndicator(false);
             setState(stateFromConversation('error'));
           }
         },
@@ -245,7 +264,6 @@ function App() {
         ),
       );
       setState(stateFromConversation(response.state));
-      setShowLoadingIndicator(false);
       setStreamError(undefined);
       setRetryContent(null);
       chatData.updateSuggestions(response.suggestions);
@@ -256,14 +274,16 @@ function App() {
           : null;
       });
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (
+        abortController.signal.aborted ||
+        (error instanceof Error && error.name === 'AbortError')
+      ) {
         return;
       }
       setMessages((previous) =>
         markAssistantMessageIncomplete(previous ?? [], assistantMessageId),
       );
       setState(stateFromConversation('error'));
-      setShowLoadingIndicator(false);
       setStreamError(
         'Não foi possível concluir a resposta. O trecho recebido está incompleto.',
       );
@@ -293,7 +313,6 @@ function App() {
       setActiveConversation(conversation);
       setMessages([]);
       setState(stateFromConversation(conversation.state));
-      setShowLoadingIndicator(false);
       setStreamError(undefined);
       setRetryContent(null);
       messageFeedback.clear();
@@ -324,8 +343,34 @@ function App() {
     setIsExpanded((prev) => !prev);
   };
 
+  const handleSelectConversation = (conversationId: string) => {
+    if (!conversationId) return;
+
+    interruptActiveRequest();
+
+    const fromHistory =
+      chatData.history.status === 'ready'
+        ? chatData.history.items.find((item) => item.id === conversationId)
+        : undefined;
+
+    const target =
+      fromHistory ??
+      (currentConversation?.id === conversationId
+        ? currentConversation
+        : undefined);
+
+    if (!target) return;
+
+    setActiveConversation(target);
+    setMessages(target.messages.map(toChatMessage));
+    setState(stateFromConversation(target.state));
+    setStreamError(undefined);
+    setRetryContent(null);
+    messageFeedback.clear();
+  };
+
   return (
-    <div>
+    <div data-embed-layout={embedMode.desktopLayout ? 'desktop' : undefined}>
       <div id="chat-panel" hidden={!isOpen}>
         {isOpen ? (
           isExpanded ? (
@@ -339,7 +384,6 @@ function App() {
               messages={currentMessages}
               onSendMessage={onSendMessage}
               state={currentState}
-              showLoadingIndicator={showLoadingIndicator}
               onStopGeneration={interruptActiveRequest}
               errorMessage={streamError}
               onRetry={retryContent === null ? undefined : handleRetry}
@@ -356,6 +400,10 @@ function App() {
               newConversation={newConversationControl}
               feedbackStates={messageFeedback.states}
               onFeedback={messageFeedback.select}
+              selectedConversationId={currentConversation?.id}
+              onSelectConversation={handleSelectConversation}
+              theme={theme}
+              onToggleTheme={toggleTheme}
             />
           ) : (
             <MiniChat
@@ -368,7 +416,6 @@ function App() {
               messages={currentMessages}
               onSendMessage={onSendMessage}
               state={currentState}
-              showLoadingIndicator={showLoadingIndicator}
               onStopGeneration={interruptActiveRequest}
               errorMessage={streamError}
               onRetry={retryContent === null ? undefined : handleRetry}
@@ -385,16 +432,22 @@ function App() {
               newConversation={newConversationControl}
               feedbackStates={messageFeedback.states}
               onFeedback={messageFeedback.select}
+              selectedConversationId={currentConversation?.id}
+              onSelectConversation={handleSelectConversation}
+              theme={theme}
+              onToggleTheme={toggleTheme}
             />
           )
         ) : null}
       </div>
-      <FloatingChatButton
-        ref={launcherRef}
-        isOpen={isOpen}
-        onClick={toggleChat}
-        panelId="chat-panel"
-      />
+      {embedMode.enabled ? null : (
+        <FloatingChatButton
+          ref={launcherRef}
+          isOpen={isOpen}
+          onClick={toggleChat}
+          panelId="chat-panel"
+        />
+      )}
     </div>
   );
 }

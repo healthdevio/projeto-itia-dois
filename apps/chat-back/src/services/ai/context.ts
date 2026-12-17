@@ -1,4 +1,5 @@
 import type { ChatContext } from '../../models/chat-context.js';
+import type { ResolvedMandatoryGuidance } from '../../../../packages/sdk/contracts/knowledge-request.js';
 import type {
   ConversationMessage,
   ConversationState,
@@ -14,6 +15,8 @@ export interface AIContext {
   relevant_memories?: RelevantMemory[];
   /** Contexto recuperado do Knowledge (já processado pela Omnia IA). */
   knowledge_context?: string;
+  /** Markdown obrigatório integral, vinculado à publicação do turno. */
+  mandatory_guidance?: ResolvedMandatoryGuidance;
 }
 export interface RelevantMemory {
   id: string;

@@ -12,6 +12,7 @@ import {
   appendAssistantDelta,
   ensureAssistantMessage,
   markAssistantMessageIncomplete,
+  removeEmptyAssistantMessage,
 } from '../src/interface/messages/streamed-message.ts';
 import type { ChatMessage } from '../src/interface/messages/MessageItem.tsx';
 import { formatDateTime } from '../src/utils/formatDateTime.ts';
@@ -148,6 +149,49 @@ describe('streamed message helper', () => {
     assert.equal(result[0].incomplete, undefined);
     assert.equal(result[1].content, 'parte recebida');
     assert.equal(result[1].incomplete, true);
+  });
+});
+
+describe('cancelamento da mensagem em streaming', () => {
+  it('remove a bolha vazia quando cancelado antes do primeiro fragmento', () => {
+    const assistantId = `${request.message_id}-ai`;
+    const messages = ensureAssistantMessage(
+      [
+        {
+          message_id: request.message_id,
+          content: request.message,
+          author: 'user',
+        },
+      ],
+      assistantId,
+    );
+
+    const result = removeEmptyAssistantMessage(messages, assistantId);
+
+    assert.equal(result.length, 1);
+  });
+
+  it('preserva o fragmento recebido sem marcá-lo como erro', () => {
+    const assistantId = `${request.message_id}-ai`;
+    const messages = appendAssistantDelta(
+      ensureAssistantMessage(
+        [
+          {
+            message_id: request.message_id,
+            content: request.message,
+            author: 'user',
+          },
+        ],
+        assistantId,
+      ),
+      assistantId,
+      'parte recebida',
+    );
+
+    const result = removeEmptyAssistantMessage(messages, assistantId);
+
+    assert.equal(result[1].content, 'parte recebida');
+    assert.equal(result[1].incomplete, undefined);
   });
 });
 
@@ -990,8 +1034,8 @@ describe('additional SSE transport cases', () => {
     assert.equal(closed, true);
   });
 
-  it('preserva quebra de linha, formato e HTML recebido como texto literal', async () => {
-    const content = 'linha 1\n%s <script>alert("x")</script>';
+  it('preserva Markdown e HTML como texto durante o transporte SSE', async () => {
+    const content = '# Título\n**negrito**\n%s <script>alert("x")</script>';
     const conversationId = 'conversation-text-only';
     const frames = [
       eventFrame('connection.opened', { connectionId: 'sse-text-only' }),
@@ -1049,7 +1093,7 @@ describe('additional SSE transport cases', () => {
 
     assert.equal(response.ai_response, content);
     assert.equal(messages[0].content, content);
-    assert.match(component, /\{content\}/);
+    assert.match(component, /<ReactMarkdown/);
     assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
   });
 });

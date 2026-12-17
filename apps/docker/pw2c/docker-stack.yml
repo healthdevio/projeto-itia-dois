@@ -113,4 +113,3 @@ volumes:
 networks:
   omnia_net:
     driver: overlay
-    attachable: true

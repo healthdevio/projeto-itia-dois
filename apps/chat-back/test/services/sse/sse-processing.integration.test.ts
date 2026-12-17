@@ -104,6 +104,16 @@ describe('SSE + processamento da mensagem (integração)', () => {
       orchestrator,
       repositories,
       aiProvider: provider,
+      resolveKnowledgeSnapshot: async () => ({
+        publications: [],
+        mandatoryGuidance: {
+          releaseId: '00000000-0000-0000-0000-000000000001',
+          sourceKey: 'omnia/global/core-guidance',
+          sourceVersion: 'test',
+          contentHash: 'a'.repeat(64),
+          content: 'test guidance',
+        },
+      }),
     });
     const channel = new RecordingChannel(() => conversation.state);
     const sse = new SseService(

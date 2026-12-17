@@ -13,5 +13,6 @@ export function createNvidiaProvider(
     envPrefix: 'NVIDIA',
     defaultBaseUrl: DEFAULT_BASE_URL,
     defaultModel: DEFAULT_MODEL,
+    reasoningTransport: 'nvidia-chat-template',
   });
 }

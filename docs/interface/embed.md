@@ -1,0 +1,71 @@
+# Embed do Chat Omnia em outros sites
+
+A interface pode ser incorporada em outras páginas via iframe. O loader
+`public/embed.js`, servido pela imagem web em `/embed.js`, injeta um botão
+flutuante e cria o iframe sob demanda na primeira abertura.
+
+## Script de incorporação
+
+```html
+<script
+  src="https://chat.suaempresa.com/embed.js"
+  data-position="bottom-right"
+  data-theme="light"
+  defer
+></script>
+```
+
+| Atributo        | Padrão              | Descrição                                                               |
+| --------------- | ------------------- | ----------------------------------------------------------------------- |
+| `data-src`      | diretório do script | URL da interface; o loader adiciona `embed=1` e, se informado, `theme`. |
+| `data-position` | `bottom-right`      | `bottom-right` ou `bottom-left`.                                        |
+| `data-theme`    | —                   | `light` ou `dark`; define o tema inicial sem gravar no `localStorage`.  |
+| `data-label`    | `Abrir chat Omnia`  | `aria-label` do botão flutuante.                                        |
+| `data-title`    | `Chat Omnia`        | `title` do iframe.                                                      |
+
+## Iframe direto
+
+```html
+<iframe
+  src="https://chat.suaempresa.com/?embed=1"
+  title="Chat Omnia"
+  allow="clipboard-write"
+  style="position:fixed;right:16px;bottom:80px;width:min(380px,calc(100vw - 2rem));height:min(500px,calc(100dvh - 6rem));border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);background:#f8faff"
+></iframe>
+```
+
+## Comportamento
+
+- O embed é só outra implantação do mesmo app: dentro do iframe rodam os
+  componentes e estilos originais do widget, sem alterações visuais. A casca
+  externa (botão flutuante e moldura do iframe) usa `public/embed-widget.css`,
+  cujos valores espelham as classes originais do botão e dos painéis.
+- `?embed=1` abre o chat automaticamente e esconde o botão flutuante interno; o
+  loader desenha o botão externo.
+- No desktop, o botão externo vira `X` enquanto o chat está aberto, como no app;
+  no mobile ele fica oculto e o painel ocupa a tela inteira.
+- Ao fechar, o app envia `{ type: 'omnia:close' }` para `window.parent`. O loader
+  remove o iframe, restaura o botão e devolve o foco para ele. Reabrir cria um
+  iframe novo.
+- No desktop o loader abre o iframe com `layout=desktop`; como a viewport
+  interna tem 380px, um pequeno bloco CSS ativo só nesse modo (`index.css`)
+  reproduz os tamanhos desktop do cabeçalho, do campo de entrada, do histórico
+  e das sugestões. Ao expandir, o app avisa o loader e o iframe passa para até
+  600x600px, como no widget expandido original.
+- Em viewports de até 767px o iframe ocupa a tela inteira.
+- `?theme=light` ou `?theme=dark` define o tema inicial do app e a paleta do
+  botão/painel do loader.
+
+## Segurança e proxy
+
+- A interface e o Core são servidos na mesma origem; o Nginx de
+  `apps/docker/nginx.conf` encaminha `/api` para o Core e o app usa
+  `VITE_API_BASE_URL=.`, então não é necessário configurar CORS para o embed.
+- O Nginx envia `Content-Security-Policy: frame-ancestors *`, permitindo qualquer
+  domínio. Troque `*` pela lista de domínios autorizados antes de expor o
+  widget.
+- O site hospedeiro também precisa permitir o script, o CSS do widget e o iframe
+  na própria CSP (`script-src`, `style-src` e `frame-src` para a origem do chat).
+- As rotas `/api/*` continuam usando a identidade anônima compartilhada. Para uso
+  público multi-tenant, ainda é necessário implementar identidade/tenant e rate
+  limiting.

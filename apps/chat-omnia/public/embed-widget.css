@@ -1,0 +1,129 @@
+/*
+ * Casca externa do embed na página hospedeira: botão flutuante e moldura do
+ * iframe. O app dentro do iframe mantém os componentes e estilos originais
+ * (sem depender deste arquivo); os valores abaixo apenas espelham as classes
+ * originais do widget em develop (FloatingChatButton, MiniChat e
+ * ExpandedChat), porque a página hospedeira não carrega o CSS do app.
+ */
+
+.omnia-widget-theme-light {
+  color-scheme: light;
+  --omnia-widget-surface: #2563eb;
+  --omnia-widget-background: #f8faff;
+  --omnia-widget-border: #cbd5e1;
+  --omnia-widget-ring: #2563eb;
+}
+
+.omnia-widget-theme-dark {
+  color-scheme: dark;
+  --omnia-widget-surface: #2563eb;
+  --omnia-widget-background: #141416;
+  --omnia-widget-border: #323237;
+  --omnia-widget-ring: #3b82f6;
+}
+
+.omnia-widget-launcher {
+  position: fixed;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  right: calc(1rem + env(safe-area-inset-right));
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 1px solid rgba(29, 78, 216, 0.4);
+  border-radius: 9999px;
+  background-color: var(--omnia-widget-surface);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow:
+    0 10px 15px -3px rgba(0, 0, 0, 0.1),
+    0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.omnia-widget-launcher[data-omnia-position='bottom-left'] {
+  left: calc(1rem + env(safe-area-inset-left));
+  right: auto;
+}
+
+.omnia-widget-launcher:hover {
+  transform: scale(1.05);
+}
+
+.omnia-widget-launcher:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--omnia-widget-background),
+    0 0 0 4px var(--omnia-widget-ring),
+    0 10px 15px -3px rgba(0, 0, 0, 0.1),
+    0 4px 6px -4px rgba(0, 0, 0, 0.1);
+}
+
+.omnia-widget-launcher svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+
+.omnia-widget-launcher [data-omnia-icon='close'] {
+  display: none;
+}
+
+.omnia-widget-launcher[data-omnia-open='true'] [data-omnia-icon='chat'] {
+  display: none;
+}
+
+.omnia-widget-launcher[data-omnia-open='true'] [data-omnia-icon='close'] {
+  display: inline;
+}
+
+.omnia-widget-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--omnia-widget-background);
+  padding: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  .omnia-widget-launcher[data-omnia-open='true'] {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .omnia-widget-panel {
+    inset: auto;
+    right: 1rem;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    width: min(380px, calc(100vw - 2rem));
+    height: min(500px, calc(100dvh - 6rem - env(safe-area-inset-bottom)));
+    border: 1px solid var(--omnia-widget-border);
+    border-radius: 0.625rem;
+    box-shadow:
+      0 10px 15px -3px rgba(0, 0, 0, 0.1),
+      0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  }
+
+  .omnia-widget-panel[data-omnia-position='bottom-left'] {
+    left: 1rem;
+    right: auto;
+  }
+
+  .omnia-widget-panel--expanded {
+    width: min(600px, calc(100vw - 2rem));
+    height: min(600px, calc(100dvh - 6rem - env(safe-area-inset-bottom)));
+  }
+}

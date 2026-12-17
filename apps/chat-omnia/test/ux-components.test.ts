@@ -94,6 +94,82 @@ test('message timestamp renders once from the supplied timestamp', async () => {
   assert.match(html, /14\/12\/2026, 14:35/);
 });
 
+test('assistant messages render Markdown formatting and line breaks safely', async () => {
+  const MessageItem = await loadComponent(
+    '/src/interface/messages/MessageItem.tsx',
+  );
+  const content =
+    '# Título\n\n**negrito** e *itálico*.\nOutra linha.\n\n- item um\n- item dois\n\n1. etapa um\n2. etapa dois';
+  const html = renderToStaticMarkup(
+    createElement(MessageItem, {
+      message_id: 'assistant-markdown',
+      author: 'omnia',
+      content,
+    }),
+  );
+
+  assert.match(html, /<h1[^>]*>Título<\/h1>/);
+  assert.match(html, /<strong>negrito<\/strong>/);
+  assert.match(html, /<em>itálico<\/em>/);
+  assert.match(html, /<br\s*\/>/);
+  assert.match(html, /Outra linha\./);
+  assert.match(html, /<ul[^>]*>/);
+  assert.match(html, /<ol[^>]*>/);
+  assert.doesNotMatch(html, /\*\*negrito\*\*/);
+});
+
+test('assistant Markdown continues rendering as SSE deltas accumulate', async () => {
+  const MessageItem = await loadComponent(
+    '/src/interface/messages/MessageItem.tsx',
+  );
+  const streamedMessages = await viteServer.ssrLoadModule(
+    '/src/interface/messages/streamed-message.ts',
+  );
+  let messages = streamedMessages.ensureAssistantMessage(
+    [],
+    'assistant-streamed-markdown',
+  );
+  for (const delta of ['# Tí', 'tulo\n**ne', 'grito**\nlinha final']) {
+    messages = streamedMessages.appendAssistantDelta(
+      messages,
+      'assistant-streamed-markdown',
+      delta,
+    );
+  }
+
+  const html = renderToStaticMarkup(createElement(MessageItem, messages[0]));
+
+  assert.match(html, /<h1[^>]*>Título<\/h1>/);
+  assert.match(html, /<strong>negrito<\/strong>/);
+  assert.match(html, /<br\s*\/>/);
+  assert.match(html, /linha final/);
+});
+
+test('user messages stay plain text and assistant HTML is not injected', async () => {
+  const MessageItem = await loadComponent(
+    '/src/interface/messages/MessageItem.tsx',
+  );
+  const userHtml = renderToStaticMarkup(
+    createElement(MessageItem, {
+      message_id: 'user-markdown',
+      author: 'user',
+      content: '**texto literal**',
+    }),
+  );
+  const assistantHtml = renderToStaticMarkup(
+    createElement(MessageItem, {
+      message_id: 'assistant-html',
+      author: 'omnia',
+      content: '<script>alert("x")</script>\n\n**seguro**',
+    }),
+  );
+
+  assert.match(userHtml, /\*\*texto literal\*\*/);
+  assert.doesNotMatch(userHtml, /<strong>/);
+  assert.doesNotMatch(assistantHtml, /<\s*script\b/i);
+  assert.match(assistantHtml, /<strong>seguro<\/strong>/);
+});
+
 test('input presents stop only for an active streaming state and keeps send otherwise', async () => {
   const ChatInput = await loadComponent(
     '/src/interface/components/ChatInput.tsx',
@@ -111,7 +187,13 @@ test('input presents stop only for an active streaming state and keeps send othe
   const idle = renderToStaticMarkup(
     createElement(ChatInput, { onSendMessage, isSending: false }),
   );
+  const ready = renderToStaticMarkup(
+    createElement(ChatInput, { onSendMessage, initialValue: 'Olá' }),
+  );
 
+  assert.match(generating, /<button[^>]*aria-disabled="false"/);
+  assert.match(idle, /<button[^>]*aria-disabled="true"/);
+  assert.match(ready, /<button[^>]*aria-disabled="false"/);
   assert.match(generating, /aria-label="Parar geração da resposta"/);
   assert.doesNotMatch(generating, /aria-label="Enviar mensagem"/);
   assert.match(idle, /aria-label="Enviar mensagem"/);

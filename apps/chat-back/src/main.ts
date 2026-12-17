@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
@@ -18,6 +19,21 @@ async function bootstrap() {
     ],
     exposedHeaders: ['X-Request-Id'],
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
+  const openApiConfig = new DocumentBuilder()
+    .setTitle('Chat Omnia API')
+    .setDescription(
+      'Documentação oficial dos endpoints e recursos disponibilizados pela API do Chat Omnia. A identidade é mantida por cookie de sessão próprio omnia_sid, assinado pelo servidor, HttpOnly e SameSite=Lax; em produção também usa Secure. O servidor emite uma sessão quando não recebe um cookie válido. O cookie é opcional para acessar a API, mas mantém a identidade entre requisições. Não é necessário enviar token Bearer.',
+    )
+    .setVersion('1.0.0')
+    .addCookieAuth('omnia_sid', { type: 'apiKey', in: 'cookie' }, 'sessao')
+    .addSecurityRequirements('sessao')
+    .addSecurityRequirements({})
+    .build();
+  const openApiDocument = SwaggerModule.createDocument(app, openApiConfig);
+  SwaggerModule.setup('api/docs', app, openApiDocument, {
+    jsonDocumentUrl: 'api/docs-json',
+    swaggerOptions: { withCredentials: true },
   });
   app.enableShutdownHooks();
   const port = Number(process.env.CORE_PORT || process.env.PORT || 3000);

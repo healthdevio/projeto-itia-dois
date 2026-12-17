@@ -8,6 +8,7 @@ import MessageList from '../messages/MessageList';
 import type { ChatMessage, MessageProps } from '../messages/MessageItem';
 import ChatStateView from '../states/ChatStateView';
 import SuggestionList from '../suggestions/SuggestionList';
+import type { ThemeMode } from '../../hooks/useTheme';
 import type { LoadedData } from '../../hooks/useChatData';
 import type {
   FeedbackRating,
@@ -27,9 +28,8 @@ interface MiniChatProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   messages: ChatMessage[];
   onSendMessage: (message: MessageProps) => void;
-  state: ChatViewState;
-  showLoadingIndicator?: boolean;
   onStopGeneration?: () => void;
+  state: ChatViewState;
   errorMessage?: string;
   onRetry?: () => void;
   retryWarning?: string;
@@ -41,6 +41,10 @@ interface MiniChatProps {
   newConversation: NewConversationControl;
   feedbackStates: Record<string, MessageFeedbackState>;
   onFeedback: (messageId: string, rating: FeedbackRating) => void;
+  selectedConversationId?: string;
+  onSelectConversation?: (conversationId: string) => void;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
 }
 
 function MiniChat({
@@ -51,9 +55,8 @@ function MiniChat({
   inputRef,
   messages,
   onSendMessage,
-  state,
-  showLoadingIndicator = true,
   onStopGeneration,
+  state,
   errorMessage,
   onRetry,
   retryWarning,
@@ -65,6 +68,10 @@ function MiniChat({
   newConversation,
   feedbackStates,
   onFeedback,
+  selectedConversationId,
+  onSelectConversation,
+  theme,
+  onToggleTheme,
 }: MiniChatProps) {
   const handleSendMessage = (content: string) => {
     onSendMessage({ content, author: 'user' });
@@ -79,7 +86,7 @@ function MiniChat({
     <section
       role="dialog"
       aria-labelledby="chat-title"
-      className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-none md:inset-x-auto md:top-auto md:right-4 md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:h-96 md:max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] md:w-80 md:rounded-lg md:border md:pt-0 md:pr-0 md:pb-0 md:pl-0 md:shadow-lg"
+      className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-none md:inset-x-auto md:top-auto md:right-4 md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:h-[min(500px,calc(100dvh-6rem-env(safe-area-inset-bottom)))] md:w-[min(380px,calc(100vw-2rem))] md:rounded-lg md:border md:pt-0 md:pr-0 md:pb-0 md:pl-0 md:shadow-lg"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();
@@ -93,18 +100,21 @@ function MiniChat({
         onClose={onClose}
         panelId={panelId}
         newConversation={newConversation}
-      />
-      <ChatStateView
-        state={state}
-        showLoadingIndicator={showLoadingIndicator}
-        mensagensCount={messages.length}
-        errorMessage={errorMessage}
-        onRetry={onRetry}
-        retryWarning={retryWarning}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ChatStateView
+          state={state}
+          mensagensCount={messages.length}
+          errorMessage={errorMessage}
+          onRetry={onRetry}
+          retryWarning={retryWarning}
+        />
         <MessageList
-          className={isHistoryOpen ? 'hidden xl:block' : undefined}
+          className={
+            isHistoryOpen ? 'hidden min-h-0 flex-1 xl:block' : 'min-h-0 flex-1'
+          }
           messages={messages}
           feedbackStates={feedbackStates}
           onFeedback={onFeedback}
@@ -118,6 +128,11 @@ function MiniChat({
             isOpen={isHistoryOpen}
             onToggle={() => setIsHistoryOpen((open) => !open)}
             onRetry={onRetryHistory}
+            selectedConversationId={selectedConversationId}
+            onSelectConversation={(conversationId) => {
+              setIsHistoryOpen(false);
+              onSelectConversation?.(conversationId);
+            }}
           />
         </div>
       </div>
@@ -130,7 +145,7 @@ function MiniChat({
         textareaRef={inputRef}
         onSendMessage={handleSendMessage}
         isSending={state === 'streaming' || newConversation.isStarting}
-        onStopGeneration={state === 'streaming' ? onStopGeneration : undefined}
+        onStopGeneration={onStopGeneration}
       />
     </section>
   );

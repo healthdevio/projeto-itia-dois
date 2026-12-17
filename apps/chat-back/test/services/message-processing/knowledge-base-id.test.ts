@@ -1,65 +1,123 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import {
+  getVerifiedRequestIdentity,
+  attachVerifiedRequestIdentity,
+} from '../../../src/middleware/identity.js';
+import { resolverKnowledgeHostId } from '../../../src/services/message-processing/message-processing.service.js';
 
-import { resolverKnowledgeBaseId } from '../../../src/services/message-processing/message-processing.service.js';
-
-function env(valor: string | undefined): void {
-  if (valor === undefined) {
-    delete process.env.KNOWLEDGE_BASE_ID_DEFAULT;
-  } else {
-    process.env.KNOWLEDGE_BASE_ID_DEFAULT = valor;
-  }
-}
-
-void describe('resolverKnowledgeBaseId', () => {
-  void it('retorna undefined quando KNOWLEDGE_BASE_ID_DEFAULT não está configurada', () => {
-    env(undefined);
-    const resultado = resolverKnowledgeBaseId();
-    assert.equal(resultado, undefined);
-  });
-
-  void it('retorna undefined quando KNOWLEDGE_BASE_ID_DEFAULT está vazia', () => {
-    env('');
-    const resultado = resolverKnowledgeBaseId();
-    assert.equal(resultado, undefined);
-  });
-
-  void it('retorna o UUID quando configurado com um UUID válido', () => {
-    env('123e4567-e89b-12d3-a456-426614174000');
-    const resultado = resolverKnowledgeBaseId();
-    assert.equal(resultado, '123e4567-e89b-12d3-a456-426614174000');
-  });
-
-  void it('aceita UUID com letras maiúsculas', () => {
-    env('ABCDEF01-2345-6789-ABCD-DEF012345678');
-    const resultado = resolverKnowledgeBaseId();
-    assert.equal(resultado, 'ABCDEF01-2345-6789-ABCD-DEF012345678');
-  });
-
-  void it('ignora valor que não é um UUID válido', () => {
-    env('nao-e-um-uuid');
-    const resultado = resolverKnowledgeBaseId();
-    assert.equal(resultado, undefined);
-  });
-
-  void it('ignora valor com tamanho incorreto', () => {
-    env('123e4567-e89b-12d3-a456-42661417400');
-    const resultado = resolverKnowledgeBaseId();
-    assert.equal(resultado, undefined);
-  });
-
-  void it('restaura a variável de ambiente original ao final', () => {
-    const antes = process.env.KNOWLEDGE_BASE_ID_DEFAULT;
-    env('123e4567-e89b-12d3-a456-426614174000');
+void describe('autorização de hospedeiro do Knowledge', () => {
+  void it('autoriza somente host_id presente na identidade confiável no modo compartilhado', () => {
+    const env = { KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared' };
     assert.equal(
-      resolverKnowledgeBaseId(),
-      '123e4567-e89b-12d3-a456-426614174000',
+      resolverKnowledgeHostId(
+        { userId: 'user-1', knowledgeHostId: 'host_01' },
+        env,
+      ),
+      'host_01',
     );
-    env(antes);
     assert.equal(
-      process.env.KNOWLEDGE_BASE_ID_DEFAULT,
-      antes,
-      'A variável de ambiente deve ser restaurada.',
+      resolverKnowledgeHostId(
+        { userId: 'user-2', knowledgeHostId: 'host_02' },
+        env,
+      ),
+      'host_02',
+    );
+    assert.equal(resolverKnowledgeHostId({ userId: 'user-3' }, env), undefined);
+  });
+
+  void it('nega anônimo, identidade sem autorização e configuração legada', () => {
+    assert.equal(
+      resolverKnowledgeHostId(
+        { userId: 'anonymous', knowledgeHostId: 'host_01' },
+        { KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared' },
+      ),
+      undefined,
+    );
+    assert.equal(
+      resolverKnowledgeHostId(
+        { userId: 'user-1', knowledgeHostId: 'host_01' },
+        {},
+      ),
+      undefined,
+    );
+    assert.equal(
+      resolverKnowledgeHostId(
+        { userId: 'user-1' },
+        { KNOWLEDGE_HOST_ACCESS_ENABLED: '1', KNOWLEDGE_HOST_ID: 'host_01' },
+      ),
+      undefined,
+    );
+  });
+
+  void it('permite deployment exclusivo apenas com ID, deployment e restrição de ingress explícitos', () => {
+    const identity = { userId: 'verified-user' };
+    const valid = {
+      KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'exclusive',
+      KNOWLEDGE_HOST_ID: 'host_01',
+      KNOWLEDGE_HOST_DEPLOYMENT_ID: 'omnia-host-01-prod',
+      KNOWLEDGE_HOST_INGRESS_RESTRICTED: '1',
+    };
+    assert.equal(resolverKnowledgeHostId(identity, valid), 'host_01');
+    assert.equal(
+      resolverKnowledgeHostId(identity, {
+        ...valid,
+        KNOWLEDGE_HOST_INGRESS_RESTRICTED: '0',
+      }),
+      undefined,
+    );
+    assert.equal(
+      resolverKnowledgeHostId(identity, {
+        ...valid,
+        KNOWLEDGE_HOST_DEPLOYMENT_ID: '',
+      }),
+      undefined,
+    );
+    assert.equal(
+      resolverKnowledgeHostId(identity, {
+        ...valid,
+        KNOWLEDGE_HOST_ID: 'not-a-host',
+      }),
+      undefined,
+    );
+    assert.equal(
+      resolverKnowledgeHostId({ userId: 'anonymous' }, valid),
+      undefined,
+    );
+  });
+
+  void it('não lê host_id de body ou headers; somente do slot privado do backend', () => {
+    const forgedRequest = {
+      body: { host_id: 'host_02' },
+      headers: { 'x-host-id': 'host_02' },
+    };
+    assert.equal(
+      getVerifiedRequestIdentity(
+        forgedRequest as unknown as import('../../../src/middleware/identity.js').RequestWithVerifiedIdentity,
+      ),
+      undefined,
+    );
+    attachVerifiedRequestIdentity(
+      forgedRequest as unknown as import('../../../src/middleware/identity.js').RequestWithVerifiedIdentity,
+      { userId: 'trusted-user', knowledgeHostId: 'host_01' },
+    );
+    assert.deepEqual(
+      getVerifiedRequestIdentity(
+        forgedRequest as unknown as import('../../../src/middleware/identity.js').RequestWithVerifiedIdentity,
+      ),
+      {
+        userId: 'trusted-user',
+        knowledgeHostId: 'host_01',
+      },
+    );
+    assert.equal(
+      resolverKnowledgeHostId(
+        getVerifiedRequestIdentity(
+          forgedRequest as unknown as import('../../../src/middleware/identity.js').RequestWithVerifiedIdentity,
+        )!,
+        { KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared' },
+      ),
+      'host_01',
     );
   });
 });

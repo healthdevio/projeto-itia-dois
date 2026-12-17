@@ -1,0 +1,458 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import {
+  EMBED_CLOSE_MESSAGE,
+  notifyHostClose,
+  readEmbedMode,
+} from '../src/embed/embed-mode.ts';
+
+type Listener = (event: Record<string, unknown>) => void;
+
+class FakeElement {
+  style: Record<string, string> = {};
+  attributes = new Map<string, string>();
+  children: FakeElement[] = [];
+  listeners = new Map<string, Listener[]>();
+  parentNode: FakeElement | null = null;
+  contentWindow: { focus: () => void } | null = null;
+  id = '';
+  title = '';
+  src = '';
+  href = '';
+  rel = '';
+  type = '';
+  focused = false;
+  tagName: string;
+
+  constructor(tagName: string) {
+    this.tagName = tagName;
+    if (tagName === 'iframe') {
+      this.contentWindow = { focus: () => undefined };
+    }
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
+
+  appendChild(child: FakeElement): FakeElement {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+
+  addEventListener(type: string, listener: Listener): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+
+  dispatch(type: string, event: Record<string, unknown> = {}): void {
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+  }
+
+  focus(): void {
+    this.focused = true;
+  }
+
+  remove(): void {
+    if (!this.parentNode) return;
+    this.parentNode.children = this.parentNode.children.filter(
+      (child) => child !== this,
+    );
+    this.parentNode = null;
+  }
+}
+
+async function loadEmbed(
+  attributes: Record<string, string> = {},
+  mobile = false,
+) {
+  const script = new FakeElement('script');
+  script.src = 'https://chat.example.test/embed.js';
+  for (const [name, value] of Object.entries(attributes)) {
+    script.setAttribute(`data-${name}`, value);
+  }
+
+  const body = new FakeElement('body');
+  const elements: FakeElement[] = [];
+  const windowListeners = new Map<string, Listener[]>();
+  const isConnected = (element: FakeElement): boolean => {
+    let current: FakeElement | null = element;
+    while (current) {
+      if (current === body) return true;
+      current = current.parentNode;
+    }
+    return false;
+  };
+  const document = {
+    currentScript: script,
+    body,
+    createElement: (tag: string) => {
+      const element = new FakeElement(tag);
+      elements.push(element);
+      return element;
+    },
+    createElementNS: (_namespace: string, tag: string) => {
+      const element = new FakeElement(tag);
+      elements.push(element);
+      return element;
+    },
+    getElementById: (id: string) =>
+      elements.find((element) => element.id === id && isConnected(element)) ??
+      null,
+    querySelector: () => null,
+    addEventListener: () => undefined,
+  };
+  const window = {
+    location: { href: 'https://host.example.test/pagina' },
+    matchMedia: (query: string) => ({
+      matches: query === '(max-width: 767px)' ? mobile : false,
+      addEventListener: () => undefined,
+    }),
+    addEventListener: (type: string, listener: Listener) => {
+      const list = windowListeners.get(type) ?? [];
+      list.push(listener);
+      windowListeners.set(type, list);
+    },
+  };
+
+  const code = await readFile(
+    new URL('../public/embed.js', import.meta.url),
+    'utf8',
+  );
+  runInNewContext(code, {
+    document,
+    window,
+    URL,
+    URLSearchParams,
+    console,
+  });
+
+  return {
+    document,
+    windowListeners,
+    button: document.getElementById('omnia-embed-button'),
+    frame: () => document.getElementById('omnia-embed-frame'),
+    styles: () => document.getElementById('omnia-embed-styles'),
+  };
+}
+
+describe('embed mode', () => {
+  it('detecta embed=1, tema válido e layout desktop', () => {
+    assert.deepEqual(readEmbedMode('?embed=1&theme=dark'), {
+      enabled: true,
+      theme: 'dark',
+      desktopLayout: false,
+    });
+    assert.deepEqual(readEmbedMode('?embed=1&theme=light&layout=desktop'), {
+      enabled: true,
+      theme: 'light',
+      desktopLayout: true,
+    });
+  });
+
+  it('mantém modo normal sem embed e ignora tema inválido', () => {
+    assert.deepEqual(readEmbedMode(''), {
+      enabled: false,
+      theme: null,
+      desktopLayout: false,
+    });
+    assert.deepEqual(readEmbedMode('?embed=0&theme=blue'), {
+      enabled: false,
+      theme: null,
+      desktopLayout: false,
+    });
+    assert.deepEqual(readEmbedMode('?embed=1&theme=blue'), {
+      enabled: true,
+      theme: null,
+      desktopLayout: false,
+    });
+  });
+});
+
+describe('mensagem de fechamento do embed', () => {
+  it('avisa a janela hospedeira', () => {
+    const calls: Array<{ message: unknown; targetOrigin: string }> = [];
+    notifyHostClose({
+      postMessage: (message, targetOrigin) => {
+        calls.push({ message, targetOrigin });
+      },
+    });
+    assert.deepEqual(calls, [
+      { message: EMBED_CLOSE_MESSAGE, targetOrigin: '*' },
+    ]);
+  });
+
+  it('não tenta avisar quando não há janela hospedeira', () => {
+    assert.doesNotThrow(() => notifyHostClose(null));
+    assert.doesNotThrow(() => notifyHostClose(undefined));
+  });
+});
+
+describe('loader embed.js', () => {
+  it('injeta o CSS compartilhado, o botão e o iframe configurado', async () => {
+    const { button, frame, styles } = await loadEmbed({
+      theme: 'dark',
+      label: 'Fale conosco',
+      position: 'bottom-left',
+    });
+
+    const link = styles();
+    assert.ok(link);
+    assert.equal(link.rel, 'stylesheet');
+    assert.equal(link.href, 'https://chat.example.test/embed-widget.css');
+
+    assert.ok(button);
+    assert.equal(
+      button.getAttribute('class'),
+      'omnia-widget-launcher omnia-widget-theme-dark',
+    );
+    assert.equal(button.getAttribute('data-omnia-position'), 'bottom-left');
+    assert.equal(button.getAttribute('data-omnia-open'), 'false');
+    assert.equal(button.getAttribute('aria-label'), 'Fale conosco');
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(button.getAttribute('aria-controls'), 'omnia-embed-frame');
+    assert.equal(button.style.zIndex, '2147483000');
+    assert.equal(button.children.length, 2);
+    assert.equal(button.children[0]?.getAttribute('data-omnia-icon'), 'chat');
+    assert.equal(button.children[1]?.getAttribute('data-omnia-icon'), 'close');
+
+    button.dispatch('click');
+
+    const iframe = frame();
+    assert.ok(iframe);
+    assert.equal(
+      iframe.src,
+      'https://chat.example.test/?embed=1&theme=dark&layout=desktop',
+    );
+    assert.equal(iframe.title, 'Chat Omnia');
+    assert.equal(
+      iframe.getAttribute('class'),
+      'omnia-widget-panel omnia-widget-theme-dark',
+    );
+    assert.equal(iframe.getAttribute('data-omnia-position'), 'bottom-left');
+    assert.equal(iframe.style.zIndex, '2147483001');
+    assert.equal(button.getAttribute('data-omnia-open'), 'true');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.equal(button.getAttribute('aria-label'), 'Fechar chat Omnia');
+  });
+
+  it('usa a paleta clara e posição à direita por padrão no desktop', async () => {
+    const { button, frame } = await loadEmbed();
+    assert.ok(button);
+    assert.equal(
+      button.getAttribute('class'),
+      'omnia-widget-launcher omnia-widget-theme-light',
+    );
+    assert.equal(button.getAttribute('data-omnia-position'), 'bottom-right');
+
+    button.dispatch('click');
+    const iframe = frame();
+    assert.ok(iframe);
+    assert.equal(
+      iframe.getAttribute('class'),
+      'omnia-widget-panel omnia-widget-theme-light',
+    );
+    assert.equal(iframe.getAttribute('data-omnia-position'), 'bottom-right');
+    assert.equal(
+      iframe.src,
+      'https://chat.example.test/?embed=1&layout=desktop',
+    );
+  });
+
+  it('mantém o visual do widget no CSS compartilhado', async () => {
+    const css = await readFile(
+      new URL('../public/embed-widget.css', import.meta.url),
+      'utf8',
+    );
+
+    for (const token of [
+      '--omnia-widget-surface',
+      '#2563eb',
+      '#141416',
+      '#323237',
+      'border: 1px solid rgba(29, 78, 216, 0.4)',
+      '.omnia-widget-launcher',
+      'width: 3rem',
+      'height: 3rem',
+      'border-radius: 9999px',
+      'border-radius: 0.625rem',
+      '@media (max-width: 767px)',
+      '@media (min-width: 768px)',
+      'width: min(380px, calc(100vw - 2rem))',
+      'height: min(500px, calc(100dvh - 6rem - env(safe-area-inset-bottom)))',
+      '.omnia-widget-panel--expanded',
+    ]) {
+      assert.ok(css.includes(token), `CSS sem ${token}`);
+    }
+    assert.doesNotMatch(css, /gradient/);
+    assert.doesNotMatch(css, /omnia-widget-header/);
+  });
+
+  it('mantém os estilos originais do app e o embed sincronizado com develop', async () => {
+    const read = (relative: string) =>
+      readFile(new URL(relative, import.meta.url), 'utf8');
+    const [button, miniChat, expandedChat, header, indexCss, indexHtml, css] =
+      await Promise.all([
+        read('../src/interface/chat/FloatingChatButton.tsx'),
+        read('../src/interface/chat/MiniChat.tsx'),
+        read('../src/interface/chat/ExpandedChat.tsx'),
+        read('../src/interface/components/ChatHeader.tsx'),
+        read('../src/index.css'),
+        read('../index.html'),
+        read('../public/embed-widget.css'),
+      ]);
+
+    // Botão e cabeçalho originais usam azul sólido, sem degradê.
+    const buttonSurface = button.match(/bg-\[(#[0-9a-f]{6})\]/)?.[1];
+    assert.ok(buttonSurface);
+    assert.match(button, /border-blue-700\/40/);
+    assert.match(button, /size-12/);
+    assert.match(button, /hidden md:inline-flex/);
+    assert.doesNotMatch(button, /gradient/);
+    assert.equal(header.match(/bg-\[(#[0-9a-f]{6})\]/)?.[1], buttonSurface);
+    assert.match(header, /border-blue-700\/40/);
+    assert.doesNotMatch(header, /gradient/);
+
+    // Painéis originais mantêm as classes responsivas do widget.
+    assert.match(miniChat, /md:w-\[min\(380px,calc\(100vw-2rem\)\)\]/);
+    assert.match(miniChat, /md:h-\[min\(500px,calc\(100dvh-6rem/);
+    assert.match(expandedChat, /md:max-h-\[600px\]/);
+    assert.match(expandedChat, /md:w-\[min\(600px,calc\(100vw-2rem\)\)\]/);
+
+    // Tokens do app não têm mais gradiente e existem nos dois temas.
+    assert.doesNotMatch(indexCss, /--widget-gradient/);
+    assert.equal(
+      indexCss.match(new RegExp(`--widget-surface: ${buttonSurface};`, 'g'))
+        ?.length,
+      2,
+    );
+
+    // A casca externa acompanha os tokens do app nos temas claro e escuro.
+    const lightBlock = indexCss.slice(
+      indexCss.indexOf(':root {'),
+      indexCss.indexOf('.dark {'),
+    );
+    const darkBlock = indexCss.slice(
+      indexCss.indexOf('.dark {'),
+      indexCss.indexOf('@layer base'),
+    );
+    const cssVar = (block: string, name: string) =>
+      block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim();
+    const lightBackground = cssVar(lightBlock, '--background');
+    const darkBackground = cssVar(darkBlock, '--background');
+    const lightBorder = cssVar(lightBlock, '--border');
+    const darkBorder = cssVar(darkBlock, '--border');
+    const darkRing = cssVar(darkBlock, '--ring');
+    assert.ok(lightBackground);
+    assert.ok(darkBackground);
+    assert.ok(lightBorder);
+    assert.ok(darkBorder);
+    assert.ok(darkRing);
+    assert.ok(css.includes(`--omnia-widget-surface: ${buttonSurface}`));
+    assert.ok(css.includes(`--omnia-widget-background: ${lightBackground}`));
+    assert.ok(css.includes(`--omnia-widget-background: ${darkBackground}`));
+    assert.ok(css.includes(`--omnia-widget-border: ${lightBorder}`));
+    assert.ok(css.includes(`--omnia-widget-border: ${darkBorder}`));
+    assert.ok(css.includes(`--omnia-widget-ring: ${darkRing}`));
+
+    // O fork embed só adiciona overrides de layout em index.css.
+    assert.match(indexCss, /\[data-embed-layout='desktop'\]/);
+    assert.match(indexCss, /\[class\*='xl:hidden'\]/);
+    assert.match(indexCss, /\[class\*='xl:flex-row'\]/);
+    assert.match(indexCss, /aria-label='Sugestões'/);
+    assert.doesNotMatch(indexCss, /omnia-widget-launcher/);
+
+    // O CSS da casca externa não é carregado pelo app.
+    assert.doesNotMatch(indexHtml, /embed-widget\.css/);
+  });
+
+  it('fecha o iframe ao receber a mensagem do app e permite reabrir', async () => {
+    const { button, frame, windowListeners } = await loadEmbed();
+    assert.ok(button);
+    button.dispatch('click');
+    const iframe = frame();
+    assert.ok(iframe);
+
+    const hostListener = windowListeners.get('message')?.[0];
+    assert.ok(hostListener);
+
+    hostListener({ source: {}, data: { type: 'omnia:close' } });
+    assert.ok(frame());
+
+    hostListener({
+      source: iframe.contentWindow,
+      data: { type: 'omnia:close' },
+    });
+    assert.equal(frame(), null);
+    assert.equal(button.getAttribute('data-omnia-open'), 'false');
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(button.getAttribute('aria-label'), 'Abrir chat Omnia');
+    assert.equal(button.focused, true);
+
+    button.dispatch('click');
+    assert.ok(frame());
+  });
+
+  it('expande e restaura o painel externo conforme o app', async () => {
+    const { button, frame, windowListeners } = await loadEmbed();
+    assert.ok(button);
+    button.dispatch('click');
+    const iframe = frame();
+    assert.ok(iframe);
+    const hostListener = windowListeners.get('message')?.[0];
+    assert.ok(hostListener);
+
+    hostListener({
+      source: iframe.contentWindow,
+      data: { type: 'omnia:embed-expanded', expanded: true },
+    });
+    assert.match(
+      iframe.getAttribute('class') ?? '',
+      /omnia-widget-panel--expanded/,
+    );
+
+    hostListener({
+      source: iframe.contentWindow,
+      data: { type: 'omnia:embed-expanded', expanded: false },
+    });
+    assert.doesNotMatch(
+      iframe.getAttribute('class') ?? '',
+      /omnia-widget-panel--expanded/,
+    );
+
+    hostListener({
+      source: iframe.contentWindow,
+      data: { type: 'omnia:close' },
+    });
+    button.dispatch('click');
+    const reopened = frame();
+    assert.ok(reopened);
+    assert.doesNotMatch(
+      reopened.getAttribute('class') ?? '',
+      /omnia-widget-panel--expanded/,
+    );
+  });
+
+  it('no mobile abre o iframe sem layout desktop', async () => {
+    const { button, frame } = await loadEmbed({ theme: 'dark' }, true);
+    assert.ok(button);
+    assert.equal(button.getAttribute('data-omnia-open'), 'false');
+    button.dispatch('click');
+    const iframe = frame();
+    assert.ok(iframe);
+    assert.equal(iframe.src, 'https://chat.example.test/?embed=1&theme=dark');
+    assert.equal(
+      iframe.getAttribute('class'),
+      'omnia-widget-panel omnia-widget-theme-dark',
+    );
+    assert.equal(button.getAttribute('data-omnia-open'), 'true');
+  });
+});

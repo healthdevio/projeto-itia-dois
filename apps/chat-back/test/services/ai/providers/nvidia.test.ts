@@ -3,8 +3,10 @@ import { describe, it } from 'node:test';
 
 import { DEFAULT_CHAT_CONFIG } from '../../../../src/models/chat-config.js';
 import { AIError } from '../../../../src/services/ai/error.js';
-import { createNvidiaProvider } from '../../../../src/services/ai/providers/nvidia.js';
+import { createNvidiaProvider as createNvidiaProviderImpl } from '../../../../src/services/ai/providers/nvidia.js';
 import type { AIContext } from '../../../../src/services/ai/context.js';
+import { TEST_MANDATORY_GUIDANCE } from '../../../helpers/knowledge-fixtures.js';
+import { loadCanonicalGuidance } from '../../../../../packages/knowledge/canonical/source.js';
 
 const context: AIContext = {
   conversation_id: 'c1',
@@ -12,7 +14,22 @@ const context: AIContext = {
   previous_messages: [],
   history_ids: [],
   max_context_messages: 20,
+  mandatory_guidance: TEST_MANDATORY_GUIDANCE,
 };
+
+const budget = {
+  NVIDIA_CONTEXT_WINDOW_TOKENS: '1000000',
+  NVIDIA_MAX_INPUT_TOKENS: '900000',
+  NVIDIA_MAX_OUTPUT_TOKENS: '100000',
+  NVIDIA_TOKEN_BUDGET_METHOD: 'utf8-bytes-plus-verified-template-overhead-v1',
+  NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS: '128',
+  NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: '8',
+  NVIDIA_REASONING_MODE: 'disabled',
+  NVIDIA_REASONING_BUDGET_TOKENS: '0',
+};
+function createNvidiaProvider(env: NodeJS.ProcessEnv = {}) {
+  return createNvidiaProviderImpl({ ...budget, ...env });
+}
 
 void describe('provider nvidia', () => {
   void it('usa um modelo ativo por padrão', () => {
@@ -52,7 +69,98 @@ void describe('provider nvidia', () => {
     });
 
     assert.equal(requestBody?.stream, false);
+    assert.deepEqual(requestBody?.chat_template_kwargs, {
+      enable_thinking: false,
+    });
+    const sentMessages = requestBody?.messages as Array<{ content: string }>;
+    assert.ok(
+      sentMessages.some(
+        (item) => item.content === context.mandatory_guidance?.content,
+      ),
+    );
     assert.equal(result.response, 'Resposta local');
+  });
+
+  void it('envia reasoning_budget explícito e contabilizado pelo deployment', async (t) => {
+    let requestBody: Record<string, unknown> | undefined;
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: 'ok' } }] }),
+          { status: 200 },
+        );
+      },
+    );
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'test-key',
+      AI_NO_SUGGESTIONS: '1',
+      NVIDIA_MAX_TOKENS: '128',
+      NVIDIA_CONTEXT_WINDOW_TOKENS: '1100000',
+      NVIDIA_MAX_INPUT_TOKENS: '900000',
+      NVIDIA_REASONING_MODE: 'enabled',
+      NVIDIA_REASONING_BUDGET_TOKENS: '96',
+      NVIDIA_MAX_REASONING_TOKENS: '128',
+      NVIDIA_REASONING_ACCOUNTING: 'additional',
+    });
+    await provider.respond({
+      message: 'oi',
+      context,
+      config: DEFAULT_CHAT_CONFIG,
+    });
+    assert.deepEqual(requestBody?.chat_template_kwargs, {
+      enable_thinking: true,
+    });
+    assert.equal(requestBody?.reasoning_budget, 96);
+  });
+
+  void it('envia o Markdown canônico integral no payload efetivo do provider', async (t) => {
+    const canonical = await loadCanonicalGuidance();
+    let sentMessages: Array<{ role: string; content: string }> = [];
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as {
+          messages: Array<{ role: string; content: string }>;
+        };
+        sentMessages = body.messages;
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: 'ok' } }] }),
+          { status: 200 },
+        );
+      },
+    );
+    const provider = createNvidiaProvider({
+      NVIDIA_API_KEY: 'test-key',
+      AI_NO_SUGGESTIONS: '1',
+      NVIDIA_MAX_TOKENS: '128',
+    });
+    await provider.respond({
+      message: 'pergunta',
+      context: {
+        ...context,
+        mandatory_guidance: {
+          releaseId: '00000000-0000-0000-0000-000000000002',
+          sourceKey: 'omnia/global/core-guidance',
+          sourceVersion: '2.0',
+          contentHash: canonical.sha256,
+          content: canonical.text,
+        },
+      },
+      config: DEFAULT_CHAT_CONFIG,
+    });
+    assert.ok(
+      sentMessages.some(
+        (message) =>
+          message.role === 'system' && message.content === canonical.text,
+      ),
+    );
+    for (const rule of canonical.goldenRuleNumbers) {
+      assert.ok(canonical.text.includes(`GR-${String(rule).padStart(2, '0')}`));
+    }
   });
 
   void it('encaminha deltas em ordem, aguarda o consumidor e preserva o texto exato', async (t) => {
@@ -248,19 +356,24 @@ void describe('provider nvidia', () => {
     t.mock.method(
       globalThis,
       'fetch',
-      async (_input: unknown, init?: RequestInit) => {
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
         calls += 1;
         if (calls === 1) {
           return new Response(
-            'data: {"choices":[{"delta":{"content":"Resposta"}}]}\n\ndata: [DONE]\n\n',
-            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+            JSON.stringify({
+              choices: [{ message: { content: 'Resposta' } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
         }
         if (typeof init?.body === 'string') {
           const requestBody = JSON.parse(init.body) as {
             messages?: { content?: string }[];
           };
-          suggestionPrompt = requestBody.messages?.[0]?.content ?? '';
+          suggestionPrompt =
+            requestBody.messages
+              ?.map((item) => item.content ?? '')
+              .join('\n') ?? '';
         }
         if (failSuggestions) throw new TypeError('suggestions unavailable');
         return new Response(
@@ -278,7 +391,6 @@ void describe('provider nvidia', () => {
       message: 'oi',
       context,
       config: DEFAULT_CHAT_CONFIG,
-      onDelta: () => undefined,
     });
     assert.equal(result.response, 'Resposta');
     assert.equal(result.suggestions?.[0]?.text, 'Pergunta seguinte?');
@@ -297,7 +409,6 @@ void describe('provider nvidia', () => {
       message: 'oi',
       context,
       config: DEFAULT_CHAT_CONFIG,
-      onDelta: () => undefined,
     });
     assert.equal(fallbackResult.response, 'Resposta');
     assert.deepEqual(fallbackResult.suggestions, []);
@@ -312,7 +423,6 @@ void describe('provider nvidia', () => {
       message: 'oi',
       context,
       config: DEFAULT_CHAT_CONFIG,
-      onDelta: () => undefined,
     });
     assert.equal(noSuggestionsResult.suggestions, null);
     assert.equal(calls, 1);

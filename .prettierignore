@@ -7,5 +7,6 @@ build
 coverage
 apps/chat-omnia/README.md
 apps/chat-back/local
+apps/packages/knowledge/sources/BASE-CONHECIMENTO-OMNIA-ATUALIZADA.md
 CI
 .github/
