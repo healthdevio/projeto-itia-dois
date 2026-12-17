@@ -6,6 +6,7 @@ import { knowledgeBaseReleases, knowledgeBases } from '../src/db/schema.js';
 export async function publishKnowledgeRelease(
   knowledgeBaseId: string,
   releaseId: string,
+  options: { initialOnly?: boolean } = {},
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [base] = await tx
@@ -42,15 +43,30 @@ export async function publishKnowledgeRelease(
 
     if (target.status === 'published') return;
 
-    await tx
-      .update(knowledgeBaseReleases)
-      .set({ status: 'superseded' })
-      .where(
-        and(
-          eq(knowledgeBaseReleases.knowledgeBaseId, knowledgeBaseId),
-          eq(knowledgeBaseReleases.status, 'published'),
-        ),
-      );
+    // Under the base lock, refuse to replace a concurrent publication.
+    if (options.initialOnly) {
+      const [active] = await tx
+        .select({ id: knowledgeBaseReleases.id })
+        .from(knowledgeBaseReleases)
+        .where(
+          and(
+            eq(knowledgeBaseReleases.knowledgeBaseId, knowledgeBaseId),
+            eq(knowledgeBaseReleases.status, 'published'),
+          ),
+        )
+        .limit(1);
+      if (active) throw new Error('Já existe uma publicação ativa.');
+    } else {
+      await tx
+        .update(knowledgeBaseReleases)
+        .set({ status: 'superseded' })
+        .where(
+          and(
+            eq(knowledgeBaseReleases.knowledgeBaseId, knowledgeBaseId),
+            eq(knowledgeBaseReleases.status, 'published'),
+          ),
+        );
+    }
     await tx
       .update(knowledgeBaseReleases)
       .set({ status: 'published' })
