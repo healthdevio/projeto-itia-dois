@@ -79,7 +79,9 @@ function ChatInput({
               aria-label={
                 isSending ? 'Parar geração da resposta' : 'Enviar mensagem'
               }
-              title={isSending ? 'Parar geração da resposta' : 'Enviar mensagem'}
+              title={
+                isSending ? 'Parar geração da resposta' : 'Enviar mensagem'
+              }
               aria-disabled={!isSending && !canSend}
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
             >
