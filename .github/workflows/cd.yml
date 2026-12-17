@@ -39,6 +39,7 @@ jobs:
         with:
           context: .
           file: apps/docker/Dockerfile.core
+          build-args: APP_REVISION=${{ github.event.workflow_run.head_sha }}
           platforms: linux/amd64
           load: true
           tags: local/chat-core:${{ github.event.workflow_run.head_sha }}
@@ -56,6 +57,7 @@ jobs:
         with:
           context: .
           file: apps/docker/Dockerfile.core
+          build-args: APP_REVISION=${{ github.event.workflow_run.head_sha }}
           platforms: linux/amd64
           push: true
           sbom: true
@@ -71,6 +73,7 @@ jobs:
         with:
           context: .
           file: apps/docker/Dockerfile.web
+          build-args: APP_REVISION=${{ github.event.workflow_run.head_sha }}
           platforms: linux/amd64
           load: true
           tags: local/chat-web:${{ github.event.workflow_run.head_sha }}
@@ -88,6 +91,7 @@ jobs:
         with:
           context: .
           file: apps/docker/Dockerfile.web
+          build-args: APP_REVISION=${{ github.event.workflow_run.head_sha }}
           platforms: linux/amd64
           push: true
           sbom: true
@@ -119,16 +123,36 @@ jobs:
     needs: build-and-push
     if: ${{ vars.DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment: production
-    permissions: {}
+    env:
+      REVISION: ${{ github.event.workflow_run.head_sha }}
+    permissions:
+      contents: read
 
     steps:
+      - name: Check current main before deploying
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$current" != "$REVISION" ]]; then
+            echo "::error::Refusing to deploy an older commit over main."
+            exit 1
+          fi
+
       - name: Trigger Portainer service webhooks
         env:
           PORTAINER_WEBHOOK_CORE: ${{ secrets.PORTAINER_WEBHOOK_CORE }}
           PORTAINER_WEBHOOK_WEB: ${{ secrets.PORTAINER_WEBHOOK_WEB }}
         run: |
+          for url in "$PORTAINER_WEBHOOK_CORE" "$PORTAINER_WEBHOOK_WEB"; do
+            if [[ "$url" != https://*/api/webhooks/* || "$url" == *[?#]* ]]; then
+              echo "::error::Configure both HTTPS service webhook URLs without query parameters."
+              exit 1
+            fi
+          done
+
           trigger_webhook() {
             local service="$1"
             local webhook_url="$2"
@@ -158,7 +182,7 @@ jobs:
               --retry-connrefused \
               --connect-timeout 15 \
               --max-time 60 \
-              "$webhook_url"); then
+              "$webhook_url?tag=$REVISION") && [[ "$http_code" == 2?? ]]; then
               echo "Service: $service"
               echo "HTTP status: $http_code"
               echo "Webhook successfully accepted."
@@ -205,26 +229,28 @@ jobs:
             exit 1
           fi
 
-      - name: Deployment summary
-        if: success()
+      - name: Verify public web and core revisions
         run: |
-          {
-            echo "### Portainer redeploy triggered"
-            echo
-            echo "Successfully dispatched Portainer service webhooks: core and web."
-            echo "The database service was not redeployed."
-            echo
-            echo "Webhook acceptance does not guarantee that the services became healthy."
-            echo "Check Portainer service tasks and container logs to confirm deployment."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Deployment failure summary
-        if: failure()
-        run: |
-          {
-            echo "### Portainer deployment trigger failed"
-            echo
-            echo "At least one Portainer service webhook failed."
-            echo "Check the HTTP response printed in the deployment logs."
-            echo "Inspect Portainer server logs for the corresponding request."
-          } >> "$GITHUB_STEP_SUMMARY"
+          base=https://projeto-itia-dois.cloud.grupopw2c.com.br
+          options=(--silent --fail --max-time 5 --header "Cache-Control: no-cache")
+          for attempt in {1..24}; do
+            query="revision=$REVISION&attempt=$attempt"
+            web=pending
+            core=pending
+            if html=$(curl "${options[@]}" "$base/?$query") &&
+              grep -Fq "<meta name=\"revision\" content=\"$REVISION\" />" <<< "$html"; then
+              web=ready
+            fi
+            if headers=$(curl "${options[@]}" -D - -o /dev/null "$base/health/ready?$query") &&
+              tr -d '\r' <<< "$headers" | grep -iqx "x-core-revision: $REVISION"; then
+              core=ready
+            fi
+            echo "Attempt $attempt for $REVISION: web=$web core=$core"
+            if [[ "$web" == ready && "$core" == ready ]]; then
+              echo "Verified web and core at $REVISION." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Production did not serve $REVISION. Check Swarm tasks, rollback and proxy routing."
+          exit 1
