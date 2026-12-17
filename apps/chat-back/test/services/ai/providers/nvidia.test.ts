@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { parseEnv } from 'node:util';
 import { describe, it } from 'node:test';
 
 import { DEFAULT_CHAT_CONFIG } from '../../../../src/models/chat-config.js';
@@ -48,7 +50,8 @@ void describe('provider nvidia', () => {
       globalThis,
       'fetch',
       async (_input: RequestInfo | URL, init?: RequestInit) => {
-        requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        assert.ok(typeof init?.body === 'string');
+        requestBody = JSON.parse(init.body) as Record<string, unknown>;
         return new Response(
           JSON.stringify({
             choices: [{ message: { content: 'Resposta local' } }],
@@ -87,7 +90,8 @@ void describe('provider nvidia', () => {
       globalThis,
       'fetch',
       async (_input: RequestInfo | URL, init?: RequestInit) => {
-        requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        assert.ok(typeof init?.body === 'string');
+        requestBody = JSON.parse(init.body) as Record<string, unknown>;
         return new Response(
           JSON.stringify({ choices: [{ message: { content: 'ok' } }] }),
           { status: 200 },
@@ -123,7 +127,8 @@ void describe('provider nvidia', () => {
       globalThis,
       'fetch',
       async (_input: RequestInfo | URL, init?: RequestInit) => {
-        const body = JSON.parse(String(init?.body)) as {
+        assert.ok(typeof init?.body === 'string');
+        const body = JSON.parse(init.body) as {
           messages: Array<{ role: string; content: string }>;
         };
         sentMessages = body.messages;
@@ -133,10 +138,19 @@ void describe('provider nvidia', () => {
         );
       },
     );
-    const provider = createNvidiaProvider({
+    const example = parseEnv(
+      await readFile(
+        new URL(
+          '../../../../../docker/pw2c/nvidia.env.example',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    );
+    const provider = createNvidiaProviderImpl({
+      ...example,
       NVIDIA_API_KEY: 'test-key',
       AI_NO_SUGGESTIONS: '1',
-      NVIDIA_MAX_TOKENS: '128',
     });
     await provider.respond({
       message: 'pergunta',
