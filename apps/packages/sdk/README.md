@@ -8,17 +8,15 @@
 - ESM consumers (the package uses Node's `NodeNext` module layout).
 - TypeScript consumers may use the bundled declaration files; no runtime dependency is required.
 
-Install from the package registry when published, or install a locally produced tarball:
+A versão local 0.0.1 pode ser instalada via tarball. Publicação em registry não verificada.
 
 ```sh
-npm install @projeto-chat-omnia/sdk
-# Or from this repository:
+# Na raiz do monorepo
 cd apps/packages/sdk
 npm pack
-npm install ./projeto-chat-omnia-sdk-0.0.1.tgz
+# Em outro terminal, na raiz do consumidor, ajuste o caminho absoluto
+npm install /caminho/para/projeto-chat-omnia-sdk-0.0.1.tgz
 ```
-
-The package has not been published to npm.
 
 ## Client
 
@@ -39,7 +37,7 @@ const request: ChatRequest = {
 const response = await client.sendMessage(request);
 ```
 
-Configuration accepts an absolute HTTP(S) `baseUrl`, optional consumer supplied `headers`, and an optional `fetch` implementation for tests or compatible runtimes. The SDK does not prescribe authentication: the backend currently supplies a shared `anonymous` identity, so clients share conversation state. Do not treat this deployment mode as user isolation.
+Configuration accepts an absolute HTTP(S) `baseUrl`, optional consumer supplied `headers`, and an optional `fetch` implementation for tests or compatible runtimes. The client uses credentials: include. Preserve the signed omnia_sid cookie between requests. Node consumers must manage cookies explicitly per session. A session does not authenticate an account.
 
 REST methods:
 
