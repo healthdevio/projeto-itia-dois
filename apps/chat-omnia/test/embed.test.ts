@@ -467,3 +467,11 @@ describe('loader embed.js', () => {
     assert.equal(button.getAttribute('data-omnia-open'), 'true');
   });
 });
+
+it('envia o token do tenant somente no fragmento do iframe', async () => {
+  const widget = await loadEmbed({ 'tenant-token': 'loja.user.exp.sig' });
+  widget.button!.dispatch('click');
+  const url = new URL(widget.frame()!.src);
+  assert.equal(url.hash, '#omniaTenant=loja.user.exp.sig');
+  assert.equal(url.search.includes('loja'), false);
+});

@@ -270,3 +270,48 @@ complementar global recuperado, sem chunk obrigatório duplicado.
   volume representativo antes de qualquer ajuste de `hnsw.ef_search`.
 - O escopo de hospedeiro depende de claim verificada em modo shared ou de configuração exclusiva com ingresso restrito. Veja [ambiente](../ambiente.md).
 - As versões antigas são preservadas; retenção/expurgo requer política aprovada.
+
+## Embed por tenant
+
+No chat-back, configure o modo compartilhado e um segredo aleatório distinto por
+tenant (gere cada um com `openssl rand -hex 32` e substitua o exemplo).
+
+```dotenv
+KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared
+OMNIA_EMBED_TENANTS='{"loja":{"hostId":"host_01","secret":"SUBSTITUA"}}'
+```
+
+Publique a base de `host_01` antes de testar. A orientação global continua
+obrigatória. Configure `VITE_API_BASE_URL` para a API real no build do chat.
+Compartilhe apenas o segredo de loja com o servidor da loja, em
+`OMNIA_LOJA_SECRET`. Nesse servidor, após autenticar o usuário e verificar
+se ele tem acesso à loja, gere um token por sessão.
+
+```js
+import { createHmac } from 'node:crypto';
+
+function issueChatToken(subject) {
+  // ID opaco e estável da sessão autenticada ou do usuário, definido pelo servidor.
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(subject)) throw new Error('ID inválido');
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  const body = `loja.${subject}.${expires}`;
+  const signature = createHmac('sha256', process.env.OMNIA_LOJA_SECRET)
+    .update(body).digest('base64url');
+  return `${body}.${signature}`;
+}
+```
+
+Renderize o resultado no HTML da sessão, sem cache compartilhado.
+
+```html
+<script src="https://chat.example.com/embed.js" data-tenant-token="{{token}}" defer></script>
+```
+
+Use HTTPS e uma origem confiável para o iframe. O token ocupa o fragmento
+da URL e segue no cabeçalho `X-Omnia-Tenant-Token` em cada chamada REST e SSE.
+Quem tiver o token pode reutilizá-lo até expirar. Evite registrá-lo em logs.
+Após 15 minutos neste exemplo, recarregue a página com um token novo.
+Token inválido ou expirado gera HTTP 401. Sem o atributo, permanece o fluxo
+de sessão por cookie. A identidade `embed:loja:<subject>` separa histórico e
+memória por tenant. Para outro sistema, troque o nome assinado, o segredo e
+o mapeamento para a base publicada correspondente.

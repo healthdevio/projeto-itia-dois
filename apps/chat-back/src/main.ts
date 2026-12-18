@@ -16,6 +16,7 @@ async function bootstrap() {
       'Content-Type',
       'X-Request-Id',
       'Last-Event-ID',
+      'X-Omnia-Tenant-Token',
     ],
     exposedHeaders: ['X-Request-Id'],
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],

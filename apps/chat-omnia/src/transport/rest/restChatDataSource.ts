@@ -211,7 +211,18 @@ export function createRestChatDataSource(
   options: RestChatDataSourceOptions,
 ): ChatDataSource {
   const baseUrl = normalizeBaseUrl(options.baseUrl);
-  const fetcher = options.fetcher ?? fetch;
+  const send = options.fetcher ?? fetch;
+  const location = typeof window === 'undefined' ? undefined : window.location;
+  const token =
+    location && new URLSearchParams(location.search).get('embed') === '1'
+      ? new URLSearchParams(location.hash.slice(1)).get('omniaTenant')
+      : null;
+  const fetcher: typeof fetch = (url, init) => {
+    if (!token) return send(url, init);
+    const headers = new Headers(init?.headers);
+    headers.set('X-Omnia-Tenant-Token', token);
+    return send(url, { ...init, headers });
+  };
   const timeoutMs = Math.max(1, options.timeoutMs ?? 30_000);
 
   async function requestWithTimeout(
