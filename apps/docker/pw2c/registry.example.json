@@ -17,10 +17,7 @@
         "secret": "OMNIA_SECRET_AGENDA_SIGN"
       }
     ],
-    "tools": [
-      "list_upcoming",
-      "search_records"
-    ],
+    "tools": ["list_upcoming", "search_records"],
     "requestsPerMinute": {
       "system": 60,
       "tenant": 30,
