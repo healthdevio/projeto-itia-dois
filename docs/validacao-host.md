@@ -6,14 +6,14 @@ A Host [05] foi validada localmente para o critério de retorno correlacionado d
 
 Branch `feat/host-05-trusted-identity` sobre `8ae42a44`. AgendaLec em `feat/omnia-readonly-host` sobre `8fb6807`. PostgreSQL temporário do Core em 55439 com migrations e Knowledge publicado. AgendaLec em 55440 com migrations Prisma e usuário de runtime sujeito a RLS. Nenhuma alteração na base de uso diário. Provider NVIDIA real `nvidia/nemotron-3.5-lightning-30b-a3b`. O executor temporário observou cópias das respostas HTTP e a presença do ID na segunda geração. Os valores a seguir são os dez primeiros caracteres hexadecimais de SHA-256 do ID original.
 
-| Transporte | Ferramenta | ID observado na NVIDIA e no Host | Resposta observada |
-| --- | --- | --- | --- |
-| Referência REST | get_report | `c2f03f97e8` | R-42, Relatório de atividade, available |
-| Referência SSE | list_admin_reports | `89e65a5174` | A-01 Auditoria de acessos e A-02 Resumo administrativo |
-| AgendaLec SSE, conta A | list_calendar_events | `ff73b98433` | Reunião Aurora em 18/12/2026 das 09:30 às 10:15 |
-| AgendaLec REST, conta B | list_calendar_events | `54b7c0a155` | Encontro Boreal das 09:30 às 10:15 |
-| AgendaLec SSE, conta A | list_pending_tasks | `42fefe4df2` | Revisar Orion, pendente para 18/12/2026 |
-| AgendaLec SSE, conta A | list_routine_rules | `2d7b3ddf62` | Leitura Zenite, segunda e quarta das 08:00 às 08:30 |
+| Transporte              | Ferramenta           | ID observado na NVIDIA e no Host | Resposta observada                                     |
+| ----------------------- | -------------------- | -------------------------------- | ------------------------------------------------------ |
+| Referência REST         | get_report           | `c2f03f97e8`                     | R-42, Relatório de atividade, available                |
+| Referência SSE          | list_admin_reports   | `89e65a5174`                     | A-01 Auditoria de acessos e A-02 Resumo administrativo |
+| AgendaLec SSE, conta A  | list_calendar_events | `ff73b98433`                     | Reunião Aurora em 18/12/2026 das 09:30 às 10:15        |
+| AgendaLec REST, conta B | list_calendar_events | `54b7c0a155`                     | Encontro Boreal das 09:30 às 10:15                     |
+| AgendaLec SSE, conta A  | list_pending_tasks   | `42fefe4df2`                     | Revisar Orion, pendente para 18/12/2026                |
+| AgendaLec SSE, conta A  | list_routine_rules   | `2d7b3ddf62`                     | Leitura Zenite, segunda e quarta das 08:00 às 08:30    |
 
 Em cada linha houve `finish_reason=tool_calls`, uma execução HTTP 200 e uma geração final com `tool_call_id` correspondente. O Core exige uma interpretação única compatível com o resultado antes da geração. O teste de divergência verifica que o provider final não é chamado. REST devolveu 200. SSE abriu com 200, aceitou a mensagem com 202 e completou com deltas. A sessão alheia recebeu 403. O proxy trata a limpeza de um canal já fechado como 204. Os executores de referência e widget concluíram com saída zero nas medições tabeladas.
 
