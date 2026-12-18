@@ -50,6 +50,62 @@ inválida ou conflitante resulta em deny-by-default. `host_01` é o primeiro
 identificador e nunca é escolhido pelo cliente. O tenant da conversa não é
 interpretado como host.
 
+### Autenticação híbrida e falhas por escopo
+
+Com `HOST_ADAPTER=registry`, uma requisição sem credencial integrada não ganha
+`authorizedHostId`: o usuário standalone consulta somente a Base Global. A
+Global e sua orientação canônica íntegra são obrigatórias para qualquer turno,
+inclusive standalone; se estiver ausente ou inválida, a chamada ao provider é
+bloqueada.
+
+Uma identidade Registry válida resolve também exatamente a publicação ativa do
+`knowledge` indicado na entrada do registro. Se a base privada ou publicação
+estiver ausente, a requisição dessa integração falha fechada antes do provider.
+Essa consulta filtra pelo `host_id` autorizado, portanto a ausência de
+`host_agendalec` não seleciona nem invalida a publicação privada de outra
+integração ou o caminho standalone. Falha na busca vetorial depois da resolução
+é tratada como RAG complementar indisponível e não remove a orientação Global;
+o turno pode continuar sem trechos privados. A busca sempre limita resultados
+às publicações exatas, `host_id` e estado `published`. A camada de banco impede
+alterar documentos/chunks de releases validadas pelas operações normais. Se
+uma publicação privada sofrer corrupção fora desse fluxo, o resolver atual não
+recalcula seu manifesto; a recuperação pode falhar e ser omitida. A homologação
+deve verificar alertas/logs de recuperação e não deve editar tabelas para
+contornar os validadores.
+
+### Migrations e operações no runtime Docker
+
+`Dockerfile.core` copia migrations e JavaScript compilado para a imagem. O
+entrypoint já executa, nesta ordem, `node dist/apps/chat-back/src/db/migrate.js`
+e `node dist/apps/chat-back/src/db/migrate-knowledge.js`; o segundo cria a
+extensão `vector` e aplica `0000`–`0009` do Knowledge. Não rode migrations em
+paralelo manualmente com o startup. Para a Base Global inicial, o artefato
+compilado existente é `node dist/apps/chat-back/src/db/init-global.js`; ele
+confere o hash canônico e chama NVIDIA Embeddings, portanto requer `DATABASE_URL`,
+`NVIDIA_API_KEY` e configuração de embedding válidas. Execute uma vez em tarefa
+controlada, depois da migration e antes de liberar mensagens.
+
+O runtime inclui o pipeline compilado de releases, mas não inclui `tsx`,
+`drizzle-kit` nem um comando CLI de administração de bases privadas. As APIs
+reais são `createKnowledgeBase`, `createCandidateRelease`,
+`processReleaseDocuments`, `validateKnowledgeRelease` e
+`publishValidatedRelease` em `dist/apps/packages/knowledge/ingestion/release-pipeline.js`;
+para conteúdo privado o documento precisa usar papel `complementary`, bytes
+UTF-8 aprovados, `sourceKey` e versão controlados, e embeddings reais. Não há
+hoje um comando suportado do runtime que reúna esses passos, liste releases,
+faça dry-run e feche a conexão de forma operacional. Não use SQL manual nem
+`drizzle-kit` na imagem. Antes da integração AgendaLec, publique essa CLI/job
+administrativa e cubra o ciclo em PostgreSQL descartável, ou execute o pipeline
+por uma ferramenta operacional auditada fora da imagem. Essa é uma pendência
+de homologação.
+
+Depois de criar a base privada, valide-a pelo pipeline antes de publicar. A
+consulta de uma integração deve chamar `resolveKnowledgeSnapshot({
+authorizedHostId: 'host_agendalec' })` e `retrieveRagContext` com a lista de
+publicações retornada; a CLI `rag-cli` hoje só resolve a Global e não é uma
+prova de consulta privada. Não exponha a chave NVIDIA em argumentos de processo
+ou logs.
+
 ## Fonte canônica e parser
 
 A fonte é `apps/packages/knowledge/sources/BASE-CONHECIMENTO-OMNIA-ATUALIZADA.md`,

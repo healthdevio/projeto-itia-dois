@@ -24,7 +24,7 @@ A demonstração possui uma conta sintética fixa por servidor. Nunca publique e
 | `apps/chat-back/src/services/host/host-context.config.ts` e `host-integration.provider.ts`                     | HOST_CONTEXT_ENABLED e HOST_ADAPTER selecionam a integração para o processo inteiro.                                                                                                                 |
 | `host-http-adapter.ts`                                                                                         | HOST_HTTP_BASE_URL e HOST_HTTP_API_KEY são únicos no modo http. O cliente bloqueia redirecionamentos e limita respostas.                                                                             |
 | `middleware/identity.ts`                                                                                       | OMNIA_EMBED_TENANTS mapeia assinaturas e bases em shared. O gateway estático identifica um único host e incorpora a sessão na chave do histórico.                                                    |
-| `services/message-processing/message-processing.service.ts` e `packages/knowledge/rag/publication-resolver.ts` | KNOWLEDGE_HOST_DEPLOYMENT_MODE é global. Em exclusive, KNOWLEDGE_HOST_ID exige configuração de ingresso. Em shared, a identidade fornece o escopo host. Uma publicação global íntegra é obrigatória. |
+| `services/message-processing/message-processing.service.ts` e `packages/knowledge/rag/publication-resolver.ts` | KNOWLEDGE_HOST_DEPLOYMENT_MODE seleciona a resolução, mas o escopo exige identidade Host verificada. Em exclusive, o Host autenticado também precisa corresponder a KNOWLEDGE_HOST_ID e à configuração de ingresso. Em shared, a identidade fornece o escopo Host. Uma publicação global íntegra é obrigatória. |
 | `services/ai/providers/openai-compatible.ts`                                                                   | NVIDIA_TOOL_CALLING_ENABLED é uma opção do provedor por processo. Não concede permissão de execução.                                                                                                 |
 | `services/host/host-tool-catalog.service.ts` e `host-tool-execution.service.ts`                                | O catálogo filtra permissões e valida schemas. O Set de chamadas em curso protege apenas uma réplica durante a chamada.                                                                              |
 | `services/sse/sse.service.ts`, `broadcaster.ts` e `apps/docker/pw2c/docker-stack.yml`                          | Canais e filas são locais. A stack tem uma réplica por serviço.                                                                                                                                      |
@@ -34,6 +34,29 @@ A demonstração possui uma conta sintética fixa por servidor. Nunca publique e
 O SDK e o Core já têm tipos estruturais equivalentes para HostPrincipal. Ambos receberam os campos opcionais. O teste de conformidade do SDK protege a compatibilidade. A branch também aplica a migration do Core no teste isolado message-flow para que a tabela de memórias exista.
 
 ## Arquitetura e decisão de integração
+
+### Modo híbrido: usuários standalone e usuários de um Host
+
+`HOST_ADAPTER=registry` habilita a validação de credenciais de integração, mas
+não torna obrigatório enviar uma credencial Host em toda requisição. Uma
+requisição sem credencial de integração segue como usuário standalone e mantém
+histórico, memória e chat comum. Ela não recebe contexto, ferramentas nem
+conhecimento privado de um Host. Uma credencial fornecida e inválida, expirada,
+reutilizada ou fora de escopo continua sendo recusada; não há rebaixamento para
+standalone após falha de autenticação.
+
+Somente a identidade criada pelo middleware após validar a credencial assinada
+pode habilitar contexto e catálogo do Host. Headers arbitrários do navegador
+não conferem identidade. O modo shared escolhe a base privada a partir do
+`knowledgeHostId` dessa identidade. O modo exclusive só escolhe a base quando
+o Host autenticado corresponde ao `KNOWLEDGE_HOST_ID` configurado. Para os dois
+modos, a orientação Global continua obrigatória.
+
+O token do Registry é de uso único e deve ser emitido pelo backend do sistema
+hospedeiro a cada requisição do widget. O mesmo sujeito dentro do sistema e do
+tenant conserva seu histórico pseudônimo entre sessões; conexões SSE também
+ficam vinculadas à sessão que as abriu. Consulte [o contrato de integração](./backend/HostIntegration.md)
+para o fluxo de autenticação híbrida, identidade e isolamento.
 
 ```mermaid
 flowchart LR
@@ -51,7 +74,7 @@ O sistema identifica o software, o tenant identifica a organização e a integra
 
 ### Registrar, suspender e remover
 
-Configure `HOST_ADAPTER=registry`, `HOST_CONTEXT_ENABLED=1`, `KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared`, `SESSION_SECRET`, `DATABASE_URL` e `OMNIA_REGISTRY_FILE` apontando para um arquivo JSON administrado. Remova o gateway estático dessa instância. O modo registry exige v2 em todas as rotas de usuário. Mantenha clientes legados nos modos anteriores durante a migração. Use uma origem dedicada para o iframe e sua API.
+Configure `HOST_ADAPTER=registry`, `HOST_CONTEXT_ENABLED=1`, `KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared`, `SESSION_SECRET`, `DATABASE_URL` e `OMNIA_REGISTRY_FILE` apontando para um arquivo JSON administrado. Remova o gateway estático dessa instância. Requisições integradas usam credenciais v2 de uso único; requisições sem credencial válida continuam no caminho standalone, sem contexto, ferramentas ou Knowledge privado. Clientes legados que enviam credencial antiga não são autenticados pelo Registry e devem continuar em instâncias com os modos anteriores ou ser migrados para o tokenProvider v2. Use uma origem dedicada para o iframe e sua API.
 
 ```json
 [

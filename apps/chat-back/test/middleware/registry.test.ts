@@ -43,6 +43,7 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
   const other = {
     ...row,
     id: 'two',
+    system: 'system_b',
     tenant: 'b',
     knowledge: 'host_b',
     apiKey: 'OMNIA_SECRET_SECOND',
@@ -68,9 +69,19 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
     verify(issue({ subject: 'another' }))?.userId,
     identity?.userId,
   );
-  const second = verify(issue({ tenant: 'b' }, env.OMNIA_SECRET_ALT));
+  const second = verify(
+    issue({ system: 'system_b', tenant: 'b' }, env.OMNIA_SECRET_ALT),
+  );
   assert.equal(second?.knowledgeHostId, 'host_b');
+  assert.equal(second?.hostAccount?.hostId, 'system_b');
   assert.notEqual(second?.userId, identity?.userId);
+  writeFileSync(file, JSON.stringify([{ ...row, active: false }, other]));
+  assert.equal(verify(issue()), undefined);
+  assert.equal(
+    verify(issue({ system: 'system_b', tenant: 'b' }, env.OMNIA_SECRET_ALT))
+      ?.hostAccount?.hostId,
+    'system_b',
+  );
   for (const attack of [
     { system: 'other' },
     { tenant: 'b' },

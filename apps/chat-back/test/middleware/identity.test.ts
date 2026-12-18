@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import type { ServerResponse } from 'node:http';
 import { describe, it } from 'node:test';
+import { UnauthorizedException } from '@nestjs/common';
 
 import {
   SESSION_COOKIE_NAME,
+  createSessionCookieValue,
   resolveRequestIdentity,
 } from '../../src/middleware/identity.js';
 
@@ -65,5 +67,70 @@ void describe('isolamento de identidade por sessão assinada', () => {
     );
 
     assert.notEqual(resolved.userId, '00000000-0000-4000-8000-000000000000');
+  });
+});
+
+void describe('autenticação híbrida com registry ativo', () => {
+  void it('permite uma sessão standalone sem token e rejeita token inválido sem downgrade', () => {
+    const previous = process.env;
+    process.env = {
+      ...previous,
+      HOST_ADAPTER: 'registry',
+      HOST_CONTEXT_ENABLED: '1',
+      KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared',
+      OMNIA_REGISTRY_FILE: 'registry-not-read.json',
+    };
+    try {
+      const userId = '00000000-0000-4000-8000-000000000001';
+      const cookie =
+        SESSION_COOKIE_NAME +
+        '=' +
+        createSessionCookieValue(userId, 'test-secret');
+      const standalone = resolveRequestIdentity(
+        { headers: { cookie } } as SessionRequest,
+        createMockRes(),
+        'test-secret',
+      );
+      assert.equal(standalone.userId, userId);
+      assert.equal(standalone.integrationId, undefined);
+      assert.equal(standalone.knowledgeHostId, undefined);
+
+      const forgedHeaders = resolveRequestIdentity(
+        {
+          headers: {
+            cookie,
+            'x-omnia-system': 'attacker_system',
+            'x-omnia-tenant': 'victim_tenant',
+            'x-omnia-subject': 'victim_user',
+            'x-omnia-host-id': 'host_agendalec',
+            'x-omnia-integration-id': 'agendalec_primary',
+          },
+        } as SessionRequest,
+        createMockRes(),
+        'test-secret',
+      );
+      assert.equal(forgedHeaders.userId, userId);
+      assert.equal(forgedHeaders.tenantId, undefined);
+      assert.equal(forgedHeaders.integrationId, undefined);
+      assert.equal(forgedHeaders.knowledgeHostId, undefined);
+      assert.equal(forgedHeaders.hostAccount, undefined);
+
+      assert.throws(
+        () =>
+          resolveRequestIdentity(
+            {
+              headers: {
+                cookie,
+                'x-omnia-tenant-token': 'not-a-v2-token',
+              },
+            } as SessionRequest,
+            createMockRes(),
+            'test-secret',
+          ),
+        UnauthorizedException,
+      );
+    } finally {
+      process.env = previous;
+    }
   });
 });

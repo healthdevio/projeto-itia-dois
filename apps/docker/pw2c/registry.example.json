@@ -4,6 +4,7 @@
     "system": "host_agendalec",
     "tenant": "agendalec",
     "name": "AgendaLec",
+    "description": "Sistema de organização pessoal",
     "active": true,
     "version": "1.0.0",
     "origins": ["https://agendalec.aleczon.dpdns.org"],
@@ -17,18 +18,15 @@
       }
     ],
     "tools": [
-      "list_calendar_events",
-      "list_pending_tasks",
-      "list_routine_rules",
       "list_upcoming",
-      "search_records",
-      "create_task",
-      "create_event",
-      "update_task",
-      "update_event",
-      "complete_task",
-      "update_routine"
+      "search_records"
     ],
-    "maxTools": 11
+    "requestsPerMinute": {
+      "system": 60,
+      "tenant": 30,
+      "user": 10
+    },
+    "maxTools": 10,
+    "revokedSessions": []
   }
 ]

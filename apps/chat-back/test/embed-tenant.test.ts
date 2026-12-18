@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { it } from 'node:test';
 import { verifyEmbedToken } from '../src/middleware/identity.js';
 
@@ -21,7 +21,11 @@ it('valida assinatura, tenant, validade e modo compartilhado', () => {
   const now = Math.floor(Date.now() / 1000);
   const token = sign(now + 600);
   assert.deepEqual(verifyEmbedToken(token, env), {
-    userId: 'embed:loja:u42',
+    userId:
+      'embed:' +
+      createHash('sha256')
+        .update(JSON.stringify(['host_shop', 'loja', 'u42']))
+        .digest('base64url'),
     tenantId: 'loja',
     knowledgeHostId: 'host_shop',
   });

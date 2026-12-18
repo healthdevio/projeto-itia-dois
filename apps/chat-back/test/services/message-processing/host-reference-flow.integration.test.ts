@@ -7,6 +7,7 @@ import type { Message } from '../../../src/models/message.js';
 import type { Suggestion } from '../../../src/models/suggestion.js';
 import type { AIProvider } from '../../../src/services/ai/provider.js';
 import type { AIContext } from '../../../src/services/ai/context.js';
+import type { RequestIdentity } from '../../../src/middleware/identity.js';
 import {
   DEFAULT_HOST_CONTEXT_LIMITS,
   DEFAULT_HOST_CONTEXT_TIMEOUT_MS,
@@ -142,6 +143,15 @@ void describe('fluxo de referência REST e callback SSE com Host HTTP real', () 
         },
       };
       const conv = conversation();
+      const identityFor = (userId: string): RequestIdentity => ({
+        userId,
+        tenantId: 'reference',
+        hostAccount: {
+          hostId: 'host_reference',
+          subject: userId,
+          sessionId: `session-${userId}`,
+        },
+      });
       const service = new MessageProcessingService(
         hostContext,
         {
@@ -166,9 +176,9 @@ void describe('fluxo de referência REST e callback SSE com Host HTTP real', () 
           origin: 'frontend',
           config: DEFAULT_CHAT_CONFIG,
         },
+        'reference',
         undefined,
-        undefined,
-        { userId: DEMO_COMMON_ID },
+        identityFor(DEMO_COMMON_ID),
       );
       assert.match(commonResult.ai_response, /relatórios/iu);
       assert.equal(proposed.at(-1), 'explain_module');
@@ -183,9 +193,9 @@ void describe('fluxo de referência REST e callback SSE com Host HTTP real', () 
           origin: 'frontend',
           config: DEFAULT_CHAT_CONFIG,
         },
+        'reference',
         undefined,
-        undefined,
-        { userId: DEMO_COMMON_ID },
+        identityFor(DEMO_COMMON_ID),
       );
       assert.match(restrictedResult.ai_response, /não tenho acesso/iu);
       assert.equal(proposed.length, callsBeforeRestrictedQuestion);
@@ -200,13 +210,13 @@ void describe('fluxo de referência REST e callback SSE com Host HTTP real', () 
           origin: 'frontend',
           config: DEFAULT_CHAT_CONFIG,
         },
-        undefined,
+        'reference',
         (delta) => {
           adminDeltas.push(delta);
         },
         undefined,
         undefined,
-        { userId: DEMO_ADMIN_ID },
+        identityFor(DEMO_ADMIN_ID),
       );
       assert.equal(proposed.at(-1), 'list_admin_reports');
       assert.match(adminDeltas.join(''), /Auditoria de acessos/iu);

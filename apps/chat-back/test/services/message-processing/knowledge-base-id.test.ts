@@ -51,7 +51,14 @@ void describe('autorização de hospedeiro do Knowledge', () => {
   });
 
   void it('permite deployment exclusivo apenas com ID, deployment e restrição de ingress explícitos', () => {
-    const identity = { userId: 'verified-user' };
+    const identity = {
+      userId: 'gateway-user',
+      hostAccount: {
+        hostId: 'host_01',
+        subject: 'verified-user',
+        sessionId: 'verified-session',
+      },
+    };
     const valid = {
       KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'exclusive',
       KNOWLEDGE_HOST_ID: 'host_01',
@@ -59,6 +66,20 @@ void describe('autorização de hospedeiro do Knowledge', () => {
       KNOWLEDGE_HOST_INGRESS_RESTRICTED: '1',
     };
     assert.equal(resolverKnowledgeHostId(identity, valid), 'host_01');
+    assert.equal(
+      resolverKnowledgeHostId({ userId: 'standalone-user' }, valid),
+      undefined,
+    );
+    assert.equal(
+      resolverKnowledgeHostId(
+        {
+          ...identity,
+          hostAccount: { ...identity.hostAccount, hostId: 'host_02' },
+        },
+        valid,
+      ),
+      undefined,
+    );
     assert.equal(
       resolverKnowledgeHostId(identity, {
         ...valid,
