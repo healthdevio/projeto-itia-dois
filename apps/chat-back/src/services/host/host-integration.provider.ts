@@ -1,3 +1,4 @@
+import { registryIntegration } from './registry.js';
 import {
   HostIntegrationError,
   type HostConversationContext,
@@ -41,8 +42,18 @@ export function createConfiguredHostIntegration(
   if (adapter === 'none' || adapter === 'unconfigured') {
     return createUnconfiguredHostIntegration();
   }
+  if (adapter === 'registry') {
+    if (
+      env.HOST_ADAPTER !== 'registry' ||
+      env.HOST_CONTEXT_ENABLED !== '1' ||
+      env.KNOWLEDGE_HOST_DEPLOYMENT_MODE !== 'shared' ||
+      !env.OMNIA_REGISTRY_FILE
+    )
+      throw new Error('Invalid registry configuration');
+    return registryIntegration(env);
+  }
   if (adapter === 'http') {
     return createHttpHostIntegration(loadHostHttpConfig(env));
   }
-  throw new Error('HOST_ADAPTER deve ser none ou http.');
+  throw new Error('HOST_ADAPTER deve ser none, registry ou http.');
 }

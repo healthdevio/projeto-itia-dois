@@ -356,6 +356,7 @@ export class MessageProcessingService {
     const orchestrator = await this.getOrchestrator();
     let aiResponse;
 
+    let verifiedNotice: string | undefined;
     let toolResultsForProvider: ToolResult[] | undefined;
     try {
       aiResponse = await orchestrator.processar({
@@ -404,6 +405,7 @@ export class MessageProcessingService {
           identity: hostIdentity,
           conversationId: conversation.id,
           catalog: hostCatalog,
+          requestId: request.request_id,
           toolCall: call as ToolCall,
           signal,
         });
@@ -417,6 +419,20 @@ export class MessageProcessingService {
                 message: 'A ferramenta não pôde ser executada.',
               },
             };
+        if (
+          identity?.integrationId &&
+          execution.success &&
+          execution.output &&
+          typeof execution.output === 'object' &&
+          !Array.isArray(execution.output) &&
+          execution.output.confirmation_required === true
+        )
+          verifiedNotice =
+            'A operação aguarda sua confirmação no sistema de origem. Nenhuma alteração foi feita.';
+        if (identity?.integrationId && !execution.success)
+          verifiedNotice = execution.host_called
+            ? 'O sistema de origem não confirmou a operação. Verifique o estado antes de tentar novamente.'
+            : 'Operação recusada. Confira os dados e as permissões.';
         this.throwIfAborted(signal);
         aiResponse = await orchestrator.processar({
           historyIds,
@@ -494,17 +510,20 @@ export class MessageProcessingService {
     };
 
     this.throwIfAborted(signal);
-    const provedorResposta = await sendToAI(
-      {
-        message,
-        context: contextoComConhecimento,
-        config: chatConfig,
-        tenant,
-        onDelta,
-        signal,
-      },
-      this.aiProvider,
-    );
+    if (verifiedNotice) await onDelta?.(verifiedNotice);
+    const provedorResposta = verifiedNotice
+      ? { response: verifiedNotice, suggestions: null }
+      : await sendToAI(
+          {
+            message,
+            context: contextoComConhecimento,
+            config: chatConfig,
+            tenant,
+            onDelta,
+            signal,
+          },
+          this.aiProvider,
+        );
 
     this.throwIfAborted(signal);
     const aiMessage: Message = {

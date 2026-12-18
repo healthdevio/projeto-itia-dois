@@ -31,6 +31,7 @@ export interface HostToolExecutionCommand {
   identity: RequestIdentity;
   /** Conversa verificada pelo Core, nunca a proposta pelo cliente/IA. */
   conversationId: string;
+  requestId?: string;
   toolCall: ToolCall;
   /**
    * Catálogo carregado para esta mesma identidade e conversa. Quando ausente,
@@ -318,11 +319,19 @@ export class HostToolExecutionService {
             ? 'rejected'
             : 'error'
           : 'blocked'
-      : 'success';
+      : result.output &&
+          typeof result.output === 'object' &&
+          !Array.isArray(result.output) &&
+          result.output.confirmation_required === true
+        ? 'pending_confirmation'
+        : 'success';
 
     console.log(
       JSON.stringify({
         event: 'host.tool_execution',
+        request_id: command.requestId ?? null,
+        integration_id: command.identity.integrationId ?? null,
+        system: command.identity.hostAccount?.hostId ?? null,
         at: new Date().toISOString(),
         user_id: command.identity.userId,
         tenant_id: command.identity.tenantId ?? null,
