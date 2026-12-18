@@ -1,3 +1,4 @@
+import { verifyRegistryToken } from '../services/host/registry.js';
 import {
   createHash,
   createHmac,
@@ -9,12 +10,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   Injectable,
   UnauthorizedException,
+  HttpException,
   type NestMiddleware,
 } from '@nestjs/common';
 
 export type RequestIdentity = {
   userId: string;
   tenantId?: string;
+  integrationId?: string;
+  requestsPerMinute?: { system: number; tenant: number; user: number };
+  page?: string;
   hostAccount?: Readonly<{
     hostId: string;
     subject: string;
@@ -160,6 +165,7 @@ export function verifyEmbedToken(
     typeof token !== 'string'
   )
     return;
+  if (env.HOST_ADAPTER === 'registry') return verifyRegistryToken(token, env);
   const match =
     /^([a-zA-Z0-9_-]{1,64})\.([a-zA-Z0-9_-]{1,128})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/.exec(
       token,
@@ -209,6 +215,15 @@ export function resolveRequestIdentity(
     return identity;
   }
 
+  if (
+    process.env.HOST_ADAPTER === 'registry' &&
+    !/^\/health(?:\/(?:live|ready))?\/?$/.test(
+      ((req as { originalUrl?: string }).originalUrl ?? req.url ?? '').split(
+        '?',
+      )[0],
+    )
+  )
+    throw new UnauthorizedException('Embed token required');
   const rawCookie = readCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
   const verifiedUserId = verifySessionCookieValue(rawCookie, secret);
 
@@ -245,6 +260,8 @@ export function loadHostGateway(env: NodeJS.ProcessEnv = process.env) {
   const hostId = env.HOST_GATEWAY_ID?.trim();
   const key = env.HOST_GATEWAY_KEY?.trim();
   if (!hostId && !key) return undefined;
+  if (env.HOST_ADAPTER === 'registry')
+    throw new Error('Registry cannot use a static gateway');
   if (
     !hostId ||
     !/^host_[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/.test(hostId) ||
@@ -290,16 +307,68 @@ export function loadHostGateway(env: NodeJS.ProcessEnv = process.env) {
   };
 }
 
+async function consumeEmbedCredential(
+  identity: RequestIdentity,
+  req: IncomingMessage,
+  res: ServerResponse,
+) {
+  const digest = createHash('sha256')
+    .update(String(req.headers['x-omnia-tenant-token']))
+    .digest('hex');
+  const { getPool } = await import('../db/client.js');
+  const inserted = await getPool().query(
+    "INSERT INTO embed_receipts (digest,expires_at) VALUES ($1,now()+interval '2 minutes') ON CONFLICT DO NOTHING",
+    [digest],
+  );
+  if (!inserted.rowCount)
+    throw new UnauthorizedException('Embed token already used');
+  const cleanup =
+    req.method === 'DELETE' &&
+    /^\/api\/chat\/stream\/[^/?]+$/.test(
+      (req as { originalUrl?: string }).originalUrl ?? req.url ?? '',
+    );
+  if (identity.requestsPerMinute && !cleanup) {
+    const { system, tenant, user } = identity.requestsPerMinute;
+    const systemId = identity.hostAccount!.hostId;
+    // Fixed order for competing transactions. Count rejected attempts against broader limits too.
+    const rows = await getPool().query<{ scope: string; requests: number }>(
+      "INSERT INTO embed_usage (bucket,scope,requests) SELECT date_trunc('minute',now()),scope,1 FROM unnest($1::text[]) AS s(scope) ORDER BY scope ON CONFLICT(bucket,scope) DO UPDATE SET requests=embed_usage.requests+1 RETURNING scope,requests",
+      [
+        [
+          'system:' + systemId,
+          'tenant:' + systemId + ':' + identity.tenantId,
+          'user:' + identity.userId,
+        ],
+      ],
+    );
+    const limits: Record<string, number> = { system, tenant, user };
+    if (
+      rows.rows.some((row) => row.requests > limits[row.scope.split(':')[0]])
+    ) {
+      res.setHeader('Retry-After', '60');
+      throw new HttpException('Request limit reached', 429);
+    }
+  }
+  if (digest.startsWith('0')) {
+    await getPool().query(
+      "DELETE FROM embed_usage WHERE bucket<now()-interval '2 minutes'",
+    );
+    await getPool().query(
+      'DELETE FROM embed_receipts WHERE digest IN (SELECT digest FROM embed_receipts WHERE expires_at<now() LIMIT 500)',
+    );
+  }
+}
+
 @Injectable()
 export class IdentityMiddleware implements NestMiddleware {
   private readonly gateway = loadHostGateway();
   private readonly secret = this.gateway ? undefined : resolveSessionSecret();
 
-  use(
+  async use(
     req: IncomingMessage & RequestWithVerifiedIdentity,
     res: ServerResponse,
     next: () => void,
-  ): void {
+  ): Promise<void> {
     if (this.gateway) {
       const path =
         (req as IncomingMessage & { originalUrl?: string }).originalUrl ??
@@ -310,7 +379,10 @@ export class IdentityMiddleware implements NestMiddleware {
         attachVerifiedRequestIdentity(req, this.gateway(req));
       }
     } else {
-      resolveRequestIdentity(req, res, this.secret);
+      const identity = resolveRequestIdentity(req, res, this.secret);
+      if (identity.integrationId) {
+        await consumeEmbedCredential(identity, req, res);
+      }
     }
     next();
   }

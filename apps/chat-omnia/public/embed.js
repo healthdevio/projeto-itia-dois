@@ -189,6 +189,7 @@
   }
 
   function openWidget() {
+    if (system && !provider) throw new Error('Call Omnia.init first');
     if (!frame) createFrame();
     setButtonState(true);
     focusFrame();
@@ -211,15 +212,148 @@
     }
   }
 
+  var provider = null;
+  var context = {};
+  var listeners = new Map();
+  var system = option('system-id', '');
+  function emit(name, value) {
+    var callbacks = listeners.get(name);
+    if (callbacks)
+      callbacks.forEach(function (callback) {
+        callback(value);
+      });
+  }
+  function setContext(value) {
+    context = {};
+    ['page', 'module', 'route'].forEach(function (key) {
+      if (
+        typeof value?.[key] === 'string' &&
+        /^[a-zA-Z0-9_/-]{1,100}$/.test(value[key])
+      )
+        context[key] = value[key];
+    });
+    emit('context.updated', { ...context });
+  }
+  function routeChanged() {
+    setContext({ route: window.location.pathname });
+  }
+  function destroy() {
+    closeWidget();
+    document.removeEventListener('DOMContentLoaded', init);
+    if (button) button.remove();
+    button = null;
+    provider = null;
+    context = {};
+    listeners.clear();
+    window.removeEventListener('message', handleMessage);
+    window.removeEventListener('popstate', routeChanged);
+  }
+  window.Omnia = {
+    init: function (options) {
+      if (
+        !options ||
+        typeof options.tokenProvider !== 'function' ||
+        !/^[a-zA-Z0-9_-]{1,64}$/.test(options.systemId || '')
+      )
+        throw new Error('Invalid integration');
+      closeWidget();
+      if (system && system !== options.systemId)
+        throw new Error('System mismatch');
+      provider = options.tokenProvider;
+      system = options.systemId;
+      renderUrl.hash = '';
+      renderUrl.searchParams.set('parentOrigin', window.location.origin);
+      renderUrl.searchParams.set('system', system);
+      init();
+      routeChanged();
+      window.addEventListener('popstate', routeChanged);
+    },
+    open: openWidget,
+    close: closeWidget,
+    toggle: toggleWidget,
+    destroy: destroy,
+    setContext: setContext,
+    updateContext: function (v) {
+      setContext({ ...context, ...v });
+    },
+    clearContext: function () {
+      setContext({});
+    },
+    on: function (name, callback) {
+      if (!listeners.has(name)) listeners.set(name, new Set());
+      var handlers = listeners.get(name);
+      handlers.add(callback);
+      return function () {
+        handlers.delete(callback);
+      };
+    },
+    decide: async function (id, confirmed, submit) {
+      try {
+        var result = await submit(id, confirmed);
+        if (
+          result.status === 'completed' &&
+          typeof result.resource === 'string'
+        )
+          emit('action.completed', { resource: result.resource });
+        else if (result.status !== 'cancelled')
+          throw new Error('Unverified action');
+        return result;
+      } catch (error) {
+        emit('action.failed', {});
+        throw error;
+      }
+    },
+  };
+  async function sendToken(target, id) {
+    var token = null;
+    try {
+      token = await provider({ ...context });
+    } catch {
+      token = null;
+    }
+    if (frame && frame.contentWindow === target)
+      target.postMessage(
+        {
+          type: 'omnia:credential',
+          id: id,
+          token: typeof token === 'string' ? token : null,
+        },
+        renderUrl.origin,
+      );
+  }
   function handleMessage(event) {
+    if (event.origin !== renderUrl.origin) return;
+
     if (!frame || event.source !== frame.contentWindow) return;
+    if (
+      !event.data ||
+      typeof event.data !== 'object' ||
+      Array.isArray(event.data)
+    )
+      return;
     var data = event.data;
-    if (!data || typeof data !== 'object') return;
+    if (typeof data.type !== 'string') return;
+    if (
+      provider &&
+      data.type === 'omnia:request' &&
+      typeof data.id === 'string' &&
+      /^[a-f0-9-]{36}$/.test(data.id)
+    ) {
+      void sendToken(event.source, data.id);
+      return;
+    }
+    if (data.type === 'omnia:ready') {
+      emit('ready', {});
+      return;
+    }
     if (data.type === 'omnia:close') {
       closeWidget();
       return;
     }
-    if (data.type === 'omnia:embed-expanded') {
+    if (
+      data.type === 'omnia:embed-expanded' &&
+      typeof data.expanded === 'boolean'
+    ) {
       expanded = Boolean(data.expanded);
       syncFrameClasses();
     }

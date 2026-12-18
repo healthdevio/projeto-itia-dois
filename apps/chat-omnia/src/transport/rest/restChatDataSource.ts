@@ -1,3 +1,4 @@
+import { parentOrigin, requestCredential } from '../../embed/credential.ts';
 import type { ChatDataSource } from '../ChatDataSource';
 import { parseSseStream } from '../sse/sse-parser.ts';
 import type {
@@ -217,10 +218,14 @@ export function createRestChatDataSource(
     location && new URLSearchParams(location.search).get('embed') === '1'
       ? new URLSearchParams(location.hash.slice(1)).get('omniaTenant')
       : null;
-  const fetcher: typeof fetch = (url, init) => {
-    if (!token) return send(url, init);
+  const fetcher: typeof fetch = async (url, init) => {
+    const origin = parentOrigin();
+    const current = origin
+      ? await requestCredential(origin, init?.signal)
+      : token;
+    if (!current) return send(url, init);
     const headers = new Headers(init?.headers);
-    headers.set('X-Omnia-Tenant-Token', token);
+    headers.set('X-Omnia-Tenant-Token', current);
     return send(url, { ...init, headers });
   };
   const timeoutMs = Math.max(1, options.timeoutMs ?? 30_000);
@@ -417,6 +422,28 @@ export function createRestChatDataSource(
         timeoutMs,
       );
       let opened = false;
+      const closeChannel = async () => {
+        if (connectionId) {
+          const cleanupController = new AbortController();
+          const timeout = setTimeout(() => cleanupController.abort(), 3000);
+          try {
+            await fetcher(
+              `${baseUrl}/api/chat/stream/${encodeURIComponent(connectionId)}`,
+              {
+                method: 'DELETE',
+                credentials: 'include',
+                headers: { 'X-Request-Id': request.request_id },
+                signal: cleanupController.signal,
+              },
+            );
+          } catch {
+            // A conexão pode já ter sido fechada pelo servidor ou pelo cliente.
+          } finally {
+            clearTimeout(timeout);
+          }
+        }
+        connectionId = undefined;
+      };
 
       try {
         for await (const frame of parseSseStream(
@@ -517,7 +544,11 @@ export function createRestChatDataSource(
           if (event.event === 'message.error') {
             throw new SseMessageError(event.data.error);
           }
-          if (event.event === 'message.completed') break;
+          if (event.event === 'message.completed') {
+            // Close before the async iterator cancels the reader and the server removes its channel.
+            await closeChannel();
+            break;
+          }
         }
 
         if (!completion || !conversationId) {
@@ -551,25 +582,7 @@ export function createRestChatDataSource(
         throw error;
       } finally {
         clearTimeout(openTimer);
-        if (connectionId) {
-          const cleanupController = new AbortController();
-          const timeout = setTimeout(() => cleanupController.abort(), 3000);
-          try {
-            await fetcher(
-              `${baseUrl}/api/chat/stream/${encodeURIComponent(connectionId)}`,
-              {
-                method: 'DELETE',
-                credentials: 'include',
-                headers: { 'X-Request-Id': request.request_id },
-                signal: cleanupController.signal,
-              },
-            );
-          } catch {
-            // A conexão pode já ter sido fechada pelo servidor ou pelo cliente.
-          } finally {
-            clearTimeout(timeout);
-          }
-        }
+        await closeChannel();
       }
     },
   };

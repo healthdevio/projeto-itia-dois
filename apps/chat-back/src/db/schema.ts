@@ -11,6 +11,23 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { ConversationState, MessageRole } from '../models/conversation.js';
+export const embedUsage = pgTable(
+  'embed_usage',
+  {
+    scope: text('scope').notNull(),
+    bucket: timestamp('bucket', { withTimezone: true }).notNull(),
+    requests: integer('requests').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.bucket, table.scope] })],
+);
+export const embedReceipts = pgTable(
+  'embed_receipts',
+  {
+    digest: text('digest').primaryKey(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('embed_receipts_expiry').on(table.expiresAt)],
+);
 export const conversations = pgTable(
   'conversations',
   {

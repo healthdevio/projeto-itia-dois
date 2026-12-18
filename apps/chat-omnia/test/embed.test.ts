@@ -138,6 +138,7 @@ async function loadEmbed(
   return {
     document,
     windowListeners,
+    window,
     button: document.getElementById('omnia-embed-button'),
     frame: () => document.getElementById('omnia-embed-frame'),
     styles: () => document.getElementById('omnia-embed-styles'),
@@ -390,11 +391,17 @@ describe('loader embed.js', () => {
     const hostListener = windowListeners.get('message')?.[0];
     assert.ok(hostListener);
 
+    hostListener({
+      source: iframe.contentWindow,
+      origin: 'https://untrusted.test',
+      data: { type: 'omnia:close' },
+    });
     hostListener({ source: {}, data: { type: 'omnia:close' } });
     assert.ok(frame());
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:close' },
     });
     assert.equal(frame(), null);
@@ -418,6 +425,7 @@ describe('loader embed.js', () => {
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:embed-expanded', expanded: true },
     });
     assert.match(
@@ -427,6 +435,7 @@ describe('loader embed.js', () => {
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:embed-expanded', expanded: false },
     });
     assert.doesNotMatch(
@@ -436,6 +445,7 @@ describe('loader embed.js', () => {
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:close' },
     });
     button.dispatch('click');
