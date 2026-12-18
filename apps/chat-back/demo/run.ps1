@@ -1,4 +1,4 @@
-param([switch]$Check)
+param([switch]$Check, [switch]$AgendaLec)
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot/.."
 try {
@@ -25,7 +25,8 @@ try {
     $env:KNOWLEDGE_MIGRATIONS_FOLDER='../packages/knowledge/drizzle'
     node --import tsx src/db/migrate-knowledge.ts
     if($LASTEXITCODE){throw 'Knowledge migration failed'}
-    if($Check){node --import tsx demo/registry.mts --check}
+    if($AgendaLec){node --import tsx demo/registry.mts --check --agendalec}
+    elseif($Check){node --import tsx demo/registry.mts --check}
     else{node --import tsx demo/registry.mts}
     if($LASTEXITCODE){throw 'Demo failed'}
   }finally{docker stop $container}

@@ -81,6 +81,10 @@ export function toChatMessages(
   messages.push({ role: 'system', content: mandatory.content });
   const hostContext = hostContextPrompt(context.host_context);
   if (hostContext) {
+    if (!context.tool_results?.length)
+      systemSections.push(
+        'Nenhuma operação externa foi confirmada nesta mensagem. Não afirme ter consultado ou alterado registros. Se o pedido depender desses dados, informe a limitação.',
+      );
     systemSections.push(hostContext);
   }
 
