@@ -1,3 +1,4 @@
+import { isIPv4 } from 'node:net';
 import {
   HOST_INTEGRATION_CONTRACT_VERSION,
   HostIntegrationError,
@@ -160,7 +161,7 @@ function isLoopback(hostname: string): boolean {
   return (
     normalized === 'localhost' ||
     normalized === '::1' ||
-    normalized.startsWith('127.')
+    (isIPv4(normalized) && normalized.startsWith('127.'))
   );
 }
 

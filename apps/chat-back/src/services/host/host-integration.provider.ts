@@ -10,8 +10,8 @@ import {
 } from './host-http-adapter.js';
 
 /**
- * Implementação padrão da porta `HostIntegration` enquanto o Host real e o
- * transporte não forem escolhidos (Task 01 em aberto).
+ * Implementação usada quando HOST_ADAPTER é none ou unconfigured.
+ * O modo http é selecionado por createConfiguredHostIntegration.
  *
  * Ela nunca devolve contexto vazio: rejeita com `host_unavailable`, para que
  * uma integração habilitada sem adaptador falhe de forma explícita.
