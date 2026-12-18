@@ -367,10 +367,36 @@ void describe('HostToolExecutionService', () => {
     assert.equal(calls, 1);
   });
 
+  void it('cancelamento anterior ao envio não chama o Host', async () => {
+    let calls = 0;
+    const host = hostWith(async () => {
+      calls++;
+      return null;
+    });
+    const result = await service(host).executeToolCall({
+      identity,
+      conversationId,
+      toolCall,
+      catalog: catalog(),
+      signal: AbortSignal.abort(),
+    });
+    assert.equal(result.success, false);
+    if (!result.success) {
+      assert.equal(result.host_called, false);
+      assert.equal(result.uncertain, false);
+    }
+    assert.equal(calls, 0);
+  });
+
   void it('AbortSignal do chamador é estado incerto, sem retry', async () => {
     let calls = 0;
+    let started!: () => void;
+    const sent = new Promise<void>((resolve) => {
+      started = resolve;
+    });
     const host = hostWith(() => {
       calls += 1;
+      started();
       return neverResolves();
     });
     const controller = new AbortController();
@@ -382,6 +408,7 @@ void describe('HostToolExecutionService', () => {
       catalog: catalog(),
       signal: controller.signal,
     });
+    await sent;
     controller.abort();
     const result = await loading;
 

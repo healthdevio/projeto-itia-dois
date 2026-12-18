@@ -1,12 +1,12 @@
-# Health Check no nginx → Backend
+# Nginx e saúde do Core
 
-> **Registro de implementação:** este documento descreve a alteração original do proxy de health check. Para o comportamento atual das rotas, consulte [health-check-backend.md](../backend/health-check-backend.md) e `apps/docker/nginx.conf`.
+A [configuração versionada](../../apps/docker/nginx.conf) escuta na porta 8080. O proxy encaminha /health, /health/ready e /health/live ao upstream projeto-itia-2_core na porta 3000, preservando a URI. Para health, os limites são 2 s de conexão e 5 s de leitura e envio. A rota /api/ desativa buffering, permite 10 s para conectar e 330 s para leitura e envio. O proxy ajusta os flags do cookie para o embed.
 
-**Data:** 2026-10-20
-**Arquivo alterado:** `apps/docker/nginx.conf`
-**Objetivo:** Frontend saber se a API (Backend) está viva, sem expor o Backend diretamente.
+Na stack local publicada na porta padrão, teste com `curl http://127.0.0.1:8080/health/ready` ou `curl.exe` em PowerShell. A resposta agregada de /health pode ser 200 com database down. Readiness 503 exige conferir banco e configuração NVIDIA. Para 502 confira DNS do serviço completo, rede e porta interna. Consulte o [contrato](../backend/api.md).
 
----
+## Registro histórico da configuração anterior
+
+Os exemplos abaixo registram a implantação anterior. Não use suas portas, comandos, headers ou endereços para configurar a stack atual.
 
 ## O que foi adicionado no `nginx.conf`
 

@@ -1,5 +1,7 @@
 # Relatório de Implementação — MVP Funcional da Omnia IA
 
+> Histórico. Para decisões operacionais use a [referência atual](docs/Documentacao-Tecnica-Chat-Omnia.md). Portas, versões e resultados deste registro pertencem à época da mudança.
+
 **Data:** 2026-12-03
 **Repositório:** `healthdevio/projeto-itia-dois`
 **Diretório:** `C:\Users\saude\OneDrive\Área de Trabalho\Devlop\projeto-itia-dois`

@@ -208,11 +208,28 @@ test(
           suggestions: Suggestion[],
         ) => suggestions,
       };
+      // Memory evaluation runs after the response. Keep the synthetic provider
+      // and its budget alive until both background requests have finished.
+      const provider = createNvidiaProvider(process.env);
+      const respond = provider.respond.bind(provider);
+      let evaluations = 0;
+      const drained = Promise.withResolvers<void>();
       const service = new MessageProcessingService(
         { load: async () => undefined } as unknown as HostContextService,
         {
           repositories,
-          aiProvider: createNvidiaProvider(process.env),
+          aiProvider: {
+            ...provider,
+            async respond(request) {
+              const result = await respond(request);
+              if (
+                request.message.includes('criar | atualizar | ignorar') &&
+                ++evaluations === 2
+              )
+                drained.resolve();
+              return result;
+            },
+          },
         },
       );
       const baseRequest = {
@@ -237,6 +254,7 @@ test(
         },
       );
       assert.deepEqual(deltas, ['resposta']);
+      await drained.promise;
 
       for (const payload of payloads.filter((item) =>
         item.messages.some(
@@ -309,6 +327,8 @@ test(
       for (const key of Object.keys(process.env))
         if (!(key in previousEnv)) delete process.env[key];
       Object.assign(process.env, previousEnv);
+      const { closeDatabase } = await import('../../../src/db/client.js');
+      await closeDatabase();
       await closeDb();
     }
   },

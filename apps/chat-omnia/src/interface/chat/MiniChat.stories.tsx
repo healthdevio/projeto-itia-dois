@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { useRef, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
+import { PanelPreview } from './PanelPreview';
+import { useStoryTheme } from '../fixtures/useStoryTheme';
 import MiniChat from './MiniChat';
 import { CONVERSATION_STATES } from '../../types/chat-contracts';
 import {
@@ -18,23 +20,36 @@ const meta = {
   title: 'Chat/Painel compacto',
   component: MiniChat,
   tags: ['autodocs'],
+  render: function Render(args) {
+    const theme = useStoryTheme();
+    return <PanelPreview {...args} {...theme} />;
+  },
   parameters: {
+    chatPanel: true,
     docs: {
+      story: { inline: false, height: '680px' },
       description: {
         component:
           'Painel compacto do chat, renderizado isoladamente com fixtures sintéticas. Dialog não modal; Escape fecha; controles mantêm semântica nativa.',
       },
     },
-    layout: 'fullscreen',
   },
   argTypes: {
+    theme: {
+      control: false,
+      description: 'Segue o tema da barra do Storybook.',
+    },
+    onToggleTheme: {
+      control: false,
+      description: 'Alterna o tema de todas as stories.',
+    },
     state: {
       control: 'select',
-      options: [...CONVERSATION_STATES, 'greeting'],
+      options: [...CONVERSATION_STATES, 'greeting', 'cancelled'],
       description: 'Estado real da conversa ou saudação visual.',
       table: { defaultValue: { summary: 'greeting' } },
     },
-    isExpanded: { control: false, description: 'Mantém este painel compacto.' },
+    isExpanded: { control: false, description: 'Abre no modo compacto.' },
     onToggleExpanded: {
       control: false,
       description: 'Ação registrada na aba Actions.',
@@ -95,17 +110,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Preview(args: ComponentProps<typeof MiniChat>) {
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  return (
-    <div
-      id={args.panelId}
-      className="relative h-[384px] w-[320px] overflow-hidden border bg-background"
-    >
-      <MiniChat {...args} inputRef={inputRef} />
-    </div>
-  );
-}
 const baseArgs = {
   isExpanded: false,
   onToggleExpanded: fn(),
@@ -114,6 +118,7 @@ const baseArgs = {
   inputRef: { current: null },
   messages: [],
   onSendMessage: fn(),
+  onStopGeneration: fn(),
   state: 'greeting',
   errorMessage:
     'Não foi possível concluir a resposta. O trecho recebido está incompleto.',
@@ -133,7 +138,6 @@ const baseArgs = {
 } satisfies ComponentProps<typeof MiniChat>;
 export const VazioESaudacao: Story = {
   args: baseArgs,
-  render: (args) => <Preview {...args} />,
 };
 export const ConversaCurta: Story = {
   args: {
@@ -142,7 +146,6 @@ export const ConversaCurta: Story = {
     messages: mensagensExemplo,
     suggestions: sugestoesExemplo,
   },
-  render: (args) => <Preview {...args} />,
 };
 export const ConversaLongaComRolagem: Story = {
   args: {
@@ -151,7 +154,6 @@ export const ConversaLongaComRolagem: Story = {
     messages: mensagensLongas,
     suggestions: sugestoesExemplo,
   },
-  render: (args) => <Preview {...args} />,
 };
 export const ConversaSelecionadaNoHistorico: Story = {
   args: {
@@ -161,7 +163,6 @@ export const ConversaSelecionadaNoHistorico: Story = {
     suggestions: sugestoesExemplo,
     selectedConversationId: historicoExemplo.items[0]?.id,
   },
-  render: (args) => <Preview {...args} />,
 };
 export const Carregando: Story = {
   args: {
@@ -170,7 +171,9 @@ export const Carregando: Story = {
     messages: mensagensExemplo,
     suggestions: sugestoesCarregando,
   },
-  render: (args) => <Preview {...args} />,
+};
+export const GeracaoInterrompida: Story = {
+  args: { ...baseArgs, state: 'cancelled', messages: mensagensExemplo },
 };
 export const Erro: Story = {
   args: {
@@ -179,5 +182,4 @@ export const Erro: Story = {
     messages: mensagensExemplo,
     suggestions: sugestoesErro,
   },
-  render: (args) => <Preview {...args} />,
 };

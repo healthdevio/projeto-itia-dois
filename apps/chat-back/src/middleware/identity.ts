@@ -1,15 +1,30 @@
+import { verifyRegistryToken } from '../services/host/registry.js';
 import {
+  createHash,
   createHmac,
   randomBytes,
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Injectable, type NestMiddleware } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  HttpException,
+  type NestMiddleware,
+} from '@nestjs/common';
 
 export type RequestIdentity = {
   userId: string;
   tenantId?: string;
+  integrationId?: string;
+  requestsPerMinute?: { system: number; tenant: number; user: number };
+  page?: string;
+  hostAccount?: Readonly<{
+    hostId: string;
+    subject: string;
+    sessionId: string;
+  }>;
   /** Host claim populated only by trusted authentication/authorization middleware. */
   knowledgeHostId?: string;
 };
@@ -141,11 +156,68 @@ function appendSetCookie(res: ServerResponse, cookie: string): void {
   res.setHeader('Set-Cookie', cookie);
 }
 
+export function verifyEmbedToken(
+  token: string | string[] | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): RequestIdentity | undefined {
+  if (
+    env.KNOWLEDGE_HOST_DEPLOYMENT_MODE !== 'shared' ||
+    typeof token !== 'string'
+  )
+    return;
+  if (env.HOST_ADAPTER === 'registry') return verifyRegistryToken(token, env);
+  const match =
+    /^([a-zA-Z0-9_-]{1,64})\.([a-zA-Z0-9_-]{1,128})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/.exec(
+      token,
+    );
+  if (!match) return;
+  const [, tenantId, subject, expires, signature] = match;
+  if (Number(expires) <= Date.now() / 1000) return;
+
+  // Each host can issue credentials only for its own tenant.
+  let config;
+  try {
+    config = JSON.parse(env.OMNIA_EMBED_TENANTS ?? '{}')?.[tenantId];
+  } catch {
+    return;
+  }
+  const secret = config?.secret;
+  const knowledgeHostId = config?.hostId;
+  if (
+    typeof secret !== 'string' ||
+    secret.trim().length < 32 ||
+    typeof knowledgeHostId !== 'string' ||
+    !/^host_[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(knowledgeHostId)
+  )
+    return;
+  const expected = createHmac('sha256', secret)
+    .update(tenantId + '.' + subject + '.' + expires)
+    .digest('base64url');
+  if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return;
+  return {
+    userId: 'embed:' + tenantId + ':' + subject,
+    tenantId,
+    knowledgeHostId,
+  };
+}
+
 export function resolveRequestIdentity(
   req: IncomingMessage & RequestWithVerifiedIdentity,
   res: ServerResponse,
   secret: Buffer | string = resolveSessionSecret(),
 ): RequestIdentity {
+  const token = req.headers['x-omnia-tenant-token'];
+  // Registry authentication is mandatory even if a signed session cookie exists.
+  const embed = verifyEmbedToken(token);
+  if (process.env.HOST_ADAPTER === 'registry' && !embed?.integrationId)
+    throw new UnauthorizedException('Token do registro ausente ou inválido.');
+  if (embed) {
+    attachVerifiedRequestIdentity(req, embed);
+    return embed;
+  }
+  if (token !== undefined)
+    throw new UnauthorizedException('Token do embed inválido ou expirado.');
+
   const rawCookie = readCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
   const verifiedUserId = verifySessionCookieValue(rawCookie, secret);
 
@@ -177,16 +249,135 @@ export function resolveRequestIdentity(
   return identity;
 }
 
+// A single trusted backend per Core. The browser's cookie and grants are ignored.
+export function loadHostGateway(env: NodeJS.ProcessEnv = process.env) {
+  const hostId = env.HOST_GATEWAY_ID?.trim();
+  const key = env.HOST_GATEWAY_KEY?.trim();
+  if (!hostId && !key) return undefined;
+  if (env.HOST_ADAPTER === 'registry')
+    throw new Error('Registry cannot use a static gateway');
+  if (
+    !hostId ||
+    !/^host_[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/.test(hostId) ||
+    !key ||
+    !/^[\x21-\x7e]{32,256}$/.test(key) ||
+    key === env.HOST_HTTP_API_KEY?.trim() ||
+    key === env.SESSION_SECRET?.trim()
+  ) {
+    throw new Error(
+      'Configure HOST_GATEWAY_ID e uma HOST_GATEWAY_KEY exclusiva de 32 a 256 caracteres.',
+    );
+  }
+  const expected = Buffer.from('Bearer ' + key);
+  return (req: IncomingMessage): RequestIdentity => {
+    const actual = Buffer.from(req.headers.authorization ?? '');
+    const subject = req.headers['x-omnia-subject'];
+    const sessionId = req.headers['x-omnia-session'];
+    const tenantId = req.headers['x-omnia-tenant'];
+    const valid = (id: unknown): id is string =>
+      typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+    if (
+      actual.length !== expected.length ||
+      !timingSafeEqual(actual, expected) ||
+      !valid(subject) ||
+      !valid(sessionId) ||
+      (tenantId !== undefined && !valid(tenantId))
+    ) {
+      throw new UnauthorizedException(
+        'Identidade do Host ausente ou inválida.',
+      );
+    }
+    const scope = JSON.stringify([
+      hostId,
+      tenantId ?? null,
+      subject,
+      sessionId,
+    ]);
+    return {
+      userId: 'host:' + createHash('sha256').update(scope).digest('base64url'),
+      hostAccount: { hostId, subject, sessionId },
+      ...(tenantId ? { tenantId } : {}),
+    };
+  };
+}
+
+async function consumeEmbedCredential(
+  identity: RequestIdentity,
+  req: IncomingMessage,
+  res: ServerResponse,
+) {
+  const digest = createHash('sha256')
+    .update(String(req.headers['x-omnia-tenant-token']))
+    .digest('hex');
+  const { getPool } = await import('../db/client.js');
+  const inserted = await getPool().query(
+    "INSERT INTO embed_receipts (digest,expires_at) VALUES ($1,now()+interval '2 minutes') ON CONFLICT DO NOTHING",
+    [digest],
+  );
+  if (!inserted.rowCount)
+    throw new UnauthorizedException('Embed token already used');
+  const cleanup =
+    req.method === 'DELETE' &&
+    /^\/api\/chat\/stream\/[^/?]+$/.test(
+      (req as { originalUrl?: string }).originalUrl ?? req.url ?? '',
+    );
+  if (identity.requestsPerMinute && !cleanup) {
+    const { system, tenant, user } = identity.requestsPerMinute;
+    const systemId = identity.hostAccount!.hostId;
+    // Fixed order for competing transactions. Count rejected attempts against broader limits too.
+    const rows = await getPool().query<{ scope: string; requests: number }>(
+      "INSERT INTO embed_usage (bucket,scope,requests) SELECT date_trunc('minute',now()),scope,1 FROM unnest($1::text[]) AS s(scope) ORDER BY scope ON CONFLICT(bucket,scope) DO UPDATE SET requests=embed_usage.requests+1 RETURNING scope,requests",
+      [
+        [
+          'system:' + systemId,
+          'tenant:' + systemId + ':' + identity.tenantId,
+          'user:' + identity.userId,
+        ],
+      ],
+    );
+    const limits: Record<string, number> = { system, tenant, user };
+    if (
+      rows.rows.some((row) => row.requests > limits[row.scope.split(':')[0]])
+    ) {
+      res.setHeader('Retry-After', '60');
+      throw new HttpException('Request limit reached', 429);
+    }
+  }
+  if (digest.startsWith('0')) {
+    await getPool().query(
+      "DELETE FROM embed_usage WHERE bucket<now()-interval '2 minutes'",
+    );
+    await getPool().query(
+      'DELETE FROM embed_receipts WHERE digest IN (SELECT digest FROM embed_receipts WHERE expires_at<now() LIMIT 500)',
+    );
+  }
+}
+
 @Injectable()
 export class IdentityMiddleware implements NestMiddleware {
-  private readonly secret = resolveSessionSecret();
+  private readonly gateway = loadHostGateway();
+  private readonly secret = this.gateway ? undefined : resolveSessionSecret();
 
-  use(
+  async use(
     req: IncomingMessage & RequestWithVerifiedIdentity,
     res: ServerResponse,
     next: () => void,
-  ): void {
-    resolveRequestIdentity(req, res, this.secret);
+  ): Promise<void> {
+    if (this.gateway) {
+      const path =
+        (req as IncomingMessage & { originalUrl?: string }).originalUrl ??
+        req.url;
+      if (
+        !/^\/health(?:\/(?:live|ready))?\/?$/.test(path?.split('?')[0] ?? '')
+      ) {
+        attachVerifiedRequestIdentity(req, this.gateway(req));
+      }
+    } else {
+      const identity = resolveRequestIdentity(req, res, this.secret);
+      if (identity.integrationId) {
+        await consumeEmbedCredential(identity, req, res);
+      }
+    }
     next();
   }
 }

@@ -129,7 +129,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
         req: AIOrchestrationRequest,
       ): Promise<AIOrchestrationResponse> {
         orchestrationCalls += 1;
-        if (orchestrationCalls === 1)
+        if (orchestrationCalls % 2 === 1)
           return { response: '', suggestions: [], toolCall: call };
         assert.equal(req.pendingToolCall?.id, call.id);
         assert.deepEqual(req.toolResults?.[0], {
@@ -142,7 +142,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
           suggestions: [],
           toolInterpretations: [
             {
-              toolCallId: call.id,
+              toolCallId: orchestrationCalls === 2 ? call.id : 'other',
               status: 'success',
               summary: 'approved',
               useful: true,
@@ -197,6 +197,48 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
         output: { status: 'approved' },
       });
       assert.equal(result.ai_response, 'A solicitação está aprovada.');
+      providerResult = undefined;
+      await assert.rejects(
+        service.processRestMessage(
+          'user-1',
+          {
+            ...baseRequest,
+            message: 'Qual o status?',
+            message_id: 'msg-other',
+            request_id: 'req-other',
+          },
+          undefined,
+          undefined,
+          { userId: 'user-1' },
+        ),
+        /interpretação correlacionada/,
+      );
+      assert.equal(providerResult, undefined);
+      fakeOrchestrator.processar = async () => ({
+        response: '',
+        suggestions: [],
+        decision: {
+          capability: 'tool',
+          toolName: call.tool_name,
+          reason: 'consulta',
+        },
+      });
+      await assert.rejects(
+        service.processRestMessage(
+          'user-1',
+          {
+            ...baseRequest,
+            message: 'Qual o status?',
+            message_id: 'msg-none',
+            request_id: 'req-none',
+          },
+          undefined,
+          undefined,
+          { userId: 'user-1' },
+        ),
+        /planejar a consulta/,
+      );
+      assert.equal(providerResult, undefined);
     } finally {
       if (previousEnabled === undefined)
         delete process.env.HOST_CONTEXT_ENABLED;

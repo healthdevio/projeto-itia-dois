@@ -3,7 +3,7 @@
 ## Estado atual
 
 `SuggestionList` apresenta sugestões reais quando `VITE_API_BASE_URL` seleciona
-o datasource REST. Sem essa variável, o `mockChatDataSource` mantém o modo local.
+o datasource REST. Sem URL, o Vite em desenvolvimento usa REST/SSE via proxy em `/` e o build usa mock. `VITE_CHAT_DATA_SOURCE=mock` força o mock mesmo com URL.
 Stories usam fixtures sintéticas, sem chamadas de rede.
 
 O `useChatData` carrega `GET /api/suggestions` na abertura do app. Em falha, o
@@ -40,6 +40,5 @@ As stories `ComItens`, `Carregando`, `Vazia` e `Erro` usam fixtures locais.
 
 ## Limites
 
-A autenticação está desativada no backend; as chamadas compartilham a identidade
-`anonymous`. A verificação visual, de foco e de leitor de tela continua pendente
+A sessão é individual e assinada. A verificação visual, de foco e de leitor de tela continua pendente
 na interface. Consulte [task-25.md](../tasks-frontend/task-25.md).

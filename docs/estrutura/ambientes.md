@@ -123,30 +123,11 @@ separados, com senhas separadas. O banco local não é o do cluster.
 Não existe mais a rede externa `omnia-db`, nem o `docker network connect` à mão.
 O Swarm gerencia a rede overlay e registra cada serviço nela.
 
-## AI_PROVIDER
+## IA e portas da stack
 
-`echo` na stack: responde texto fixo, sem chamar modelo e sem gastar cota.
+A stack usa NVIDIA por padrão. Consulte a [referência de ambiente](../ambiente.md) antes de configurar chave, orçamento e orientação Global. Readiness valida banco e configuração NVIDIA, sem chamar o endpoint.
 
-`AI_PROVIDER=nvidia` com `NVIDIA_API_KEY` vazia dá **502 no primeiro envio** — o
-primeiro sinal disso é um usuário reclamando. A ordem é: subir com `echo`,
-confirmar que está de pé, aí trocar para `nvidia`.
-
-## Portas
-
-O stack publica **só** a interface. O Backend (3001) fica em `expose`, sem `ports` —
-A autenticação está temporariamente desativada; todas as requisições utilizam a identidade compartilhada `anonymous`.
-autorização.
-
-```yaml
-ports:
-  - target: 80
-    published: ${OMNIA_WEB_PORT:-8080}
-    mode: host
-```
-
-Em `mode: host` o Swarm publica no nó que roda a task. Com o Postgres fixo no
-`compute01` e o Backend em qualquer nó, **`OMNIA_WEB_PORT` precisa ser o mesmo em
-todos** — senão o acesso depende de qual servidor recebeu a task.
+A [stack PW2C](../../apps/docker/pw2c/docker-stack.yml) fixa os três serviços no mesmo nó. Só a Web publica porta, com alvo 8080 e publicação em modo host por OMNIA_WEB_PORT (8080 por padrão). O Core escuta internamente em 3000. A sessão assinada não dispensa controle de acesso.
 
 ## Documentos relacionados
 

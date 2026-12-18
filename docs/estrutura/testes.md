@@ -1,6 +1,6 @@
 # Testes automatizados
 
-Suíte do Backend: `apps/chat-back/test/`, **279 testes**, rodar com `node --test`
+Suíte do Backend: `apps/chat-back/test/`, rodar com `node --test`
 via `tsx`. Sem framework novo — `node:test` e `node:assert` já vêm no Node.
 Há ainda **1 teste e2e** (`test/app.e2e-spec.ts`) rodado pelo Vitest com
 `supertest`, em processo separado.
@@ -12,7 +12,7 @@ npm run test:e2e  # teste e2e do backend
 
 # Ou diretamente no backend
 cd apps/chat-back
-npm test          # 279 testes unitários/de integração sem banco
+npm test          # testes unitários e de integração
 npm run test:e2e  # 1 teste e2e (sobe o Nest com um app de teste)
 ```
 
@@ -21,15 +21,14 @@ npm run test:e2e  # 1 teste e2e (sobe o Nest com um app de teste)
 Scripts no `package.json`:
 
 ```json
+{
 "typecheck": "tsc --noEmit -p tsconfig.build.json",
 "test": "tsx --test \"test/**/*.test.ts\"",
 "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+}
 ```
 
-O `tsconfig.build.json` estende o `tsconfig.json` e restringe `include` a
-`src/main.ts` e `src/db/migrate.ts`; é o typecheck de produção do `npm run
-typecheck`. O `tsconfig.json` não tem `include`, então sozinho ele cobre todos os
-`.ts` do diretório — inclusive os testes. Para checar src e test juntos:
+O script de typecheck do Core usa `tsconfig.build.json` e inclui src/**/*.ts, excluindo testes. Para validar também os testes em apps/chat-back execute o comando abaixo. Ambas as configurações usam a raiz do monorepo para permitir imports entre pacotes.
 
 ```bash
 npx tsc --noEmit -p tsconfig.test.json
@@ -48,7 +47,7 @@ periódica dos testes.
 | `models/suggestion.ts`                    | `readSuggestions` (tolerante) e `validateSuggestions` (estrita) |
 | `models/conversation.ts`                  | máquina de estados e normalização de valores antigos            |
 | `models/host-integration.ts`              | contrato do Host e adaptador em memória (sem rede)              |
-| `middleware/identity.ts`                  | Identidade anônima temporária e contexto compartilhado          |
+| `middleware/identity.ts`                  | UUID individual e assinatura da sessão                          |
 | `services/ai/context.ts`                  | janela de contexto, cópia das listas                            |
 | `services/ai/prompt.ts`                   | config → system prompt, montagem das mensagens, JSON            |
 | `services/ai/providers/echo.ts`           | provider sem chave, `AI_NO_SUGGESTIONS`                         |
@@ -71,17 +70,9 @@ Uma sugestão ruim da AI não pode derrubar a resposta que veio junto. Uma
 sugestão ruim da interface precisa de erro, porque quem chamou está esperando uma
 gravação.
 
-## O que NÃO está coberto
+## Cobertura com dependências reais
 
-**Nada que toque o Postgres.** Os testes de rota exercitam só o que a rota decide
-antes de gravar: identidade e validação de corpo. Os 279 testes rodam sem banco.
-
-Não há atualmente um script de smoke test com banco no `package.json` do backend.
-O teste e2e existente cria um app Nest de teste e cobre `/health/live`; não valida
-persistência PostgreSQL nem chamadas a um provider externo.
-
-Para cobrir esse fluxo na CI, será necessário criar um teste de integração que
-inicie um serviço PostgreSQL (`pgvector/pgvector:pg16`) no runner.
+O teste Nest E2E cobre liveness. Os cenários de concorrência e fluxo Knowledge usam opt-in com PostgreSQL isolado e ficam ignorados na execução comum. Veja os [comandos, resultados e limites](../validacao-host.md) para distingui-los da validação do provider real.
 
 ## Bug encontrado pelos testes
 

@@ -1,3 +1,4 @@
+import { registryIntegration } from './registry.js';
 import {
   HostIntegrationError,
   type HostConversationContext,
@@ -10,8 +11,8 @@ import {
 } from './host-http-adapter.js';
 
 /**
- * Implementação padrão da porta `HostIntegration` enquanto o Host real e o
- * transporte não forem escolhidos (Task 01 em aberto).
+ * Implementação usada quando HOST_ADAPTER é none ou unconfigured.
+ * O modo http é selecionado por createConfiguredHostIntegration.
  *
  * Ela nunca devolve contexto vazio: rejeita com `host_unavailable`, para que
  * uma integração habilitada sem adaptador falhe de forma explícita.
@@ -41,8 +42,18 @@ export function createConfiguredHostIntegration(
   if (adapter === 'none' || adapter === 'unconfigured') {
     return createUnconfiguredHostIntegration();
   }
+  if (adapter === 'registry') {
+    if (
+      env.HOST_ADAPTER !== 'registry' ||
+      env.HOST_CONTEXT_ENABLED !== '1' ||
+      env.KNOWLEDGE_HOST_DEPLOYMENT_MODE !== 'shared' ||
+      !env.OMNIA_REGISTRY_FILE
+    )
+      throw new Error('Invalid registry configuration');
+    return registryIntegration(env);
+  }
   if (adapter === 'http') {
     return createHttpHostIntegration(loadHostHttpConfig(env));
   }
-  throw new Error('HOST_ADAPTER deve ser none ou http.');
+  throw new Error('HOST_ADAPTER deve ser none, registry ou http.');
 }

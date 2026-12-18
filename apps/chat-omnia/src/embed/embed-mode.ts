@@ -1,3 +1,4 @@
+import { parentOrigin } from './credential.ts';
 export type EmbedTheme = 'light' | 'dark';
 
 export interface EmbedMode {
@@ -27,5 +28,5 @@ export function notifyHostClose(
   target: MessageTarget | null | undefined,
 ): void {
   if (!target) return;
-  target.postMessage(EMBED_CLOSE_MESSAGE, '*');
+  target.postMessage(EMBED_CLOSE_MESSAGE, parentOrigin() ?? '*');
 }

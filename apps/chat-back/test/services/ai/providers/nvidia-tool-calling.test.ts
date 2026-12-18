@@ -109,6 +109,7 @@ void describe('NVIDIA native Tool Calling', () => {
     assert.deepEqual(call?.context, { conversation_id: 'conversation-42' });
     assert.equal(bodySent?.stream, true);
     assert.equal(bodySent?.tool_choice, 'auto');
+    assert.equal(bodySent?.temperature, 0);
     const tools = bodySent?.tools as
       Array<{ function: { name: string } }> | undefined;
     assert.equal(tools?.[0]?.function.name, 'get_report');

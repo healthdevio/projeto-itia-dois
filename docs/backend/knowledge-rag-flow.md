@@ -38,9 +38,9 @@ release. Ausência da Global, papel, hash ou conteúdo válido bloqueia o envio 
 provider.
 
 O frontend não envia `knowledgeBaseId`, `releaseId`, `scope` nem `host_id`.
-Identidade anônima não recebe publicação de hospedeiro. O contrato de identidade
+O cookie por si só não identifica o hospedeiro. O contrato de identidade
 usa o slot privado `VERIFIED_REQUEST_IDENTITY`, preenchido somente por
-middleware confiável. A identidade pública atual continua anônima por padrão.
+middleware confiável. A sessão padrão é pseudônima e não fornece knowledgeHostId.
 No modo `shared`, o backend exige `knowledgeHostId` associado ao principal. No
 modo `exclusive`, exige `KNOWLEDGE_HOST_ID`, `KNOWLEDGE_HOST_DEPLOYMENT_ID` e
 `KNOWLEDGE_HOST_INGRESS_RESTRICTED=1`, além de principal autenticado; se uma
@@ -213,14 +213,7 @@ Confira se o editor da stack inclui as entradas `NVIDIA_*` do bloco
 `core.environment` de [docker-stack.yml](../../apps/docker/pw2c/docker-stack.yml).
 O webhook de imagem sozinho preserva o ambiente antigo do serviço.
 
-Use [nvidia.env.example](../../apps/docker/pw2c/nvidia.env.example) como exemplo
-de teste para o Nemotron 3.5 Lightning. O exemplo reserva 4.096 tokens para
-a saída de até 4.000 e limita a entrada a 61.440 numa janela de 65.536.
-As margens de 256 tokens fixos e 64 por mensagem consideram o
-[template de texto sem ferramentas e sem thinking](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4/blob/main/chat_template.jinja).
-Confirme a janela, os limites de entrada e saída e a contagem do template
-do endpoint em uso antes de aplicar esses valores. O teste local usa um
-provedor simulado.
+Confira o [orçamento por deployment](../ambiente.md). O teste de inclusão integral usa parâmetros sintéticos. Nenhum limite de capacidade pode ser inferido dessa fixture.
 
 No Portainer, adicione ou atualize as variáveis no ambiente da stack,
 preserve as demais configurações e as tags de imagem em uso e aplique
@@ -275,7 +268,50 @@ complementar global recuperado, sem chunk obrigatório duplicado.
   bloqueia chamadas; não assume janela de um milhão com base apenas na ficha.
 - O índice HNSW existente não foi alterado. Ainda é necessário medir planos com
   volume representativo antes de qualquer ajuste de `hnsw.ef_search`.
-- A autenticação atual do app usa identidade anônima por padrão; portanto,
-  acesso de host permanece desligado até o backend fornecer identidade verificada
-  e configuração explícita.
+- O escopo de hospedeiro depende de claim verificada em modo shared ou de configuração exclusiva com ingresso restrito. Veja [ambiente](../ambiente.md).
 - As versões antigas são preservadas; retenção/expurgo requer política aprovada.
+
+## Embed por tenant
+
+No chat-back, configure o modo compartilhado e um segredo aleatório distinto por
+tenant (gere cada um com `openssl rand -hex 32` e substitua o exemplo).
+
+```dotenv
+KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared
+OMNIA_EMBED_TENANTS='{"loja":{"hostId":"host_01","secret":"SUBSTITUA"}}'
+```
+
+Publique a base de `host_01` antes de testar. A orientação global continua
+obrigatória. Configure `VITE_API_BASE_URL` para a API real no build do chat.
+Compartilhe apenas o segredo de loja com o servidor da loja, em
+`OMNIA_LOJA_SECRET`. Nesse servidor, após autenticar o usuário e verificar
+se ele tem acesso à loja, gere um token por sessão.
+
+```js
+import { createHmac } from 'node:crypto';
+
+function issueChatToken(subject) {
+  // ID opaco e estável da sessão autenticada ou do usuário, definido pelo servidor.
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(subject)) throw new Error('ID inválido');
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  const body = `loja.${subject}.${expires}`;
+  const signature = createHmac('sha256', process.env.OMNIA_LOJA_SECRET)
+    .update(body).digest('base64url');
+  return `${body}.${signature}`;
+}
+```
+
+Renderize o resultado no HTML da sessão, sem cache compartilhado.
+
+```html
+<script src="https://chat.example.com/embed.js" data-tenant-token="{{token}}" defer></script>
+```
+
+Use HTTPS e uma origem confiável para o iframe. O token ocupa o fragmento
+da URL e segue no cabeçalho `X-Omnia-Tenant-Token` em cada chamada REST e SSE.
+Quem tiver o token pode reutilizá-lo até expirar. Evite registrá-lo em logs.
+Após 15 minutos neste exemplo, recarregue a página com um token novo.
+Token inválido ou expirado gera HTTP 401. Sem o atributo, permanece o fluxo
+de sessão por cookie. A identidade `embed:loja:<subject>` separa histórico e
+memória por tenant. Para outro sistema, troque o nome assinado, o segredo e
+o mapeamento para a base publicada correspondente.

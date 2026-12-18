@@ -184,6 +184,20 @@ async function main(): Promise<void> {
     delete cleanEnv.OPENAI_API_KEY;
     delete cleanEnv.ANTHROPIC_API_KEY;
 
+    if (testName === 'message-flow') {
+      run(
+        process.execPath,
+        [tsxCli, resolve(chatBackRoot, 'src/db/migrate.ts')],
+        {
+          cwd: chatBackRoot,
+          env: {
+            ...cleanEnv,
+            MIGRATIONS_FOLDER: resolve(chatBackRoot, 'drizzle'),
+          },
+        },
+      );
+    }
+
     run(process.execPath, [tsxCli, migrationRunner], {
       cwd: repoRoot,
       env: {

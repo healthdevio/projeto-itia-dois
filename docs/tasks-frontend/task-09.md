@@ -10,7 +10,8 @@
 
 ## 1. Diagnóstico
 
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
+
 - `rotateConversation()` inativa a conversa anterior (que passa a compor o
 - O front-end não tinha abstração para rotação: `ChatDataSource` só expunha
 - Não há cliente REST, token ou SSE na branch; o único adaptador é o mock.

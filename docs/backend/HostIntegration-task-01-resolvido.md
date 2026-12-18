@@ -1,5 +1,7 @@
 # Task 01 — Integração com Host: o que foi resolvido
 
+> Registro histórico da etapa. Consulte a [validação de 17/12/2026](../validacao-host.md) para o estado atual do planner, do adaptador e das tasks.
+
 **Data:** 23/11/2026
 **Versão do contrato:** `1.0.0`
 **Código:** `apps/chat-back/src/models/host-integration.ts`
@@ -54,7 +56,7 @@ interface HostIntegration {
 | Tipo / símbolo                      | Papel                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `HOST_INTEGRATION_CONTRACT_VERSION` | Versão `1.0.0`; deve subir quando houver quebra de compatibilidade                                      |
-| `HostPrincipal`                     | Identidade temporária (`user_id: anonymous`, sem tenant)                                                |
+| `HostPrincipal`                     | UUID da sessão assinada, sem tenant                                                                     |
 | `HostContextRequest`                | Principal + `conversation_id` + `signal` opcional                                                       |
 | `HostConversationContext`           | `chat_context` + catálogo `tools` (pode ser vazio)                                                      |
 | `HostToolExecutionRequest`          | Principal + `ToolCall` + `signal` opcional                                                              |
@@ -64,7 +66,8 @@ interface HostIntegration {
 
 Garantias registradas no contrato:
 
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
+
 - `tool_call.id` é a chave de idempotência da execução.
 - O Host revalida a autorização no instante da execução; grants do contexto não
 - Falha nunca resolve como sucesso vazio: sempre rejeita com

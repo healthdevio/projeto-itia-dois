@@ -138,6 +138,7 @@ async function loadEmbed(
   return {
     document,
     windowListeners,
+    window,
     button: document.getElementById('omnia-embed-button'),
     frame: () => document.getElementById('omnia-embed-frame'),
     styles: () => document.getElementById('omnia-embed-styles'),
@@ -307,7 +308,7 @@ describe('loader embed.js', () => {
     );
   });
 
-  it('mantém os estilos originais do app e o embed sincronizado com develop', async () => {
+  it('valida o layout do app e as cores compartilhadas com o embed', async () => {
     const read = (relative: string) =>
       readFile(new URL(relative, import.meta.url), 'utf8');
     const [button, miniChat, expandedChat, header, indexCss, indexHtml, css] =
@@ -321,30 +322,25 @@ describe('loader embed.js', () => {
         read('../public/embed-widget.css'),
       ]);
 
-    // Botão e cabeçalho originais usam azul sólido, sem degradê.
-    const buttonSurface = button.match(/bg-\[(#[0-9a-f]{6})\]/)?.[1];
-    assert.ok(buttonSurface);
-    assert.match(button, /border-blue-700\/40/);
+    assert.match(button, /bg-widget-surface/);
+    assert.match(button, /border-widget-foreground\/20/);
     assert.match(button, /size-12/);
     assert.match(button, /hidden md:inline-flex/);
     assert.doesNotMatch(button, /gradient/);
-    assert.equal(header.match(/bg-\[(#[0-9a-f]{6})\]/)?.[1], buttonSurface);
-    assert.match(header, /border-blue-700\/40/);
+    assert.match(
+      header,
+      /<header className="[^"]*border-border bg-background text-foreground/,
+    );
     assert.doesNotMatch(header, /gradient/);
 
-    // Painéis originais mantêm as classes responsivas do widget.
-    assert.match(miniChat, /md:w-\[min\(380px,calc\(100vw-2rem\)\)\]/);
-    assert.match(miniChat, /md:h-\[min\(500px,calc\(100dvh-6rem/);
-    assert.match(expandedChat, /md:max-h-\[600px\]/);
-    assert.match(expandedChat, /md:w-\[min\(600px,calc\(100vw-2rem\)\)\]/);
+    // O app expandido ocupa a área disponível. A moldura do iframe tem limites próprios.
+    assert.match(miniChat, /md:w-\[min\(440px,calc\(100vw-2rem\)\)\]/);
+    assert.match(miniChat, /md:h-\[min\(540px,calc\(100dvh-6rem/);
+    assert.match(expandedChat, /fixed inset-0/);
+    assert.doesNotMatch(expandedChat, /md:(?:max-h|w)-\[/);
 
-    // Tokens do app não têm mais gradiente e existem nos dois temas.
     assert.doesNotMatch(indexCss, /--widget-gradient/);
-    assert.equal(
-      indexCss.match(new RegExp(`--widget-surface: ${buttonSurface};`, 'g'))
-        ?.length,
-      2,
-    );
+    assert.match(indexCss, /--color-widget-surface: var\(--widget-surface\)/);
 
     // A casca externa acompanha os tokens do app nos temas claro e escuro.
     const lightBlock = indexCss.slice(
@@ -357,22 +353,22 @@ describe('loader embed.js', () => {
     );
     const cssVar = (block: string, name: string) =>
       block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim();
-    const lightBackground = cssVar(lightBlock, '--background');
-    const darkBackground = cssVar(darkBlock, '--background');
-    const lightBorder = cssVar(lightBlock, '--border');
-    const darkBorder = cssVar(darkBlock, '--border');
-    const darkRing = cssVar(darkBlock, '--ring');
-    assert.ok(lightBackground);
-    assert.ok(darkBackground);
-    assert.ok(lightBorder);
-    assert.ok(darkBorder);
-    assert.ok(darkRing);
-    assert.ok(css.includes(`--omnia-widget-surface: ${buttonSurface}`));
-    assert.ok(css.includes(`--omnia-widget-background: ${lightBackground}`));
-    assert.ok(css.includes(`--omnia-widget-background: ${darkBackground}`));
-    assert.ok(css.includes(`--omnia-widget-border: ${lightBorder}`));
-    assert.ok(css.includes(`--omnia-widget-border: ${darkBorder}`));
-    assert.ok(css.includes(`--omnia-widget-ring: ${darkRing}`));
+    for (const [theme, block] of [
+      ['light', lightBlock],
+      ['dark', darkBlock],
+    ] as const) {
+      const embedBlock = css
+        .split('.omnia-widget-theme-' + theme + ' {')[1]
+        ?.split('}')[0];
+      assert.ok(embedBlock);
+      for (const token of ['surface', 'background', 'border', 'ring']) {
+        const appToken =
+          token === 'surface' ? '--widget-surface' : '--' + token;
+        const value = cssVar(block, appToken);
+        assert.ok(value);
+        assert.equal(cssVar(embedBlock, '--omnia-widget-' + token), value);
+      }
+    }
 
     // O fork embed só adiciona overrides de layout em index.css.
     assert.match(indexCss, /\[data-embed-layout='desktop'\]/);
@@ -395,11 +391,17 @@ describe('loader embed.js', () => {
     const hostListener = windowListeners.get('message')?.[0];
     assert.ok(hostListener);
 
+    hostListener({
+      source: iframe.contentWindow,
+      origin: 'https://untrusted.test',
+      data: { type: 'omnia:close' },
+    });
     hostListener({ source: {}, data: { type: 'omnia:close' } });
     assert.ok(frame());
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:close' },
     });
     assert.equal(frame(), null);
@@ -423,6 +425,7 @@ describe('loader embed.js', () => {
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:embed-expanded', expanded: true },
     });
     assert.match(
@@ -432,6 +435,7 @@ describe('loader embed.js', () => {
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:embed-expanded', expanded: false },
     });
     assert.doesNotMatch(
@@ -441,6 +445,7 @@ describe('loader embed.js', () => {
 
     hostListener({
       source: iframe.contentWindow,
+      origin: 'https://chat.example.test',
       data: { type: 'omnia:close' },
     });
     button.dispatch('click');
@@ -466,4 +471,12 @@ describe('loader embed.js', () => {
     );
     assert.equal(button.getAttribute('data-omnia-open'), 'true');
   });
+});
+
+it('envia o token do tenant somente no fragmento do iframe', async () => {
+  const widget = await loadEmbed({ 'tenant-token': 'loja.user.exp.sig' });
+  widget.button!.dispatch('click');
+  const url = new URL(widget.frame()!.src);
+  assert.equal(url.hash, '#omniaTenant=loja.user.exp.sig');
+  assert.equal(url.search.includes('loja'), false);
 });

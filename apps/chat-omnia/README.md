@@ -31,8 +31,8 @@ origem.
 ```
 App
 ├── FloatingChatButton        abre e fecha o chat
-├── MiniChat                  janela compacta, 320x384
-└── ExpandedChat              janela expandida, 600 de largura, altura da tela
+├── MiniChat                  até 440 × 540 px no desktop, tela cheia no celular
+└── ExpandedChat              tela cheia com histórico lateral no desktop
     ├── ChatHeader            título e botão de expandir
     ├── ChatStateView         greeting, streaming ou error
     ├── MessageList → MessageItem → MessageFeedback
@@ -67,8 +67,7 @@ Fechar o chat durante o envio cancela a requisição ativa.
 
 ## Transporte de dados
 
-`src/transport/createChatDataSource.ts` escolhe `mockChatDataSource` quando
-`VITE_API_BASE_URL` está vazio e `createRestChatDataSource` quando está definido.
+Sem URL, o Vite em desenvolvimento usa REST/SSE via proxy em `/` e o build usa mock. `VITE_CHAT_DATA_SOURCE=mock` força o mock mesmo com URL.
 O datasource REST carrega conversa/histórico e sugestões, oferece envio REST
 síncrono e streaming SSE, com validação de eventos, cancelamento e limpeza do
 canal. O fluxo SSE abre `GET /api/chat/stream`, envia a mensagem após

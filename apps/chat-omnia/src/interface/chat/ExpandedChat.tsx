@@ -86,7 +86,7 @@ function ExpandedChat({
     <section
       role="dialog"
       aria-labelledby="chat-title"
-      className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden border-0 bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-none md:inset-x-auto md:top-auto md:right-4 md:bottom-[calc(5rem+env(safe-area-inset-bottom))] md:h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] md:max-h-[600px] md:w-[min(600px,calc(100vw-2rem))] md:rounded-lg md:border md:pt-0 md:pr-0 md:pb-0 md:pl-0 md:shadow-lg"
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();
@@ -103,30 +103,57 @@ function ExpandedChat({
         theme={theme}
         onToggleTheme={onToggleTheme}
       />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
-        <HistoryPanel
-          data={history}
-          isOpen={isHistoryOpen}
-          onToggle={() => setIsHistoryOpen((open) => !open)}
-          onRetry={onRetryHistory}
-          selectedConversationId={selectedConversationId}
-          onSelectConversation={(conversationId) => {
-            setIsHistoryOpen(false);
-            onSelectConversation?.(conversationId);
-          }}
-        />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <ChatStateView
-            state={state}
-            mensagensCount={messages.length}
-            errorMessage={errorMessage}
-            onRetry={onRetry}
-            retryWarning={retryWarning}
+      <div className="flex min-h-0 min-w-0 flex-1">
+        {/* Sidebar estilo Gemini: coluna larga, fundo próprio, sem borda pesada */}
+        <div className="hidden w-72 shrink-0 flex-col bg-sidebar md:flex">
+          <HistoryPanel
+            data={history}
+            isOpen={true}
+            onToggle={() => {}}
+            onRetry={onRetryHistory}
+            selectedConversationId={selectedConversationId}
+            onSelectConversation={onSelectConversation}
           />
+        </div>
+        {/* Toggle de histórico no mobile */}
+        <div className="flex min-h-0 flex-col md:hidden">
+          <HistoryPanel
+            data={history}
+            isOpen={isHistoryOpen}
+            onToggle={() => setIsHistoryOpen((open) => !open)}
+            onRetry={onRetryHistory}
+            selectedConversationId={selectedConversationId}
+            onSelectConversation={(conversationId) => {
+              setIsHistoryOpen(false);
+              onSelectConversation?.(conversationId);
+            }}
+          />
+        </div>
+        {/* Área principal: saudação centralizada na vertical, input na base */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {messages.length === 0 && state === 'greeting' ? (
+            <div className="flex flex-1 flex-col justify-center">
+              <ChatStateView
+                state={state}
+                mensagensCount={messages.length}
+                errorMessage={errorMessage}
+                onRetry={onRetry}
+                retryWarning={retryWarning}
+              />
+            </div>
+          ) : (
+            <ChatStateView
+              state={state}
+              mensagensCount={messages.length}
+              errorMessage={errorMessage}
+              onRetry={onRetry}
+              retryWarning={retryWarning}
+            />
+          )}
           <MessageList
             className={
-              isHistoryOpen
-                ? 'hidden min-h-0 flex-1 xl:block'
+              messages.length === 0 && state === 'greeting'
+                ? 'hidden'
                 : 'min-h-0 flex-1'
             }
             messages={messages}
@@ -134,19 +161,19 @@ function ExpandedChat({
             onFeedback={onFeedback}
             quickRepliesKey={quickRepliesKey}
           />
+          <SuggestionList
+            data={suggestions}
+            onSelect={onSelectSuggestion}
+            onRetry={onRetrySuggestions}
+          />
+          <ChatInput
+            textareaRef={inputRef}
+            onSendMessage={handleSendMessage}
+            isSending={state === 'streaming' || newConversation.isStarting}
+            onStopGeneration={onStopGeneration}
+          />
         </div>
       </div>
-      <SuggestionList
-        data={suggestions}
-        onSelect={onSelectSuggestion}
-        onRetry={onRetrySuggestions}
-      />
-      <ChatInput
-        textareaRef={inputRef}
-        onSendMessage={handleSendMessage}
-        isSending={state === 'streaming' || newConversation.isStarting}
-        onStopGeneration={onStopGeneration}
-      />
     </section>
   );
 }

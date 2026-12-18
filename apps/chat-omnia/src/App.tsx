@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { parentOrigin } from './embed/credential';
 import FloatingChatButton from './interface/chat/FloatingChatButton';
 import MiniChat from './interface/chat/MiniChat';
 import ExpandedChat from './interface/chat/ExpandedChat';
@@ -132,7 +133,7 @@ function App() {
     if (!embedMode.enabled || window.parent === window) return;
     window.parent.postMessage(
       { type: EMBED_EXPANDED_MESSAGE, expanded: isExpanded },
-      '*',
+      parentOrigin() ?? '*',
     );
   }, [embedMode.enabled, isExpanded]);
 

@@ -1,4 +1,9 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { CoreLifecycleService } from './core-lifecycle.service.js';
@@ -30,6 +35,15 @@ import { SuggestionsModule } from './services/suggestions/suggestions.module.js'
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(IdentityMiddleware).forRoutes('*');
+    const identity = consumer.apply(IdentityMiddleware);
+    if (process.env.HOST_ADAPTER === 'registry') {
+      identity.exclude(
+        ...['health', 'health/live', 'health/ready'].map((path) => ({
+          path,
+          method: RequestMethod.GET,
+        })),
+      );
+    }
+    identity.forRoutes('*');
   }
 }

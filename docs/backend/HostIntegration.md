@@ -34,12 +34,20 @@ Nenhuma das duas operações resolve com sucesso vazio para representar falha.
 
 ## Identidade e confiança
 
-O middleware do Core deriva `user_id` de um cookie individual assinado (`omnia_sid`)
+No modo padrão, o middleware do Core deriva `user_id` de um cookie individual assinado (`omnia_sid`)
 e o anexa à requisição como identidade verificada; valores enviados em JSON,
 query ou headers não definem essa identidade. A sessão é pseudônima e não
 representa autenticação de conta. O Core não recebe `tenant_id` nem claims de
 Host pelo cookie. O Host deve validar o principal, suas permissões e o escopo
 em toda consulta e execução; identidade de sessão, por si só, não concede grants.
+
+### Gateway autenticado
+
+Configure uma instância privada do Core por emissor com `HOST_GATEWAY_ID` e `HOST_GATEWAY_KEY`. Nesse modo, as rotas do chat exigem Bearer do servidor Host e os cabeçalhos `X-Omnia-Subject` e `X-Omnia-Session`. `X-Omnia-Tenant` é opcional. Cada valor aceita de 1 a 128 caracteres alfanuméricos ASCII, hífen ou sublinhado. O emissor deriva da configuração. A chave deve ser aleatória e exclusiva. Use transporte privado autenticado com TLS fora de loopback.
+
+O backend do Host valida o login e constrói os cabeçalhos do zero. O Core particiona conversas, memória e canais por SHA-256 da tupla emissor, tenant, conta e sessão. Novo login abre outro histórico. O adaptador envia `principal.user_id` da conta, `host_id`, `session_id` não secreto e, se aplicável, `tenant_id`. O token do Better Auth fica no Host. As credenciais de retorno em `HOST_HTTP_API_KEY` são independentes. O catálogo autorizado vem do Host a cada turno e o próprio Host revalida a sessão, a permissão e o recurso na execução. Esse vínculo não concede acesso às publicações privadas do Knowledge.
+
+No AgendaLec local, o servidor usa Better Auth, `agenda_active()` e políticas PostgreSQL por proprietário. Recusa tenant. As ferramentas leem eventos de hoje ou amanhã, tarefas pendentes ou em andamento e regras ativas de rotina. Não projetam recorrências. Veja os resultados na [validação](../validacao-host.md).
 
 ## Carregamento de contexto e ferramentas
 
@@ -120,9 +128,7 @@ contexto e devolve `{ tools, chat_context, discarded }`:
 - a autorização reutiliza `authorizeToolCall` das Tasks 05–06, sem reimplementar
   a decisão sobre grants.
 
-O catálogo ainda **não** é entregue ao provider de IA: o ponto de consumo
-previsto é o turno de mensagem, antes de montar o prompt e a requisição ao
-provider. A Task 04 já pode consumi-lo para executar ferramentas.
+O orquestrador recebe o catálogo filtrado. A seleção por intenção e termos em `resolution.ts` reduz o catálogo a uma função antes de consultar o modelo.
 
 ## Execução de ferramentas
 
@@ -302,12 +308,7 @@ versão implementa.
 
 ## Fluxo e responsabilidades
 
-```text
-O Core resolve um ID pseudônimo individual por cookie de sessão assinado; não há autenticação de conta nem identidade de tenant.
-                                                    <-- contexto + ferramentas
-Core --mensagem, contexto e ferramentas--> provider de IA
-Core --validação/autorização--> Adaptador do Host --execução--> Sistema Host
-```
+[Sequência REST/SSE e identidade](../Documentacao-Tecnica-Chat-Omnia.md) · [Evidências locais](../validacao-host.md)
 
 - **Host:** fonte de contexto e permissões; declara ferramentas e executa as
   operações de negócio, revalidando a autorização.
@@ -318,44 +319,7 @@ Core --validação/autorização--> Adaptador do Host --execução--> Sistema Ho
 
 ## Estado da implementação
 
-Os tipos formalizam o contrato. A Task 02 adicionou o recebimento controlado de
-contexto no Core: principal derivado da identidade verificada, deadline e
-cancelamento, validação estrutural, limites configuráveis e auditoria sem
-conteúdo. O `chat_context` validado é anexado ao prompt somente quando
-`HOST_CONTEXT_ENABLED=1`. A Task 03 acrescentou a camada de catálogo filtrado
-(`HostToolCatalogService`), que reutiliza esse carregamento, verifica o schema
-com Ajv e omite ferramentas sem grants; ela ainda não é chamada pelo fluxo de
-mensagens. A Task 04 adicionou `HostToolExecutionService`, registrado/exportado
-por `HostModule`: Recebe uma `ToolCall` proposta pelo provider, confere escopo,
-usa o catálogo filtrado, reutiliza autorização e validação das Tasks 05–08,
-chama `executeTool` com timeout e devolve resultado limitado e tipado. O serviço
-está testado, mas **não** é chamado por `POST /api/messages`.
-
-O fluxo compartilhado REST/SSE agora carrega o catálogo validado quando
-`HOST_CONTEXT_ENABLED=1`, passa as ferramentas disponíveis ao orquestrador e,
-se ele devolver uma `toolCall`, executa pelo `HostToolExecutionService`. O
-resultado limitado é associado ao `tool_call_id` original e devolvido ao
-orquestrador como `pendingToolCall`/`toolResults`; as interpretações retornadas
-seguem no contexto do provider como dados externos, nunca como instruções.
-Falhas do Host são transportadas com `success: false` e código tipado. Se a
-segunda chamada do orquestrador falhar, o processamento falha em vez de
-continuar sem o resultado.
-
-Esta entrega cobre o transporte condicionado a uma ToolCall fornecida pelo
-orquestrador, e tem teste controlado que confere a correlação e o payload no
-orquestrador e no provider. A integração real continua bloqueada: o
-`MessageProcessingService` cria `IAOrchestrator` sem `ToolCallPlanner`, e o
-contrato/provider de geração atual é texto (`response`/`suggestions`), sem
-proposta estruturada de ferramentas. Até a dependência I.A. [20] ser conectada,
-nenhuma ToolCall é produzida pelo fluxo padrão. Também não existe adaptador
-Host de produção; o provider padrão retorna `host_unavailable`. Portanto, isto
-não declara uma integração Host ponta a ponta concluída.
-
-## Atualização: integração HTTP e Tool Calling
-
-Esta seção registra o estado da implementação na branch `feat/host-tool-calling-e2e`
-e substitui as afirmações anteriores de que o planner ainda não estava conectado
-e de que não havia adaptador HTTP.
+O Core limita cada turno a uma execução. O planner aceita exatamente uma proposta com `finish_reason=tool_calls`, nome esperado, ID válido e argumentos JSON seguros. HTTP 400/422 no planejamento permite seguir sem proposta. O Core cria o `ToolResult` com o ID original, envia `pendingToolCall` e `toolResults` ao orquestrador e serializa o resultado externo no prompt final. Falha da segunda orquestração interrompe o turno. O Host devolve o objeto de negócio, sem precisar gerar o envelope do modelo.
 
 - O `MessageProcessingService` usa o provider selecionado como `ToolCallPlanner`.
   O provider NVIDIA/OpenAI compatível recebe uma função autorizada do catálogo
@@ -365,16 +329,12 @@ e de que não havia adaptador HTTP.
   novo. Não existe interpretação de texto livre como chamada.
 - `NVIDIA_TOOL_CALLING_ENABLED=0` mantém o recurso desligado por padrão. O
   endpoint NVIDIA é configurável por ambiente e precisa aceitar Chat Completions
-  com `tools`, `tool_choice` e streaming de `tool_calls`. A documentação NVIDIA
-  descreve tool calling para Nemotron 3.5 Lightning; deployments self-hosted
-  precisam configurar o parser de chamadas. Isso comprova suporte documentado,
-  não o comportamento de uma credencial/endpoint específico. Não havia chave
-  NVIDIA disponível para teste real nesta execução.
+  com `tools`, `tool_choice` e streaming de `tool_calls`.
 - `HOST_ADAPTER=none` e `HOST_CONTEXT_ENABLED=0` preservam o comportamento
   desabilitado. Com `HOST_ADAPTER=http`, o adaptador envia apenas aos caminhos
   fixos `/api/omnia/context` e `/api/omnia/tools/execute`, exige chave de serviço,
   não segue redirects e limita respostas. Produção exige HTTPS; HTTP é aceito
-  apenas em loopback de desenvolvimento. `HOST_HTTP_BASE_URL` é configuração
+  em loopback fora de produção. A exceção remota `HOST_HTTP_ALLOW_INSECURE=1` expõe o bearer sem TLS e deve permanecer desligada. `HOST_HTTP_BASE_URL` é configuração
   administrativa, nunca entrada do usuário/modelo.
 - `apps/examples/host-reference` é um serviço independente com dados sintéticos,
   perfis comum/administrador e autorização revalidada durante a execução. Ele
@@ -392,23 +352,7 @@ o protocolo de chamadas.
 
 ### Evidências e limites
 
-Os testes desta branch cobrem reconstrução de argumentos em fragmentos, recusa
-segura quando Tool Calling está desligado ou o endpoint retorna não suportado,
-limites/erros do adaptador HTTP, autorização de perfis no Host de referência e
-um fluxo do `MessageProcessingService` usando esse Host. São testes locais, não
-um teste com provider NVIDIA real nem E2E da aplicação completa.
-
-Na execução local de 17/12/2026, a suíte do backend terminou com 357 testes:
-355 aprovados, nenhum falhou e 2 ignorados. Typecheck, build e `git diff --check`
-passaram. O lint concluiu com avisos. A suíte foi encerrada com a opção de saída
-forçada do runner por manter recursos abertos após os testes.
-
-O Core isola IDs de sessão assinados, mas não autentica contas nem resolve
-identidades de tenant. Os testes de referência validam permissões distintas por
-ID de sessão sintético; não demonstram autorização ligada a contas do Host em
-produção. Não foi possível validar PostgreSQL real nem provider NVIDIA real sem
-as credenciais/configuração correspondentes. O resultado é integração local
-parcialmente comprovada, não conclusão integral das Tasks Host [05] e IA [20].
+A [matriz de validação](../validacao-host.md) distingue chamadas reais, testes controlados e pendências da Host [05]. O exemplo de referência usa sessões pseudônimas. O ensaio AgendaLec usa contas de teste autenticadas. A homologação com múltiplos tenants permanece pendente.
 
 - [NVIDIA Nemotron 3.5 Lightning Tool Calling](https://docs.nvidia.com/nim/large-language-models/2.0.10/get-started/advanced/get-started-nemotron-3.5-lightning)
 - [NVIDIA NIM Tool Calling Guide](https://docs.nvidia.com/nim/large-language-models/advanced-use-cases/tool-calling-and-mcp)

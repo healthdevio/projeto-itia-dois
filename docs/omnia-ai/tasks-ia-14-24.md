@@ -1,5 +1,7 @@
 # Relatório de implementação — Omnia IA [14–24]
 
+> Registro histórico da etapa. Consulte a [validação de 17/12/2026](../validacao-host.md) para o estado atual do planner, do adaptador e das tasks.
+
 ## Identificação
 
 - **Branch:** `feat/ia-fluxo-resolucao`

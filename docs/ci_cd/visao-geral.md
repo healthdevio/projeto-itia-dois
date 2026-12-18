@@ -31,7 +31,7 @@ Com `DEPLOY_ENABLED=true`, o job de deploy chama os webhooks individuais do Port
 | Dockerfile do backend | `apps/docker/Dockerfile.core` |
 | Imagem do backend     | `chat-core`                   |
 | Serviço interno       | `core`                        |
-| Upstream nginx        | `core:80`                     |
+| Upstream nginx        | `projeto-itia-2_core:3000`    |
 | Banco PostgreSQL      | `omnia`                       |
 
 O workflow e os Dockerfiles foram atualizados; valide a execução da CI e o primeiro deploy em ambiente controlado antes de considerar o fluxo operacional.

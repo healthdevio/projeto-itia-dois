@@ -3,7 +3,12 @@ import type { ChatConfig } from '../contracts.js';
 /** Host identity derived and validated by the backend. Never create it from client input. */
 export interface HostPrincipal {
   user_id: string;
+  /** Only for a server-authenticated account. Never a cookie or token. */
+  host_id?: string;
+  session_id?: string;
   tenant_id?: string;
+  integration_id?: string;
+  page?: string;
 }
 
 export type HostErrorCode =

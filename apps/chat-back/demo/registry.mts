@@ -1,0 +1,624 @@
+// Local fixture. Run via demo/run.ps1, never against an existing database.
+import type {} from '../../packages/sdk/src/embed.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { IAOrchestrator } from '../../packages/omnia-ai/orchestration/ia-orchestrator.js';
+import type { HostPermissionCode } from '../../packages/sdk/src/host/contracts.js';
+type BrowserResponse = {
+  url(): string;
+  status(): number;
+  request(): { method(): string };
+};
+import { Test } from '@nestjs/testing';
+import { createServer } from 'node:http';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import assert from 'node:assert/strict';
+import { Pool } from 'pg';
+import { AppModule } from '../src/app.module.js';
+import { CoreLifecycleService } from '../src/core-lifecycle.service.js';
+import { closeDatabase } from '../src/db/client.js';
+import { MessageProcessingService } from '../src/services/message-processing/message-processing.service.js';
+import { HostContextService } from '../src/services/host/host-context.service.js';
+import { HostToolCatalogService } from '../src/services/host/host-tool-catalog.service.js';
+import { HostToolExecutionService } from '../src/services/host/host-tool-execution.service.js';
+
+import { loadCanonicalGuidance } from '../../packages/knowledge/canonical/source.js';
+import { db, closeDb } from '../../packages/knowledge/src/db/index.js';
+import {
+  knowledgeBases,
+  knowledgeBaseReleases,
+  knowledgeDocuments,
+  knowledgeChunks,
+} from '../../packages/knowledge/src/db/schema.js';
+import { validateKnowledgeRelease } from '../../packages/knowledge/ingestion/release-pipeline.js';
+import { publishKnowledgeRelease } from '../../packages/knowledge/rag/release-publisher.js';
+import { searchSimilarChunksByEmbedding } from '../../packages/knowledge/vector-store/similarity-search.js';
+import {
+  createOmniaHost,
+  postgresActions,
+  issueEmbedToken,
+} from '../../packages/sdk/src/server/index.js';
+import { verifyEmbedToken } from '../src/middleware/identity.js';
+import { createRestChatDataSource } from '../../chat-omnia/src/transport/rest/restChatDataSource.ts';
+
+const url = new URL(process.env.DATABASE_URL!);
+if (
+  url.hostname !== '127.0.0.1' ||
+  url.pathname !== '/omnia_demo' ||
+  process.env.NODE_ENV !== 'test'
+)
+  throw Error('Use demo/run.ps1');
+const pool = new Pool({ connectionString: url.href });
+await pool.query(readFileSync('../packages/sdk/actions.sql', 'utf8'));
+await pool.query(
+  'CREATE TABLE demo_records (system text,tenant text,subject text,label text)',
+);
+const actions = postgresActions(pool);
+const embedding = Array.from({ length: 2048 }, (_, i) => (i === 0 ? 1 : 0));
+async function publish(hostId: string | null, content: string) {
+  const [base] = await db
+    .insert(knowledgeBases)
+    .values({
+      name: hostId ?? 'Global',
+      scope: hostId ? 'host' : 'global',
+      hostId,
+    })
+    .returning();
+  const [release] = await db
+    .insert(knowledgeBaseReleases)
+    .values({ knowledgeBaseId: base.id, version: 'demo-1' })
+    .returning();
+  const [doc] = await db
+    .insert(knowledgeDocuments)
+    .values({
+      knowledgeBaseId: base.id,
+      releaseId: release.id,
+      sourceKey: hostId ? hostId + '/guide' : 'omnia/global/core-guidance',
+      role: hostId ? 'complementary' : 'mandatory_global_guidance',
+      sourceVersion: 'demo-1',
+      contentHash: createHash('sha256').update(content).digest('hex'),
+      title: 'Guide',
+      content,
+    })
+    .returning();
+  await db.insert(knowledgeChunks).values({
+    documentId: doc.id,
+    content,
+    chunkIndex: 0,
+    metadata: { category: doc.role },
+    embedding,
+  });
+  await validateKnowledgeRelease(release.id);
+  await publishKnowledgeRelease(base.id, release.id);
+}
+await publish(null, (await loadCanonicalGuidance()).text);
+const secret = () => randomBytes(32).toString('hex');
+const dir = mkdtempSync(resolve(tmpdir(), 'omnia-registry-'));
+const file = resolve(dir, 'hosts.json');
+Object.assign(process.env, {
+  HOST_ADAPTER: 'registry',
+  HOST_CONTEXT_ENABLED: '1',
+  KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared',
+  OMNIA_REGISTRY_FILE: file,
+  SESSION_SECRET: secret(),
+});
+const local = '127.0.0.1';
+const core = 'http://127.0.0.1:43100';
+const entries: Record<string, unknown>[] = [];
+const servers: ReturnType<typeof createServer>[] = [];
+async function host(
+  system: string,
+  port: number,
+  resource: string,
+  secondary: string,
+  seed: string,
+  guide: string,
+) {
+  const tenant = 'alpha',
+    integration = system + '_' + tenant,
+    origin = 'http://' + local + ':' + port;
+  const key = 'OMNIA_SECRET_' + system.toUpperCase();
+  const signing = (process.env[key + '_SIGN'] = secret());
+  const apiKey = (process.env[key] = secret());
+  const p = {
+    integration_id: integration,
+    host_id: system,
+    tenant_id: tenant,
+    user_id: 'demo',
+    session_id: randomUUID(),
+  };
+  const claims = {
+    system,
+    tenant,
+    subject: p.user_id,
+    session: p.session_id,
+    origin,
+    kid: 'current',
+    page: resource,
+  };
+  const grants: HostPermissionCode[] = [
+    `${resource}.read`,
+    `${secondary}.read`,
+    `${resource}.create`,
+  ];
+  const host = createOmniaHost({
+    integration,
+    system,
+    tenant,
+    actions,
+    apiKey,
+    resolve: async (principal) =>
+      principal.session_id === p.session_id && principal.user_id === p.user_id
+        ? {
+            permissions: grants,
+            page: principal.page === secondary ? secondary : resource,
+          }
+        : null,
+  });
+  const list = async () => [
+    seed,
+    ...(
+      await pool.query(
+        'SELECT label FROM demo_records WHERE system=$1 AND tenant=$2 AND subject=$3',
+        [system, tenant, p.user_id],
+      )
+    ).rows.map((r) => r.label),
+  ];
+  for (const name of [resource, secondary]) {
+    host.registerTool({
+      kind: 'read',
+      name: 'list_' + name,
+      description: 'Consultar ' + name,
+      required_permissions: [`${name}.read`],
+      input_schema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+      validInput: (v) =>
+        !!v &&
+        typeof v === 'object' &&
+        !Array.isArray(v) &&
+        !Object.keys(v).length,
+      validOutput: (v) =>
+        Array.isArray(v) && v.every((x) => typeof x === 'string'),
+      execute: async () =>
+        name === resource ? list() : [secondary + ' de teste'],
+    });
+  }
+  host.registerTool({
+    kind: 'write',
+    name: 'create_' + resource,
+    resource,
+    description: 'Criar registro em ' + resource,
+    required_permissions: [`${resource}.create`],
+    input_schema: {
+      type: 'object',
+      properties: { label: { type: 'string', minLength: 1, maxLength: 80 } },
+      required: ['label'],
+      additionalProperties: false,
+    },
+    validInput: (v) =>
+      !!v &&
+      typeof v === 'object' &&
+      Object.keys(v).length === 1 &&
+      'label' in v &&
+      typeof v.label === 'string' &&
+      v.label.length > 0 &&
+      v.label.length <= 80,
+    validOutput: (v) => v === true,
+    preview: async (_, v) =>
+      'Adicionar 1 registro em ' +
+      resource +
+      ' nesta conta. O nome será ' +
+      v.label,
+    execute: async (_, v, tx) => {
+      await tx.query('INSERT INTO demo_records VALUES ($1,$2,$3,$4)', [
+        system,
+        tenant,
+        p.user_id,
+        v.label,
+      ]);
+      return true;
+    },
+  });
+  const tools = ['list_' + resource, 'list_' + secondary, 'create_' + resource];
+  const row = {
+    id: integration,
+    system,
+    tenant,
+    name: system,
+    version: '1.0.0',
+    origins: [origin],
+    active: true,
+    knowledge: 'host_' + integration,
+    baseUrl: origin,
+    apiKey: key,
+    keys: [{ kid: 'current', secret: key + '_SIGN' }],
+    tools,
+    maxTools: 3,
+  };
+  await publish(row.knowledge, guide);
+  entries.push(row);
+  const server = createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'application/json');
+    try {
+      if (req.headers.host !== local + ':' + port) throw Error();
+      if (req.method === 'GET' && req.url === '/') {
+        res.setHeader('Content-Type', 'text/html;charset=utf-8');
+        res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+        return res.end(
+          readFileSync('demo/host.html', 'utf8')
+            .replaceAll('SYSTEM', system)
+            .replaceAll('PRIMARY', resource)
+            .replaceAll('SECONDARY', secondary),
+        );
+      }
+      if (req.method !== 'POST') throw Error();
+      let raw = '';
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > 16384) throw Error();
+      }
+      const body = JSON.parse(raw);
+      if (req.url?.startsWith('/api/omnia/'))
+        return res.end(
+          JSON.stringify(
+            await host.handle(
+              new Headers(req.headers as Record<string, string>),
+              req.url,
+              body,
+            ),
+          ),
+        );
+      if (
+        req.headers.origin !== origin ||
+        req.headers['content-type'] !== 'application/json'
+      )
+        throw Error();
+      if (req.url === '/token')
+        return res.end(
+          JSON.stringify(
+            issueEmbedToken(
+              {
+                ...claims,
+                page: body.page === secondary ? secondary : resource,
+              },
+              signing,
+            ),
+          ),
+        );
+      if (req.url === '/state')
+        return res.end(
+          JSON.stringify({
+            items: await list(),
+            pending: await actions.pending(p),
+          }),
+        );
+      if (req.url === '/decide')
+        return res.end(
+          JSON.stringify(await host.decide(p, body.id, body.confirm)),
+        );
+      throw Error();
+    } catch {
+      res.writeHead(403);
+      res.end('{}');
+    }
+  });
+  await new Promise<void>((done, fail) =>
+    server.once('error', fail).listen(port, local, done),
+  );
+  servers.push(server);
+  writeFileSync(file, JSON.stringify(entries));
+  return {
+    row,
+    claims,
+    signing,
+    grants,
+    p,
+    host,
+    list,
+    origin,
+    token: () => issueEmbedToken(claims, signing),
+  };
+}
+const agenda = await host(
+  'agenda',
+  43101,
+  'tarefas',
+  'eventos',
+  'Revisar pauta',
+  'Na Agenda, use Tarefas para criar lembretes e Eventos para consultar compromissos.',
+);
+const crm = await host(
+  'crm',
+  43102,
+  'clientes',
+  'oportunidades',
+  'Empresa Sintética',
+  'No CRM, use Clientes para cadastrar empresas e Oportunidades para acompanhar vendas.',
+);
+const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  .overrideProvider(CoreLifecycleService)
+  .useValue({})
+  .overrideProvider(MessageProcessingService)
+  .useFactory({
+    inject: [
+      HostContextService,
+      HostToolCatalogService,
+      HostToolExecutionService,
+    ],
+    factory: (ctx, catalog, execution) =>
+      new MessageProcessingService(
+        ctx,
+        {
+          orchestrator: {
+            async processar(input: Parameters<IAOrchestrator['processar']>[0]) {
+              if (input.pendingToolCall)
+                return {
+                  toolInterpretations: [
+                    {
+                      toolCallId: input.pendingToolCall.id,
+                      status: input.toolResults![0].success
+                        ? 'success'
+                        : 'error',
+                    },
+                  ],
+                };
+              const [name, ...args] = input.message.message.trim().split(/\s+/);
+              if (!input.availableTools?.some((t) => t.name === name)) {
+                const docs = await searchSimilarChunksByEmbedding({
+                  publications: input.knowledgeRequest!.publications,
+                  embedding,
+                });
+                assert.equal(docs.length, 1);
+                return { knowledgeContext: docs[0].content };
+              }
+              return {
+                toolCall: {
+                  id: input.message.message_id,
+                  tool_name: name,
+                  arguments: args.length ? { label: args.join(' ') } : {},
+                  context: { conversation_id: input.conversationId },
+                },
+              };
+            },
+          } as IAOrchestrator,
+          aiProvider: {
+            name: 'synthetic',
+            describe: () => 'demo',
+            async respond({ context, onDelta }) {
+              const tool = context.tool_results?.[0];
+              const response = tool
+                ? tool.success
+                  ? JSON.stringify(tool.output)
+                  : 'Operação recusada.'
+                : context.host_context?.current_page +
+                  ' · ' +
+                  context.knowledge_context;
+              await onDelta?.(response);
+              return { response, suggestions: [] };
+            },
+          },
+        },
+        catalog,
+        execution,
+      ),
+  })
+  .compile();
+const app = moduleRef.createNestApplication<NestExpressApplication>();
+app.useStaticAssets(resolve('../chat-omnia/node_modules/.cache/omnia-demo'));
+await app.listen(43100, local);
+async function stop() {
+  await app.close();
+  await closeDatabase();
+  await closeDb();
+  await pool.end();
+  for (const server of servers) server.close();
+  rmSync(file);
+  rmSync(dir, { recursive: true });
+}
+function client(h: typeof agenda) {
+  return createRestChatDataSource({
+    baseUrl: core,
+    fetcher: (url, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('X-Omnia-Tenant-Token', h.token());
+      return fetch(url, { ...init, headers });
+    },
+  });
+}
+const message = (message: string) => ({
+  request_id: randomUUID(),
+  message_id: randomUUID(),
+  message,
+  origin: 'frontend',
+});
+async function check() {
+  const headers = { 'X-Omnia-Tenant-Token': agenda.token() };
+  const replay = await Promise.all(
+    [1, 2].map(() => fetch(core + '/api/conversations/current', { headers })),
+  );
+  assert.deepEqual(replay.map((r) => r.status).sort(), [200, 401]);
+  const a = client(agenda),
+    b = client(crm);
+  const [x, y] = await Promise.all([
+    a.sendMessage(message('list_tarefas')),
+    b.sendMessageStreaming(message('list_clientes'), () => {}),
+  ]);
+  assert.match(x.ai_response, /Revisar pauta/);
+  assert.match(y.ai_response, /Empresa Sintética/);
+  assert.notEqual(x.conversation_id, y.conversation_id);
+  assert.doesNotMatch(
+    JSON.stringify(await b.getCurrentConversation()),
+    /Revisar pauta/,
+  );
+  assert.match((await a.sendMessage(message('ajuda'))).ai_response, /Agenda/);
+  assert.match((await b.sendMessage(message('ajuda'))).ai_response, /CRM/);
+  assert.match(
+    (await a.sendMessage(message('create_tarefas'))).ai_response,
+    /recusada/,
+  );
+  assert.match(
+    (await a.sendMessage(message('create_tarefas Reunião'))).ai_response,
+    /aguarda/,
+  );
+  assert.equal((await agenda.list()).length, 1);
+  const [item] = await actions.pending(agenda.p);
+  assert.equal((await actions.pending(crm.p)).length, 0);
+  await assert.rejects(crm.host.decide(crm.p, item.id, true));
+  const grant = agenda.grants.pop();
+  await assert.rejects(agenda.host.decide(agenda.p, item.id, true));
+  agenda.grants.push(grant!);
+  const confirm = () => agenda.host.decide(agenda.p, item.id, true);
+  assert.deepEqual(...(await Promise.all([confirm(), confirm()])));
+  assert.equal((await agenda.list()).length, 2);
+  await a.sendMessage(message('create_tarefas Expired'));
+  const [expired] = await actions.pending(agenda.p);
+  await pool.query(
+    "UPDATE omnia_actions SET expires_at=now()-interval '1 second' WHERE id=$1",
+    [expired.id],
+  );
+  await assert.rejects(agenda.host.decide(agenda.p, expired.id, true));
+  await b.sendMessage(message('create_clientes Aurora'));
+  const [other] = await actions.pending(crm.p);
+  await crm.host.decide(crm.p, other.id, false);
+  await crm.host.decide(crm.p, other.id, true);
+  assert.equal((await crm.list()).length, 1);
+
+  if (process.env.OMNIA_TEST_PLAYWRIGHT) {
+    const { chromium } = await import(process.env.OMNIA_TEST_PLAYWRIGHT);
+    const browser = await chromium.launch({
+      executablePath: process.env.OMNIA_CHROMIUM,
+      headless: true,
+    });
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 900 },
+      });
+      page.setDefaultTimeout(8000);
+      const failures: unknown[] = [];
+      page.on('pageerror', (error: Error) => failures.push(error.message));
+      page.on('response', (r: BrowserResponse) => {
+        if (r.url().includes('/api/') || r.url().endsWith('/token'))
+          console.log(
+            'HTTP',
+            r.request().method(),
+            new URL(r.url()).pathname,
+            r.status(),
+          );
+        if (r.status() >= 400 && r.url().includes('/api/'))
+          failures.push([r.request().method(), r.status()]);
+      });
+      await page.goto(crm.origin);
+      const history = page.waitForResponse((r: BrowserResponse) =>
+        r.url().endsWith('/api/conversations/current'),
+      );
+      await page.getByText('Abrir assistente').click();
+      await (await history).finished();
+      const frame = page
+        .frames()
+        .find((f: { url(): string }) => f.url().startsWith(core));
+      const input = frame.locator('textarea').first();
+      await frame.waitForLoadState('networkidle');
+      const waitForCleanup = () =>
+        page.waitForResponse(
+          (r: BrowserResponse) =>
+            r.request().method() === 'DELETE' &&
+            r.url().includes('/api/chat/stream/') &&
+            r.status() === 200,
+        );
+      const firstClosed = waitForCleanup();
+      await input.fill('create_clientes Boreal');
+      await frame.locator('form button[aria-disabled=false]').click();
+      await page.getByText('Confirmar', { exact: true }).click();
+      await page.locator('li').getByText('Boreal').waitFor();
+      await frame
+        .locator('body')
+        .filter({ hasText: /Boreal[\s\S]*aguarda/ })
+        .waitFor({ state: 'attached' });
+      await firstClosed;
+      await page.getByText('Ver oportunidades').click();
+      const secondClosed = waitForCleanup();
+      await input.fill('ajuda');
+      await frame.locator('form button[aria-disabled=false]').click();
+      await frame
+        .locator('body')
+        .filter({ hasText: /oportunidades . No CRM/ })
+        .waitFor({ state: 'attached' });
+      await secondClosed;
+      await page.evaluate(() => window.Omnia.destroy());
+      assert.equal(await page.locator('iframe').count(), 0);
+      assert.deepEqual(failures, []);
+      console.log('PASS browser embed + SSE + confirmation + refresh');
+    } finally {
+      await browser.close();
+    }
+  }
+  const differentUser = client({
+    ...agenda,
+    token: () =>
+      issueEmbedToken({ ...agenda.claims, subject: 'second' }, agenda.signing),
+  });
+  const privateHistory = await differentUser.getCurrentConversation();
+  assert.equal(privateHistory.messages.length, 0);
+  assert.notEqual(privateHistory.id, x.conversation_id);
+  const third = await host(
+    'escola',
+    43103,
+    'aulas',
+    'turmas',
+    'Física',
+    'Guia da escola',
+  );
+  assert.match(
+    (await client(third).sendMessage(message('list_aulas'))).ai_response,
+    /Física/,
+  );
+  assert.equal(
+    verifyEmbedToken(
+      issueEmbedToken({ ...agenda.claims, system: 'crm' }, agenda.signing),
+    ),
+    undefined,
+  );
+  assert.equal(
+    verifyEmbedToken(
+      issueEmbedToken({ ...agenda.claims, tenant: 'beta' }, agenda.signing),
+    ),
+    undefined,
+  );
+  Object.assign(agenda.row, {
+    requestsPerMinute: { system: 30, tenant: 20, user: 1 },
+  });
+  writeFileSync(file, JSON.stringify(entries));
+  const limited = await Promise.all(
+    Array.from({ length: 4 }, () =>
+      fetch(core + '/api/conversations/current', {
+        headers: { 'X-Omnia-Tenant-Token': agenda.token() },
+      }),
+    ),
+  );
+  assert.ok(
+    limited.some((r) => r.status === 200) &&
+      limited.filter((r) => r.status === 429).length >= 2,
+  );
+  agenda.row.active = false;
+  writeFileSync(file, JSON.stringify(entries));
+  await assert.rejects(a.getCurrentConversation());
+  console.log(
+    'PASS registry demo · REST, SSE, isolation, permissions, confirmation, concurrency, cancellation, onboarding, suspension',
+  );
+}
+if (process.argv.includes('--check')) {
+  try {
+    await check();
+  } finally {
+    await stop();
+  }
+} else {
+  console.log('Agenda http://127.0.0.1:43101 · CRM http://127.0.0.1:43102');
+  process.once('SIGINT', () => void stop());
+}
