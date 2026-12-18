@@ -1,6 +1,11 @@
 import type { ChatConfig } from '../../models/chat-config.js';
 import type { Suggestion } from '../../models/suggestion.js';
 import type { AIContext } from './context.js';
+import type { ChatContext } from '../../models/chat-context.js';
+import type {
+  AvailableTool,
+  ToolCallRequest,
+} from '../../../../packages/sdk/contracts/resolution.js';
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -17,9 +22,22 @@ export interface AIProviderResponse {
   response: string;
   suggestions: Suggestion[] | null;
 }
+export interface AIProviderToolCallPlanningRequest {
+  message: string;
+  previousMessages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  hostContext?: ChatContext;
+  tool: AvailableTool;
+  conversationId: string;
+  requestId: string;
+  signal?: AbortSignal;
+}
 export interface AIProvider {
   readonly name: string;
   respond(request: AIProviderRequest): Promise<AIProviderResponse>;
+  /** Retorna apenas uma proposta estruturada; nunca executa a ferramenta. */
+  createToolCall?(
+    request: AIProviderToolCallPlanningRequest,
+  ): Promise<ToolCallRequest | undefined>;
   describe(): string;
 }
 const REGISTRY = {

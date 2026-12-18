@@ -296,6 +296,17 @@ describe('loader embed.js', () => {
     assert.doesNotMatch(css, /omnia-widget-header/);
   });
 
+  it('mantém o cookie de sessão utilizável no iframe de outra origem', async () => {
+    const nginx = await readFile(
+      new URL('../../docker/nginx.conf', import.meta.url),
+      'utf8',
+    );
+    assert.match(
+      nginx,
+      /proxy_cookie_flags\s+omnia_sid\s+samesite=none\s+secure;/,
+    );
+  });
+
   it('valida o layout do app e as cores compartilhadas com o embed', async () => {
     const read = (relative: string) =>
       readFile(new URL(relative, import.meta.url), 'utf8');
@@ -450,4 +461,12 @@ describe('loader embed.js', () => {
     );
     assert.equal(button.getAttribute('data-omnia-open'), 'true');
   });
+});
+
+it('envia o token do tenant somente no fragmento do iframe', async () => {
+  const widget = await loadEmbed({ 'tenant-token': 'loja.user.exp.sig' });
+  widget.button!.dispatch('click');
+  const url = new URL(widget.frame()!.src);
+  assert.equal(url.hash, '#omniaTenant=loja.user.exp.sig');
+  assert.equal(url.search.includes('loja'), false);
 });

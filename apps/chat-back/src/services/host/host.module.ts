@@ -8,7 +8,7 @@ import {
   loadHostExecutionLimits,
   loadHostExecutionTimeoutMs,
 } from './host-execution.config.js';
-import { createUnconfiguredHostIntegration } from './host-integration.provider.js';
+import { createConfiguredHostIntegration } from './host-integration.provider.js';
 import { HostToolCatalogService } from './host-tool-catalog.service.js';
 import { HostToolExecutionService } from './host-tool-execution.service.js';
 import {
@@ -34,7 +34,7 @@ import {
     HostToolExecutionService,
     {
       provide: HOST_INTEGRATION,
-      useFactory: createUnconfiguredHostIntegration,
+      useFactory: createConfiguredHostIntegration,
     },
     {
       provide: HOST_CONTEXT_LIMITS,

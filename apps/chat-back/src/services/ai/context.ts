@@ -1,5 +1,6 @@
 import type { ChatContext } from '../../models/chat-context.js';
 import type { ResolvedMandatoryGuidance } from '../../../../packages/sdk/contracts/knowledge-request.js';
+import type { ToolResult } from '../../../../packages/sdk/contracts/resolution.js';
 import type {
   ConversationMessage,
   ConversationState,
@@ -17,6 +18,8 @@ export interface AIContext {
   knowledge_context?: string;
   /** Markdown obrigatório integral, vinculado à publicação do turno. */
   mandatory_guidance?: ResolvedMandatoryGuidance;
+  /** Resultado limitado e correlacionado devolvido pelo Host neste turno. */
+  tool_results?: ToolResult[];
 }
 export interface RelevantMemory {
   id: string;

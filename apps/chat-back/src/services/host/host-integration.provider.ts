@@ -4,6 +4,10 @@ import {
   type HostIntegration,
   type HostToolOutput,
 } from '../../models/host-integration.js';
+import {
+  createHttpHostIntegration,
+  loadHostHttpConfig,
+} from './host-http-adapter.js';
 
 /**
  * Implementação padrão da porta `HostIntegration` enquanto o Host real e o
@@ -27,4 +31,18 @@ export function createUnconfiguredHostIntegration(): HostIntegration {
       throw unavailable('executar ferramenta');
     },
   };
+}
+
+/** Seleciona um adaptador somente quando seu modo foi configurado. */
+export function createConfiguredHostIntegration(
+  env: NodeJS.ProcessEnv = process.env,
+): HostIntegration {
+  const adapter = env.HOST_ADAPTER?.trim().toLocaleLowerCase() || 'none';
+  if (adapter === 'none' || adapter === 'unconfigured') {
+    return createUnconfiguredHostIntegration();
+  }
+  if (adapter === 'http') {
+    return createHttpHostIntegration(loadHostHttpConfig(env));
+  }
+  throw new Error('HOST_ADAPTER deve ser none ou http.');
 }
