@@ -20,6 +20,10 @@ const testFiles: Record<string, string> = {
     chatBackRoot,
     'test/services/message-processing/knowledge-flow.integration.test.ts',
   ),
+  'conversation-concurrency': resolve(
+    chatBackRoot,
+    'test/repositories/conversation-concurrency.postgres.test.ts',
+  ),
 };
 
 function run(
@@ -184,7 +188,10 @@ async function main(): Promise<void> {
     delete cleanEnv.OPENAI_API_KEY;
     delete cleanEnv.ANTHROPIC_API_KEY;
 
-    if (testName === 'message-flow') {
+    if (
+      testName === 'message-flow' ||
+      testName === 'conversation-concurrency'
+    ) {
       run(
         process.execPath,
         [tsxCli, resolve(chatBackRoot, 'src/db/migrate.ts')],
@@ -198,18 +205,26 @@ async function main(): Promise<void> {
       );
     }
 
-    run(process.execPath, [tsxCli, migrationRunner], {
-      cwd: repoRoot,
-      env: {
-        ...cleanEnv,
-        KNOWLEDGE_MIGRATIONS_FOLDER: migrationFolder,
-      },
-    });
+    if (testName !== 'conversation-concurrency') {
+      run(process.execPath, [tsxCli, migrationRunner], {
+        cwd: repoRoot,
+        env: {
+          ...cleanEnv,
+          KNOWLEDGE_MIGRATIONS_FOLDER: migrationFolder,
+        },
+      });
+    }
 
     run(process.execPath, [tsxCli, '--test', testFile], {
-      cwd: testName === 'message-flow' ? chatBackRoot : knowledgeRoot,
+      cwd:
+        testName === 'message-flow' || testName === 'conversation-concurrency'
+          ? chatBackRoot
+          : knowledgeRoot,
       env: {
         ...cleanEnv,
+        ...(testName === 'conversation-concurrency'
+          ? { POSTGRES_INTEGRATION_TESTS: '1' }
+          : {}),
         KNOWLEDGE_TEST_DATABASE: '1',
         KNOWLEDGE_TEST_DATABASE_NAME: databaseName,
         KNOWLEDGE_TEST_DATABASE_NONCE: nonce,

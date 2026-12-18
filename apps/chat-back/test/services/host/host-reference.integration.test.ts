@@ -48,6 +48,7 @@ void describe('Host HTTP de referência (integração local)', () => {
         NODE_ENV: 'test',
         HOST_HTTP_BASE_URL: `http://127.0.0.1:${address.port}`,
         HOST_HTTP_API_KEY: REFERENCE_API_KEY,
+        HOST_HTTP_ALLOWED_INTERNAL_HOSTS: '127.0.0.1',
       });
       const host = createHttpHostIntegration(config);
       const hostContext = new HostContextService(

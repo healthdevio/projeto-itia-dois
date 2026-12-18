@@ -34,6 +34,32 @@ Nenhuma das duas operações resolve com sucesso vazio para representar falha.
 
 ## Identidade e confiança
 
+### Autenticação híbrida com Host Registry
+
+Com `HOST_ADAPTER=registry`, o Core aceita os dois tipos de identidade na mesma
+instância. Sem credencial de integração, cria ou valida a sessão standalone
+`omnia_sid`; essa identidade pode usar o chat comum, mas não recebe contexto,
+catálogo de ferramentas ou base privada do Host. Quando uma credencial é
+apresentada, qualquer falha de assinatura, expiração, origem, tenant, replay ou
+revogação resulta em 401, sem fallback para standalone.
+
+O Registry associa credencial válida a sistema, tenant, sujeito, sessão,
+integração e `knowledgeHostId`. Apenas essa identidade verificada habilita
+chamadas ao Host. Identificadores em headers, query ou JSON não substituem os
+claims assinados. No modo Knowledge `shared`, o claim verificado escolhe a base
+privada. Em `exclusive`, o Host verificado deve corresponder a
+`KNOWLEDGE_HOST_ID`; o valor de configuração sozinho não autoriza acesso.
+Histórico é particionado por sistema, tenant e sujeito para persistir entre
+sessões; SSE também confere a sessão original em cada operação.
+
+Para habilitar o modo Registry, configure `HOST_ADAPTER=registry`,
+`HOST_CONTEXT_ENABLED=1`, `KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared`,
+`OMNIA_REGISTRY_FILE`, `SESSION_SECRET` e `DATABASE_URL`. Segredos referenciados
+no arquivo devem existir no gerenciador de segredos e a origem deve corresponder
+à origem exata autorizada. A configuração de integração não exige credenciais
+de Host para usuários standalone. Consulte o [guia de Host Registry](../registro-hospedeiros.md)
+para o schema, emissão de token, revogação e operação.
+
 No modo padrão, o middleware do Core deriva `user_id` de um cookie individual assinado (`omnia_sid`)
 e o anexa à requisição como identidade verificada; valores enviados em JSON,
 query ou headers não definem essa identidade. A sessão é pseudônima e não

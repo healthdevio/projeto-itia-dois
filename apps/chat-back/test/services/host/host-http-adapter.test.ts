@@ -33,6 +33,7 @@ void describe('adaptador HTTP do Host', () => {
         baseUrl: new URL('https://host.example.test/base'),
         apiKey: 'server-secret-test',
         maxResponseBytes: 1024,
+        allowedInternalHosts: new Set(),
       },
       async (url, init) => {
         const requestUrl =
@@ -51,6 +52,7 @@ void describe('adaptador HTTP do Host', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       },
+      async () => ['8.8.8.8'],
     );
     const controller = new AbortController();
     const contextRequest: HostContextRequest = {
@@ -101,8 +103,10 @@ void describe('adaptador HTTP do Host', () => {
         baseUrl: new URL('https://host.example.test'),
         apiKey: 'secret',
         maxResponseBytes: 1024,
+        allowedInternalHosts: new Set(),
       },
       async () => new Response('private upstream detail', { status: 403 }),
+      async () => ['8.8.8.8'],
     );
     await assert.rejects(
       integration.loadConversationContext({
@@ -116,17 +120,65 @@ void describe('adaptador HTTP do Host', () => {
     );
   });
 
+  void it('bloqueia DNS privado e metadata sem allowlist interna exata', async () => {
+    let requests = 0;
+    const integration = createHttpHostIntegration(
+      {
+        baseUrl: new URL('https://host.example.test'),
+        apiKey: 'secret',
+        maxResponseBytes: 1024,
+        allowedInternalHosts: new Set(),
+      },
+      async () => {
+        requests++;
+        return new Response('{}');
+      },
+      async () => ['10.2.3.4'],
+    );
+    await assert.rejects(
+      integration.loadConversationContext({
+        principal: { user_id: 'u' },
+        conversation_id: 'c',
+      }),
+      HostIntegrationError,
+    );
+    assert.equal(requests, 0);
+    const metadata = createHttpHostIntegration(
+      {
+        baseUrl: new URL('https://metadata.test'),
+        apiKey: 'secret',
+        maxResponseBytes: 1024,
+        allowedInternalHosts: new Set(['metadata.test']),
+      },
+      async () => {
+        requests++;
+        return new Response('{}');
+      },
+      async () => ['169.254.169.254'],
+    );
+    await assert.rejects(
+      metadata.loadConversationContext({
+        principal: { user_id: 'u' },
+        conversation_id: 'c',
+      }),
+      HostIntegrationError,
+    );
+    assert.equal(requests, 0);
+  });
+
   void it('limita o corpo JSON e rejeita URL remota em HTTP sem exceção local explícita', async () => {
     const integration = createHttpHostIntegration(
       {
         baseUrl: new URL('https://host.example.test'),
         apiKey: 'secret',
         maxResponseBytes: 8,
+        allowedInternalHosts: new Set(),
       },
       async () =>
         new Response(JSON.stringify({ larger: 'than the configured limit' }), {
           status: 200,
         }),
+      async () => ['8.8.8.8'],
     );
     await assert.rejects(
       integration.loadConversationContext({

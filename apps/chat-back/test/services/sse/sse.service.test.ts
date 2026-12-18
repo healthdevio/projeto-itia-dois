@@ -298,6 +298,48 @@ void describe('SseService', () => {
     });
   });
 
+  void it('vincula conexão integrada à mesma sessão autenticada', () => {
+    const { service } = buildService();
+    const channel = new FakeChannel();
+    const first = {
+      userId: 'same-user',
+      tenantId: 'tenant-a',
+      integrationId: 'integration-a',
+      hostAccount: {
+        hostId: 'system-a',
+        subject: 'subject-a',
+        sessionId: 'session-a',
+      },
+    };
+    const second = {
+      ...first,
+      hostAccount: { ...first.hostAccount, sessionId: 'session-b' },
+    };
+    const connectionId = service.openConnection(channel, first.userId, {
+      tenantId: first.tenantId,
+      identity: first,
+    });
+
+    assert.equal(
+      service.assertConnectionAccess(
+        connectionId,
+        first.userId,
+        first.tenantId,
+        first,
+      ).ok,
+      true,
+    );
+    assert.deepEqual(
+      service.assertConnectionAccess(
+        connectionId,
+        second.userId,
+        second.tenantId,
+        second,
+      ),
+      { ok: false, error: { code: 'CONNECTION_NOT_OWNER' } },
+    );
+  });
+
   void it('escreve evento em conexão aberta e retorna false se inexistente', () => {
     const { service } = buildService();
     const ok = service.writeEvent('conexao-inexistente', 'user-1', {

@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../src/db/index.js';
 import { knowledgeBaseReleases, knowledgeBases } from '../src/db/schema.js';
+import { verifyKnowledgeReleaseWith } from './release-integrity.js';
 
 /** Publish a validated release or roll back to a superseded one atomically per base. */
 export async function publishKnowledgeRelease(
@@ -42,6 +43,8 @@ export async function publishKnowledgeRelease(
     }
 
     if (target.status === 'published') return;
+
+    await verifyKnowledgeReleaseWith(tx, releaseId, knowledgeBaseId);
 
     // Under the base lock, refuse to replace a concurrent publication.
     if (options.initialOnly) {

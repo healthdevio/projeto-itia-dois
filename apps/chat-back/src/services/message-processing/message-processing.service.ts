@@ -45,7 +45,10 @@ import type {
   IAOrchestrator,
   ToolCallPlanner,
 } from '../../../../packages/omnia-ai/orchestration/index.js';
-import type { RequestIdentity } from '../../middleware/identity.js';
+import {
+  hasAuthenticatedHostIdentity,
+  type RequestIdentity,
+} from '../../middleware/identity.js';
 
 type OnDelta = (delta: string) => void | Promise<void>;
 type OnStarted = (conversationId: string) => void | Promise<void>;
@@ -79,8 +82,9 @@ export function resolverKnowledgeHostId(
     ) {
       return undefined;
     }
-    if (identity.knowledgeHostId && identity.knowledgeHostId !== configured)
-      return undefined;
+    const authenticatedHostId =
+      identity.knowledgeHostId ?? identity.hostAccount?.hostId;
+    if (authenticatedHostId !== configured) return undefined;
     return configured;
   }
 
@@ -102,19 +106,21 @@ export async function resolverSnapshotKnowledge(
   const { resolveKnowledgeSnapshot } =
     await import('../../../../packages/knowledge/rag/publication-resolver.js');
   try {
-    return await resolveKnowledgeSnapshot({ authorizedHostId });
+    return await resolveKnowledgeSnapshot({
+      authorizedHostId,
+      privatePolicy: identity.knowledgePolicy,
+    });
   } catch (cause) {
     throw new AIError(
-      'A Base Global obrigatória não pôde ser validada; a chamada ao modelo foi bloqueada.',
+      'O snapshot de Knowledge autorizado não pôde ser validado; a chamada ao modelo foi bloqueada.',
       undefined,
-      { code: 'mandatory_guidance_unavailable', retryable: true, cause },
+      { code: 'knowledge_snapshot_unavailable', retryable: true, cause },
     );
   }
 }
 
 /**
  * Resultado centralizado do processamento de uma mensagem de chat.
- *
  * Tanto o fluxo HTTP (`MessagesController`) quanto o fluxo SSE (`SseService`)
  * consomem esse resultado, evitando duplicação da lógica de processamento.
  */
@@ -299,9 +305,9 @@ export class MessageProcessingService {
       await onStarted(conversation.id);
     }
 
-    // O contexto do Host é carregado antes de gravar a mensagem: uma falha
-    // explícita não pode ser substituída por um contexto vazio.
-    const hostEnabled = isHostContextEnabled();
+    // O Host só é consultado quando a identidade foi autenticada como integração.
+    const hostEnabled =
+      isHostContextEnabled() && hasAuthenticatedHostIdentity(identity);
     let hostCatalog: HostToolCatalogResult | undefined;
     const hostIdentity = identity ?? { userId, tenantId: tenant };
     let hostContext;
@@ -352,6 +358,9 @@ export class MessageProcessingService {
       identity ?? { userId },
     );
     const { publications, mandatoryGuidance } = knowledgeSnapshot;
+    const hasPrivateKnowledge = publications.some(
+      (publication) => publication.scope === 'host',
+    );
 
     const orchestrator = await this.getOrchestrator();
     let aiResponse;
@@ -493,10 +502,12 @@ export class MessageProcessingService {
         signal?.aborted ||
         (error instanceof Error && error.name === 'AbortError') ||
         error instanceof AIError ||
-        hostCatalog !== undefined
+        hostCatalog !== undefined ||
+        hasPrivateKnowledge
       ) {
         throw error;
       }
+
       // Knowledge indisponível ou erro na recuperação: não bloqueia a IA.
       console.warn(
         '[Knowledge] Recuperação ignorada devido a erro: %s',

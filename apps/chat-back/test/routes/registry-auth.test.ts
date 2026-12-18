@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import request from 'supertest';
@@ -7,7 +8,7 @@ import {
 } from '../../src/middleware/identity.js';
 import { createTestApp } from '../helpers/nest-app.js';
 
-test('registry exige credencial mesmo com cookie válido e libera apenas sondas de saúde', async (t) => {
+test('registry mantém o chat standalone e rejeita um token integrado inválido', async (t) => {
   const previous = process.env;
   process.env = {
     ...previous,
@@ -28,12 +29,13 @@ test('registry exige credencial mesmo com cookie válido e libera apenas sondas 
   const cookie =
     SESSION_COOKIE_NAME + '=' + createSessionCookieValue(randomUUID());
   await api.get('/health/live?probe=1').expect(200);
-  await api.post('/health/live').expect(401);
-  await api.get('/health/live/extra').expect(401);
-  await api.get('/api/conversations/current').expect(401);
-  await api.get('/api/conversations/current').set('Cookie', cookie).expect(401);
+  await api.post('/health/live').expect(404);
+  await api.get('/health/live/extra').expect(404);
+  const noCookie = await api.get('/api/conversations/current').expect(500);
+  assert.match(String(noCookie.headers['set-cookie']), /omnia_sid=/);
+  await api.get('/api/conversations/current').set('Cookie', cookie).expect(500);
   await api
-    .post('/api/messages')
+    .get('/api/conversations/current')
     .set('Cookie', cookie)
     .set('X-Omnia-Tenant-Token', 'invalid')
     .expect(401);

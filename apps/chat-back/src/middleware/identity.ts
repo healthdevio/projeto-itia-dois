@@ -25,8 +25,11 @@ export type RequestIdentity = {
     subject: string;
     sessionId: string;
   }>;
+
   /** Host claim populated only by trusted authentication/authorization middleware. */
   knowledgeHostId?: string;
+  /** Private Knowledge policy populated by a verified Registry entry. */
+  knowledgePolicy?: 'required' | 'optional' | 'disabled';
 };
 
 /** Server-side request slot. It cannot be populated from JSON, query, or headers. */
@@ -62,6 +65,17 @@ export function getVerifiedRequestIdentity(
 export const ANONYMOUS_IDENTITY: RequestIdentity = {
   userId: 'anonymous',
 };
+
+export function hasAuthenticatedHostIdentity(
+  identity: RequestIdentity | undefined,
+): identity is RequestIdentity {
+  return Boolean(
+    identity &&
+    (identity.integrationId ||
+      identity.hostAccount ||
+      identity.knowledgeHostId),
+  );
+}
 
 export const SESSION_COOKIE_NAME = 'omnia_sid';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 dias
@@ -195,7 +209,11 @@ export function verifyEmbedToken(
     .digest('base64url');
   if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return;
   return {
-    userId: 'embed:' + tenantId + ':' + subject,
+    userId:
+      'embed:' +
+      createHash('sha256')
+        .update(JSON.stringify([knowledgeHostId, tenantId, subject]))
+        .digest('base64url'),
     tenantId,
     knowledgeHostId,
   };
@@ -207,10 +225,8 @@ export function resolveRequestIdentity(
   secret: Buffer | string = resolveSessionSecret(),
 ): RequestIdentity {
   const token = req.headers['x-omnia-tenant-token'];
-  // Registry authentication is mandatory even if a signed session cookie exists.
+  // A missing token is the standalone path; a supplied invalid token still fails closed.
   const embed = verifyEmbedToken(token);
-  if (process.env.HOST_ADAPTER === 'registry' && !embed?.integrationId)
-    throw new UnauthorizedException('Token do registro ausente ou inválido.');
   if (embed) {
     attachVerifiedRequestIdentity(req, embed);
     return embed;
@@ -249,7 +265,6 @@ export function resolveRequestIdentity(
   return identity;
 }
 
-// A single trusted backend per Core. The browser's cookie and grants are ignored.
 export function loadHostGateway(env: NodeJS.ProcessEnv = process.env) {
   const hostId = env.HOST_GATEWAY_ID?.trim();
   const key = env.HOST_GATEWAY_KEY?.trim();

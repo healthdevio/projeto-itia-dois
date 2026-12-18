@@ -115,6 +115,7 @@ O servidor envia comentários keep-alive a cada 25 segundos. A conexão é encer
     const connectionId = this.sseService.openConnection(channel, userId, {
       tenantId,
       requestId,
+      identity,
     });
 
     let cleanedUp = false;
@@ -190,6 +191,7 @@ O servidor envia comentários keep-alive a cada 25 segundos. A conexão é encer
       connectionId,
       identity.userId,
       identity.tenantId,
+      identity,
     );
     this.sseService.closeConnection(connectionId);
 
@@ -250,7 +252,12 @@ O servidor envia comentários keep-alive a cada 25 segundos. A conexão é encer
   ): ApiResponse<{ connectionId: string; request_id: string }> {
     const { userId, tenantId } = identity;
 
-    this.sseService.requireConnectionAccess(connectionId, userId, tenantId);
+    this.sseService.requireConnectionAccess(
+      connectionId,
+      userId,
+      tenantId,
+      identity,
+    );
     response.setHeader(
       'X-Request-Id',
       sanitizeHeaderValue(chatRequest.request_id),

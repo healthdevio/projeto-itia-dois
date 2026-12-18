@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { Pool } from 'pg';
 import { closeDb, db } from '../src/db/index.js';
@@ -9,7 +10,10 @@ import {
   knowledgeChunks,
 } from '../src/db/schema.js';
 import { publishKnowledgeRelease } from './release-publisher.js';
-import { rollbackKnowledgeRelease } from '../ingestion/release-pipeline.js';
+import {
+  rollbackKnowledgeRelease,
+  validateKnowledgeRelease,
+} from '../ingestion/release-pipeline.js';
 import { EMBEDDING_DIMENSIONS } from '../vector-store/similarity-search.js';
 import { assertDisposableKnowledgeDatabase } from '../test-utils/isolation.js';
 
@@ -53,9 +57,18 @@ async function main(): Promise<void> {
           sourceKey: 'test/concurrency-doc',
           role: 'complementary',
           sourceVersion: version,
-          contentHash: version === 'v1' ? 'a'.repeat(64) : 'b'.repeat(64),
+          contentHash: createHash('sha256')
+            .update(`content ${version}`)
+            .digest('hex'),
           title: version,
           content: `content ${version}`,
+          metadata: {
+            __omnia_knowledge_ingestion: {
+              chunker: 'lossless-v1',
+              maxChunkChars: 4000,
+              embeddingModel: 'synthetic-test',
+            },
+          },
         })
         .returning();
       if (!doc) throw new Error(`Falha ao criar documento ${version}.`);
@@ -65,12 +78,7 @@ async function main(): Promise<void> {
         chunkIndex: 0,
         embedding: vector,
       });
-      if (version !== 'v4') {
-        await db
-          .update(knowledgeBaseReleases)
-          .set({ manifestHash: 'c'.repeat(64), status: 'validated' })
-          .where(sql`${knowledgeBaseReleases.id} = ${release.id}`);
-      }
+      await validateKnowledgeRelease(release.id);
     }
 
     await publishKnowledgeRelease(base.id, releases[0]!.id);
@@ -152,8 +160,8 @@ async function main(): Promise<void> {
     // Hold validation's release-row lock while another session attempts to alter its chunks.
     await clientA.query('BEGIN');
     await clientA.query(
-      "UPDATE knowledge_base_releases SET status = 'validated', manifest_hash = $2 WHERE id = $1",
-      [releases[3]!.id, 'd'.repeat(64)],
+      'SELECT id FROM knowledge_base_releases WHERE id = $1 FOR UPDATE',
+      [releases[3]!.id],
     );
     let mutationSettled = false;
     const mutation = clientB
