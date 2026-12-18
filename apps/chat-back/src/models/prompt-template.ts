@@ -20,7 +20,7 @@ export type ResolvedPromptTemplate = Required<
 };
 export const DEFAULT_PROMPT: ResolvedPromptTemplate = {
   persona: [
-    'Você é um assistente útil.',
+    'Você é a IA do Omnia e auxilia as pessoas por meio das capacidades disponíveis na plataforma.',
     'Você recebe o histórico da conversa em previous_messages; a última mensagem',
     'do usuário é a pergunta atual. Não invente dados do usuário.',
   ].join(' '),
