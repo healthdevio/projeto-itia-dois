@@ -157,7 +157,7 @@ function appendSetCookie(res: ServerResponse, cookie: string): void {
 }
 
 export function verifyEmbedToken(
-  token: string | string[],
+  token: string | string[] | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): RequestIdentity | undefined {
   if (
@@ -207,23 +207,17 @@ export function resolveRequestIdentity(
   secret: Buffer | string = resolveSessionSecret(),
 ): RequestIdentity {
   const token = req.headers['x-omnia-tenant-token'];
-  if (token !== undefined) {
-    const identity = verifyEmbedToken(token);
-    if (!identity)
-      throw new UnauthorizedException('Token do embed inválido ou expirado.');
-    attachVerifiedRequestIdentity(req, identity);
-    return identity;
+  // Registry authentication is mandatory even if a signed session cookie exists.
+  const embed = verifyEmbedToken(token);
+  if (process.env.HOST_ADAPTER === 'registry' && !embed?.integrationId)
+    throw new UnauthorizedException('Token do registro ausente ou inválido.');
+  if (embed) {
+    attachVerifiedRequestIdentity(req, embed);
+    return embed;
   }
+  if (token !== undefined)
+    throw new UnauthorizedException('Token do embed inválido ou expirado.');
 
-  if (
-    process.env.HOST_ADAPTER === 'registry' &&
-    !/^\/health(?:\/(?:live|ready))?\/?$/.test(
-      ((req as { originalUrl?: string }).originalUrl ?? req.url ?? '').split(
-        '?',
-      )[0],
-    )
-  )
-    throw new UnauthorizedException('Embed token required');
   const rawCookie = readCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
   const verifiedUserId = verifySessionCookieValue(rawCookie, secret);
 
