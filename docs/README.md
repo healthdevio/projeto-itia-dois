@@ -2,6 +2,8 @@
 
 Índice da documentação do monorepo. A estrutura descreve o código versionado; confirme configurações operacionais, secrets e estado do cluster nas plataformas correspondentes.
 
+[Documento técnico](Documentacao-Tecnica-Chat-Omnia.md) · [Ambiente](ambiente.md) · [API](backend/api.md) · [Validação](validacao-host.md) · [Auditoria documental](auditoria.md) · [Distribuição futura](sdk/distribuicao.md)
+
 ## Por onde começar
 
 | Objetivo                                                           | Documento                                                                                                                               |

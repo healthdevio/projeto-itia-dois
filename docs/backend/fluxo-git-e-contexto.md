@@ -1,5 +1,7 @@
 # Fluxo de Trabalho Git e Contexto do Projeto — Chat Omnia
 
+> Histórico. Para decisões operacionais use a [referência atual](../Documentacao-Tecnica-Chat-Omnia.md). Portas, versões e resultados deste registro pertencem à época da mudança.
+
 > **Documento histórico (2026-10-21).** Registra o fluxo e o contexto daquela
 > data. O backend foi renomeado de `apps/chat-core` para `apps/chat-back` e
 > migrou de Hono para NestJS; os caminhos abaixo já apontam para a estrutura

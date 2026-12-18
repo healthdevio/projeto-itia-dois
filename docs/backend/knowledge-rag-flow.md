@@ -38,9 +38,9 @@ release. Ausência da Global, papel, hash ou conteúdo válido bloqueia o envio 
 provider.
 
 O frontend não envia `knowledgeBaseId`, `releaseId`, `scope` nem `host_id`.
-Identidade anônima não recebe publicação de hospedeiro. O contrato de identidade
+O cookie por si só não identifica o hospedeiro. O contrato de identidade
 usa o slot privado `VERIFIED_REQUEST_IDENTITY`, preenchido somente por
-middleware confiável. A identidade pública atual continua anônima por padrão.
+middleware confiável. A sessão padrão é pseudônima e não fornece knowledgeHostId.
 No modo `shared`, o backend exige `knowledgeHostId` associado ao principal. No
 modo `exclusive`, exige `KNOWLEDGE_HOST_ID`, `KNOWLEDGE_HOST_DEPLOYMENT_ID` e
 `KNOWLEDGE_HOST_INGRESS_RESTRICTED=1`, além de principal autenticado; se uma
@@ -213,14 +213,7 @@ Confira se o editor da stack inclui as entradas `NVIDIA_*` do bloco
 `core.environment` de [docker-stack.yml](../../apps/docker/pw2c/docker-stack.yml).
 O webhook de imagem sozinho preserva o ambiente antigo do serviço.
 
-Use [nvidia.env.example](../../apps/docker/pw2c/nvidia.env.example) como exemplo
-de teste para o Nemotron 3.5 Lightning. O exemplo reserva 4.096 tokens para
-a saída de até 4.000 e limita a entrada a 61.440 numa janela de 65.536.
-As margens de 256 tokens fixos e 64 por mensagem consideram o
-[template de texto sem ferramentas e sem thinking](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4/blob/main/chat_template.jinja).
-Confirme a janela, os limites de entrada e saída e a contagem do template
-do endpoint em uso antes de aplicar esses valores. O teste local usa um
-provedor simulado.
+Confira o [orçamento por deployment](../ambiente.md). O teste de inclusão integral usa parâmetros sintéticos. Nenhum limite de capacidade pode ser inferido dessa fixture.
 
 No Portainer, adicione ou atualize as variáveis no ambiente da stack,
 preserve as demais configurações e as tags de imagem em uso e aplique
@@ -275,9 +268,7 @@ complementar global recuperado, sem chunk obrigatório duplicado.
   bloqueia chamadas; não assume janela de um milhão com base apenas na ficha.
 - O índice HNSW existente não foi alterado. Ainda é necessário medir planos com
   volume representativo antes de qualquer ajuste de `hnsw.ef_search`.
-- A autenticação atual do app usa identidade anônima por padrão; portanto,
-  acesso de host permanece desligado até o backend fornecer identidade verificada
-  e configuração explícita.
+- O escopo de hospedeiro depende de claim verificada em modo shared ou de configuração exclusiva com ingresso restrito. Veja [ambiente](../ambiente.md).
 - As versões antigas são preservadas; retenção/expurgo requer política aprovada.
 
 ## Embed por tenant

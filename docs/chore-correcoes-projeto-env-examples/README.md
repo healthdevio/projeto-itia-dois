@@ -1,5 +1,7 @@
 # Correções do projeto e remoção de arquivos de exemplo
 
+> Histórico. Para decisões operacionais use a [referência atual](../Documentacao-Tecnica-Chat-Omnia.md). Portas, versões e resultados deste registro pertencem à época da mudança.
+
 Registro das correções preparadas na branch
 `chore/correcoes-projeto-env-examples`, criada a partir de
 `itia/develop` (`7c7e187a2bac6e510606839904e27925287f14a5`).

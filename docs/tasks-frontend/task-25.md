@@ -22,9 +22,7 @@ vazia; sem ela, usa `mockChatDataSource`. O adaptador REST oferece:
 O primeiro GET envia `Accept: text/event-stream` e `X-Request-Id`. O evento
 `connection.opened` entrega `connectionId` e, opcionalmente, `requestId`. O
 cliente então envia o `ChatRequest` JSON no POST e exige HTTP 202 com os mesmos
-IDs de conexão e requisição. Não há header Bearer: a identidade atual do
-backend é compartilhada como `anonymous`; nenhum token é lido ou enviado pelo
-frontend.
+IDs de conexão e requisição. O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 `App.tsx` gera `request_id` e `message_id` com `crypto.randomUUID()` (fallback
 local baseado em tempo e aleatoriedade). Cada tentativa manual gera IDs novos.

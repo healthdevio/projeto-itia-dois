@@ -1,5 +1,7 @@
 # Auditoria e conclusão parcial — SDK [01] e Host [05]
 
+> Registro histórico da etapa. Consulte a [validação de 17/12/2026](../validacao-host.md) para o estado atual do planner, do adaptador e das tasks.
+
 Branch de trabalho: `feat/sdk-01-host-05-completion`, criada sobre
 `origin/develop` (`ac473458`). O workspace estava limpo antes das alterações.
 

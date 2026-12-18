@@ -8,7 +8,7 @@ Esse documento trata da configuração que a interface escolhe na tela e o Backe
 
 #### O que é o config?
 
-É o **como** o usuário quer ser atendido. Não é o **com o que** a resposta é gerada: provider, modelo, temperatura e prompt continuam sendo do lado do provider da AI, e nenhum deles chega às rotas. É a mesma fronteira de [Message.md](./Message.md#o-backend-não-sabe-o-que-é-um-modelo-de-linguagem), vista do lado de quem manda a configuração.
+É o **como** o usuário quer ser atendido. Não é o **com o que** a resposta é gerada: provider, modelo, temperatura e prompt continuam sendo do lado do provider da AI, e nenhum deles chega às rotas. É a mesma fronteira de [Message.md](./Message.md#contrato-com-o-provider-da-ai), vista do lado de quem manda a configuração.
 
 O Backend não interpreta nada disso. Ele valida o formato, completa o que faltar e repassa as etiquetas — quem decide o que `formal` significa para o modelo é o provider da AI.
 
@@ -60,12 +60,13 @@ O config **não tem endpoint próprio**: ele viaja no corpo da mensagem, porque 
 POST /api/messages
 ```
 
-Exige JWT Bearer válido e os campos obrigatórios da mensagem (`message_id`, `message`, `origin`). Ver [Message.md](./Message.md#request-body).
+A sessão usa cookie assinado. Campos obrigatórios do envio (`request_id`, `message_id`, `message`, `origin`). Ver [Message.md](./Message.md#request-body).
 
 **Request Body** — `config` é opcional:
 
 ```json
 {
+  "request_id": "req-123",
   "message_id": "msg-123",
   "message": "Olá, como vai?",
   "date": "2026-09-18T10:30:00.000Z",
@@ -80,6 +81,8 @@ Exige JWT Bearer válido e os campos obrigatórios da mensagem (`message_id`, `m
 {
   "success": true,
   "data": {
+    "request_id": "req-123",
+    "conversation_id": "conv-123",
     "message_id": "msg-123",
     "ai_response": "Olá! Como posso ajudar hoje?",
     "suggestions": [],
@@ -96,13 +99,14 @@ No exemplo, a interface pediu dois campos e o Backend entregou os três: `langua
 
 ### Códigos
 
-| Código | Descrição                                                         |
-| ------ | ----------------------------------------------------------------- |
-| `200`  | Mensagem processada, com o config efetivo em `data.config`        |
-| `400`  | `config` inválido. O erro diz o campo e os valores aceitos        |
-| `401`  | Token Bearer ausente ou inválido                                  |
-| `500`  | Erro interno ao processar mensagem                                |
-| `502`  | O provider da AI falhou. O `error` traz a causa reportada por ele |
+| Código | Descrição                                                  |
+| ------ | ---------------------------------------------------------- |
+| `200`  | Mensagem processada, com o config efetivo em `data.config` |
+| `400`  | `config` inválido. O erro diz o campo e os valores aceitos |
+| `403`  | Acesso negado                                              |
+| `500`  | Erro interno ao processar mensagem                         |
+| `502`  | Falha de integração                                        |
+| `504`  | Timeout                                                    |
 
 **Response Body (400):**
 
@@ -189,16 +193,7 @@ longa leva segundos, e isso é o modelo escrevendo, não o Backend travado.
 
 ## Testar
 
-O harness de desenvolvimento fica em `apps/chat-back/local/` e **é git-ignored**. Ele traz um REPL de terminal e um smoke test. Ver a seção “Harness local” no [README do backend](../../apps/chat-back/README.md).
-
-```bash
-npm run repl    # REPL de terminal contra o backend
-npm run smoke   # checagem ponta a ponta, sem interação
-```
-
-No REPL, `:config tone=formal length=short` escolhe o que o próximo envio vai carregar, e a resposta mostra o config que a AI recebeu. No `smoke`, o repasse é coberto com config ausente, parcial, completo, inválido e com chave desconhecida.
-
-Com `AI_PROVIDER=echo` dá para conferir o repasse sem chave de modelo: o eco devolve o config entre parênteses, e o Backend o devolve em `data.config`. Para ver um provider que ignora o campo, suba o Backend com `AI_IGNORE_CONFIG=1` — o `config` chega e volta, e a resposta em si sai no padrão.
+Na raiz use `npm --prefix apps/chat-back test`. Para exercitar os endpoints siga os [exemplos HTTP](../backend/api.md) e preserve o cookie. A geração com echo também exige a orientação Global no fluxo completo.
 
 ### TODO
 

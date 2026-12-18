@@ -4,10 +4,7 @@ Chat Omnia é um projeto de chat com interface web, API própria, persistência 
 conversas e integração configurável com provedores de IA. O repositório reúne
 aplicações, infraestrutura Docker e workflows de CI/CD.
 
-> **Estado atual:** a interface tem transporte REST/SSE conectado ao backend.
-> Em desenvolvimento, usa o mock se `VITE_API_BASE_URL` não estiver definido;
-> a imagem Docker define `VITE_API_BASE_URL=.` para usar a mesma origem e o
-> proxy Nginx. A recuperação de Knowledge depende de configuração no backend.
+Consulte a [documentação técnica](docs/Documentacao-Tecnica-Chat-Omnia.md), a [configuração](docs/ambiente.md) e as [evidências de integração](docs/validacao-host.md).
 
 ## Componentes
 
@@ -15,7 +12,7 @@ aplicações, infraestrutura Docker e workflows de CI/CD.
 | -------------------------- | ---------------------------------------------------------------------- |
 | `apps/chat-omnia/`         | Interface React, TypeScript, Vite e Tailwind.                          |
 | `apps/chat-back/`          | API NestJS pública temporariamente, conversas, mensagens e sugestões.  |
-| `apps/packages/knowledge/` | Schema e migrations preliminares para uma base de conhecimento.        |
+| `apps/packages/knowledge/` | Publicações, orientação Global obrigatória, embeddings e RAG.          |
 | `apps/docker/`             | Dockerfiles, Compose local, Nginx, stack Swarm e scripts operacionais. |
 | `.github/workflows/`       | CI, publicação de imagens e verificações de segurança.                 |
 | `docs/`                    | Documentação de arquitetura, interface, API e operação.                |
@@ -44,45 +41,36 @@ docker compose --env-file apps/docker/.env -f apps/docker/docker-compose.yml up 
 
 O banco fica disponível em `localhost:5433`.
 
-### 2. Iniciar a API
+### 2. Preparar o Core e a orientação Global
 
-Em outro terminal:
+Na raiz, instale as dependências locais. Cada pacote tem seu próprio lockfile.
 
-```bash
-cd apps/chat-back
+```sh
 npm ci
+npm --prefix apps/packages/knowledge ci
+npm --prefix apps/packages/omnia-ai ci
+npm --prefix apps/packages/sdk ci
+npm --prefix apps/chat-back ci
+npm --prefix apps/chat-omnia ci
 ```
 
-Crie `apps/chat-back/.env` com base em `.env.example` e configure a conexão
-local do banco. Para a primeira execução, use o provider de demonstração `echo`.
-Depois execute:
+Crie `apps/chat-back/.env` apenas se ausente, seguindo o [exemplo](apps/chat-back/.env.example). Use a mesma senha local do Compose, codificada na URL. Configure a chave e o orçamento de IA conforme a [referência](docs/ambiente.md). A primeira publicação envia a fonte aprovada para embeddings NVIDIA mesmo se o chat usar echo. Use somente banco local novo, com autorização para esse envio.
 
-```bash
+Na raiz, abra um terminal para a API. O runner Knowledge cria a extensão vector antes da primeira coluna vetorial. O caminho de migrations abaixo depende do diretório do Core.
+
+```sh
+cd apps/chat-back
 npm run db:migrate
+node --env-file=.env --import tsx src/db/migrate-knowledge.ts
+node --env-file=.env --import tsx src/db/init-global.ts
 npm run start:dev
 ```
 
-A API fica em <http://localhost:3001>. O health check público é
-<http://localhost:3001/health/live>. As rotas de conversa, mensagem e sugestão
-estão temporariamente públicas e usam uma identidade anônima compartilhada.
-Não exponha a API à internet até implementar o novo mecanismo de autenticação.
+Confirme a publicação validada e abra [readiness](http://127.0.0.1:3000/health/ready) e [Swagger](http://127.0.0.1:3000/api/docs). Readiness não garante disponibilidade do modelo. Veja também o [Host opcional](apps/examples/host-reference/README.md).
 
 ### 3. Iniciar a interface
 
-Em outro terminal:
-
-```bash
-cd apps/chat-omnia
-npm ci
-npm run dev
-```
-
-Abra <http://localhost:5173>. Sem `VITE_API_BASE_URL`, a interface usa respostas
-locais de demonstração. Para chamar o backend local, defina `VITE_API_BASE_URL`
-com a origem completa do Core (sem `/api` no final) e permita a origem do Vite em
-`CORS_ORIGINS` no backend. Em produção, `Dockerfile.web` define
-`VITE_API_BASE_URL=.`; as chamadas relativas usam a mesma origem e o Nginx
-encaminha `/api` para o Core.
+Em outro terminal na raiz, execute `npm --prefix apps/chat-omnia run dev` e abra <http://localhost:5173>. Sem URL, o Vite em desenvolvimento usa REST/SSE via proxy em `/` e o build usa mock. `VITE_CHAT_DATA_SOURCE=mock` força o mock mesmo com URL. O proxy aponta para `http://127.0.0.1:3000`. Ajuste `VITE_DEV_API_TARGET` se mudar a porta. Para acesso direto configure `VITE_API_BASE_URL` sem /api e libere a origem exata em `CORS_ORIGINS`. A imagem web usa `.` com Nginx.
 
 ## API e IA
 
@@ -101,12 +89,9 @@ As rotas principais do backend incluem:
 | `POST`   | `/api/suggestions`           | Registra sugestões validadas.            |
 | `DELETE` | `/api/suggestions`           | Limpa sugestões ativas.                  |
 
-As rotas `/api/*` estão temporariamente públicas. Todas as requisições usam a
-identidade `anonymous`, portanto compartilham conversas e sugestões. Restrinja o
-acesso à API até implementar o novo mecanismo de autenticação.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants. Veja os [contratos REST e SSE](docs/backend/api.md).
 
-O backend oferece:
-
+- `openai` requer chave e orçamento próprios.
 - `echo`: provider local de demonstração, sem chamada a modelo externo.
 - `nvidia`: integração com NVIDIA NIM; requer `NVIDIA_API_KEY`.
 
@@ -147,10 +132,7 @@ formatação e gera um patch. Para branches do próprio repositório, um job
 separado envia um commit automático com esse patch; em PRs de forks, a pessoa
 autora precisa aplicar a formatação localmente.
 
-O script `npm test` na raiz é apenas um placeholder; execute os testes do
-backend em `apps/chat-back`. A pasta `apps/packages/knowledge` possui lockfile,
-schema e migrations próprios, mas ainda não é um workspace npm integrado ao
-fluxo principal.
+Na raiz, `npm test` e `npm run test:e2e` delegam ao backend. Execute `npm --prefix apps/chat-omnia test` para Web e `npm --prefix apps/chat-omnia run storybook` para navegar nas stories em http://127.0.0.1:6006. Os pacotes têm instalação independente.
 
 ## Docker e CI/CD
 

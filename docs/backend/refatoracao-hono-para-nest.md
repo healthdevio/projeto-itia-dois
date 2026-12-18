@@ -119,6 +119,9 @@ Os contratos de resposta foram preservados:
 
 ```json
 { "success": true, "data": {} }
+```
+
+```json
 { "success": false, "error": "mensagem" }
 ```
 
@@ -127,11 +130,7 @@ os consumidores existentes.
 
 ### Identidade
 
-A autenticação foi removida. Os controllers não usam mais guards; o decorator
-`@Identity()` fornece a identidade temporária `ANONYMOUS_IDENTITY` com
-`userId: 'anonymous'`. Todas as chamadas são públicas e compartilham os mesmos
-dados de conversa e sugestões. O novo mecanismo de autenticação deverá restaurar
-o isolamento por usuário.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 ### Bootstrap
 
@@ -304,4 +303,4 @@ Em produção, o rollback operacional é voltar a imagem anterior no Portainer
    com um filtro de exceção.
 5. Acompanhar as vulnerabilidades moderadas de `@nestjs/cli` e `drizzle-kit`.
 
-> A autenticação foi removida temporariamente. Todas as rotas da API são públicas e usam a identidade compartilhada `anonymous`.
+> O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.

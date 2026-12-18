@@ -1,5 +1,7 @@
 # Relatório das melhorias DevOps
 
+> Histórico. Para decisões operacionais use a [referência atual](../Documentacao-Tecnica-Chat-Omnia.md). Portas, versões e resultados deste registro pertencem à época da mudança.
+
 Revisão e alterações realizadas em 27 de outubro de 2026. Nenhum deploy ou teste foi executado nesta tarefa.
 
 > **Registro histórico:** este relatório descreve o estado e as decisões daquela revisão. O deploy passou a acionar webhooks do Portainer quando `DEPLOY_ENABLED=true`, e a varredura Trivy ocorre no CD atual. Consulte [visão geral da CI/CD](visao-geral.md) e [ativação e operação](ativacao-e-operacao.md) para o fluxo vigente.
@@ -42,9 +44,7 @@ As opções documentadas são NAS/NFS separado, armazenamento de objetos compat�
 
 ## P1 — Autenticação da API
 
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
-- A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+O Core separa conversas e sugestões por sessão individual assinada (`omnia_sid`). A sessão não autentica contas nem identifica tenants.
 
 ## P2 — Dependências e cadeia de suprimentos
 
@@ -58,7 +58,7 @@ Não migrei a senha do banco e a chave NVIDIA para Docker Secrets. O backend con
 
 Antes dessas mudanças, decidir:
 
-1. A API está temporariamente pública e utiliza a identidade compartilhada `anonymous`.
+1. Como mapear conta e tenant para a autorização de negócio.
 2. Qual armazenamento externo receberá os backups e quem custodiará a chave privada age.
 3. Se haverá rotação/revogação da credencial exposta e reescrita coordenada do histórico Git.
 4. Qual ferramenta enviará alertas e quem ficará responsável pela operação.

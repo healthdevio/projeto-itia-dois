@@ -42,7 +42,7 @@ curl -i http://<host>:8080/health/live
 curl -i http://<host>:8080/health/ready
 ```
 
-`live` verifica que o Core responde; `ready` inclui a prontidão do banco. A raiz `/` deve servir o frontend. Como smoke check da API pelo proxy, `GET /api/conversations/current` confirma a cadeia web → Nginx → Core → banco, mas retorna dados ligados à identidade configurada. As rotas de chat são descritas como temporariamente sem autenticação e usando identidade anônima compartilhada; mantenha o acesso restrito e evite expor respostas/dados em chamados.
+`live` verifica que o Core responde; `ready` inclui a prontidão do banco. A raiz `/` deve servir o frontend. Como smoke check da API pelo proxy, `GET /api/conversations/current` confirma a cadeia web → Nginx → Core → banco, mas retorna dados ligados à identidade configurada. As rotas de chat são descritas como temporariamente sem autenticação e usando sessão pseudônima individual; mantenha o acesso restrito e evite expor respostas/dados em chamados.
 
 ## Diagnóstico por sintoma
 

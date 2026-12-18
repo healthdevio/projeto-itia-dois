@@ -54,12 +54,9 @@ O entry point Host exporta os tipos correspondentes ao contrato do backend:
 Esse módulo fornece contratos e tipagem para quem implementa um Host. Não
 implementa transporte, autenticação, autorização ou execução de ferramentas.
 No backend, o fluxo REST/SSE já transporta o resultado limitado e correlacionado
-de volta ao orquestrador e ao provider quando recebe uma ToolCall. A geração
-padrão ainda não produz ToolCalls (I.A. [20] pendente), e o adaptador Host de
-produção não está configurado; portanto, a integração real ponta a ponta ainda
-depende dessas etapas.
+de volta ao orquestrador e ao provider quando recebe uma ToolCall. O planner e o adaptador HTTP estão conectados sob configuração. Veja a [validação real](../validacao-host.md) e o [plano do widget](distribuicao.md).
 
-## Verificação registrada
+## Histórico da entrega inicial
 
 Na branch `feat/sdk-integracao-01`, a entrega do SDK foi registrada no commit
 `b04a7dc` (`feat(sdk): add modular client and host entry points`). A validação
