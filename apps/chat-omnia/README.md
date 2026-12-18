@@ -31,8 +31,8 @@ origem.
 ```
 App
 ├── FloatingChatButton        abre e fecha o chat
-├── MiniChat                  janela compacta, 320x384
-└── ExpandedChat              janela expandida, 600 de largura, altura da tela
+├── MiniChat                  até 440 × 540 px no desktop, tela cheia no celular
+└── ExpandedChat              tela cheia com histórico lateral no desktop
     ├── ChatHeader            título e botão de expandir
     ├── ChatStateView         greeting, streaming ou error
     ├── MessageList → MessageItem → MessageFeedback

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { ComponentProps } from 'react';
+import { useStoryTheme } from '../fixtures/useStoryTheme';
 import { fn } from 'storybook/test';
 import ChatHeader from './ChatHeader';
 
@@ -7,15 +7,31 @@ const meta = {
   title: 'Chat/Cabeçalho',
   component: ChatHeader,
   tags: ['autodocs'],
+  render: function Render(args) {
+    const theme = useStoryTheme();
+    return (
+      <div id={args.panelId}>
+        <ChatHeader {...args} {...theme} />
+      </div>
+    );
+  },
   parameters: {
     docs: {
       description: {
         component:
-          'Cabeçalho com título e botões nativos para nova conversa, fechar e expandir. Os botões têm nomes acessíveis e foco visível.',
+          'Cabeçalho com título e botões nativos para nova conversa, alternar tema, fechar e expandir. Os botões têm nomes acessíveis e foco visível.',
       },
     },
   },
   argTypes: {
+    theme: {
+      control: false,
+      description: 'Segue o tema da barra do Storybook.',
+    },
+    onToggleTheme: {
+      control: false,
+      description: 'Alterna o tema de todas as stories.',
+    },
     isExpanded: {
       control: 'boolean',
       description: 'Alterna entre o painel compacto e o expandido.',
@@ -44,18 +60,11 @@ const base = {
   panelId: 'chat-header-story-panel',
   newConversation: { onStart: fn(), isStarting: false },
 };
-const Preview = (args: ComponentProps<typeof ChatHeader>) => (
-  <div id="chat-header-story-panel">
-    <ChatHeader {...args} />
-  </div>
-);
 export const Compacto: Story = {
   args: { ...base, isExpanded: false },
-  render: (args) => <Preview {...args} />,
 };
 export const Expandido: Story = {
   args: { ...base, isExpanded: true },
-  render: (args) => <Preview {...args} />,
 };
 export const IniciandoNovaConversa: Story = {
   args: {
@@ -66,7 +75,6 @@ export const IniciandoNovaConversa: Story = {
       isStarting: true,
     },
   },
-  render: (args) => <Preview {...args} />,
 };
 export const ComErro: Story = {
   args: {
@@ -77,5 +85,4 @@ export const ComErro: Story = {
       error: 'Não foi possível iniciar uma nova conversa.',
     },
   },
-  render: (args) => <Preview {...args} />,
 };

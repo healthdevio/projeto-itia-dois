@@ -9,6 +9,7 @@ const meta = {
   tags: ['autodocs'],
   parameters: {
     docs: {
+      story: { inline: false, height: '140px' },
       description: {
         component:
           'Botão que abre ou fecha o painel do Chat Omnia. Botão nativo com nome, estado expandido e relação com o painel.',
@@ -49,7 +50,7 @@ export const Aberto: Story = {
       <FloatingChatButton {...args} />
     </div>
   ),
-  parameters: { viewport: { defaultViewport: 'desktop' } },
+  globals: { viewport: { value: 'desktop', isRotated: false } },
 };
 export const FocoVisivel: Story = {
   args: { isOpen: false, panelId: 'chat-story', onClick: fn() },

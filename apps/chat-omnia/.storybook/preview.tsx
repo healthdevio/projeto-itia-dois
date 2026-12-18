@@ -18,6 +18,8 @@ const preview: Preview = {
   },
   initialGlobals: { tema: 'claro' },
   parameters: {
+    layout: 'fullscreen',
+    backgrounds: { disable: true },
     controls: { expanded: true },
     viewport: {
       options: {
@@ -38,22 +40,33 @@ const preview: Preview = {
           styles: { width: '1280px', height: '900px' },
         },
         compacto: {
-          name: 'Widget compacto',
-          styles: { width: '320px', height: '384px' },
+          name: 'Painel compacto no desktop',
+          styles: { width: '800px', height: '680px' },
         },
         expandido: {
-          name: 'Widget expandido',
-          styles: { width: '600px', height: '720px' },
+          name: 'Painel expandido no desktop',
+          styles: { width: '1024px', height: '768px' },
         },
       },
     },
   },
   decorators: [
     (Story, context) => {
-      document.documentElement.lang = 'pt-BR';
-      document.body.classList.toggle('dark', context.globals.tema === 'escuro');
+      const dark = context.globals.tema === 'escuro';
+      const root = document.documentElement;
+      root.lang = 'pt-BR';
+      root.classList.toggle('dark', dark);
+      root.dataset.theme = dark ? 'dark' : 'light';
+      root.style.colorScheme = root.dataset.theme;
+      const panel = context.parameters.chatPanel;
       return (
-        <div className="min-h-screen bg-background p-4 text-foreground">
+        <div
+          className={
+            panel
+              ? 'bg-background text-foreground'
+              : 'bg-background text-foreground p-4'
+          }
+        >
           <Story />
         </div>
       );

@@ -6,7 +6,12 @@ const meta = {
   title: 'Chat/Campo de mensagem',
   component: ChatInput,
   tags: ['autodocs'],
-  args: { onSendMessage: fn(), isSending: false, initialValue: '' },
+  args: {
+    onSendMessage: fn(),
+    onStopGeneration: fn(),
+    isSending: false,
+    initialValue: '',
+  },
   render: (args) => <ChatInput key={args.initialValue} {...args} />,
   parameters: {
     docs: {
@@ -23,7 +28,8 @@ const meta = {
     },
     isSending: {
       control: 'boolean',
-      description: 'Simula o envio e deixa o campo somente para leitura.',
+      description:
+        'Exibe o botão de parar a geração e mantém o texto somente para leitura.',
       table: { defaultValue: { summary: 'false' } },
     },
     initialValue: {
