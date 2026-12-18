@@ -15,14 +15,14 @@ const meta = {
     docs: {
       description: {
         component:
-          'Apresenta a saudação, o indicador de resposta e o erro. idle e success existem no contrato, mas não geram conteúdo visual.',
+          'Apresenta a saudação, o indicador de resposta e o erro. Os estados idle, success e cancelled não exibem avisos.',
       },
     },
   },
   argTypes: {
     state: {
       control: 'select',
-      options: [...CONVERSATION_STATES, 'greeting'],
+      options: [...CONVERSATION_STATES, 'greeting', 'cancelled'],
       description: 'Estado real da conversa ou saudação visual.',
       table: { defaultValue: { summary: 'greeting' } },
     },
@@ -75,17 +75,17 @@ export const Comparacao: Story = {
   args: { state: 'greeting', mensagensCount: 0 },
   render: () => (
     <div className="grid gap-2">
-      {([...CONVERSATION_STATES, 'greeting'] as ChatViewState[]).map(
-        (state) => (
-          <section key={state} className="rounded border p-2">
-            <h2 className="text-xs font-semibold">{state}</h2>
-            <ChatStateView
-              state={state}
-              mensagensCount={state === 'greeting' ? 0 : 2}
-            />
-          </section>
-        ),
-      )}
+      {(
+        [...CONVERSATION_STATES, 'greeting', 'cancelled'] as ChatViewState[]
+      ).map((state) => (
+        <section key={state} className="rounded border p-2">
+          <h2 className="text-xs font-semibold">{state}</h2>
+          <ChatStateView
+            state={state}
+            mensagensCount={state === 'greeting' ? 0 : 2}
+          />
+        </section>
+      ))}
     </div>
   ),
 };

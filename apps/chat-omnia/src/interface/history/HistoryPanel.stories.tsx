@@ -12,6 +12,13 @@ const meta = {
   title: 'Chat/Histórico',
   component: HistoryPanel,
   tags: ['autodocs'],
+  decorators: [
+    (Story) => (
+      <div className="flex max-h-[80dvh] w-full max-w-72 flex-col bg-sidebar">
+        <Story />
+      </div>
+    ),
+  ],
   parameters: {
     docs: {
       description: {
