@@ -95,6 +95,7 @@ void describe('fluxo de referência REST e callback SSE com Host HTTP real', () 
         loadHostHttpConfig({
           NODE_ENV: 'test',
           HOST_HTTP_BASE_URL: `http://127.0.0.1:${address.port}`,
+          HOST_HTTP_ALLOWED_INTERNAL_HOSTS: '127.0.0.1',
           HOST_HTTP_API_KEY: DEMO_API_KEY,
         }),
       );

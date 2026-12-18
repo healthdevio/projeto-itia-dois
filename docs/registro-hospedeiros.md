@@ -200,3 +200,25 @@ Para ingestão, normalize Markdown em texto e seções, extraia texto de PDF em 
 - Antes de liberar, valide TLS, CSP, CORS, CSRF, segredo por integração, rotação, proteção de egress contra SSRF, limites distribuídos por usuário e tenant, circuit breaker, política de retenção, revisão de privacidade e tratamento de incidentes. Não envie identificadores sensíveis ao provedor.
 - Rode migrations em homologação, exercite restauração, readiness, shutdown, perda de conexão, proxy sem buffering SSE e distribuição de carga. Hoje GET, POST e DELETE do canal precisam atingir a mesma réplica. Ainda faltam retomada distribuída, teste de failover e ensaio de carga.
 - Valide o provedor real com dados sintéticos e autorização de consumo. Meça qualidade, latência, tokens, custo e comportamento sob injeção de prompt. Verifique o host de produção e o logout durante streaming. Mantenha rollback para o modo anterior com configuração e clientes compatíveis.
+
+### Política de Knowledge no Registry
+
+A entrada do Registry pode declarar `knowledgePolicy`: `required` (padrão compatível), `optional` ou `disabled`. `required` e `optional` exigem `knowledge: "host_..."`; `disabled` proíbe o campo e não consulta Knowledge privado. Nenhuma modalidade relaxa autenticação, permissão do Host Context ou autorização de ferramentas. Use `optional` quando integração puder operar sem seus documentos estáticos, e `disabled` para deixar explícita essa intenção desde o cadastro. A orientação Global permanece obrigatória em todos os turnos.
+
+Para um serviço integrado sem Knowledge privado, preserve `active`, origens, chaves, tools, cotas e demais campos existentes e configure `"knowledgePolicy": "disabled"`, removendo `knowledge`. Para publicação ausente tolerada temporariamente, use `optional` com a base `knowledge` declarada; falhas ou publicações inválidas não viram ausência silenciosa.
+
+### Caminho do Registry e serviço dedicado
+
+No exemplo `registry-stack.ps1`, o Core dedicado ao Registry recebe o Docker Config em `/run/omnia/registry.json` via `OMNIA_REGISTRY_FILE`; o caminho é configurável, não uma constante do parser. Os nomes após `OMNIA_SECRET_` também são referências do JSON. O script mapeia as variáveis Portainer `REGISTRY_AGENDA_API` e `REGISTRY_AGENDA_SIGN` para `OMNIA_SECRET_AGENDA_API` e `OMNIA_SECRET_AGENDA_SIGN`, conforme `registry.example.json`. Configurações anteriores podem usar `/app/config/omnia-registry.json` e referências diferentes desde que o valor de `OMNIA_REGISTRY_FILE`, o arquivo montado e os nomes de secret referenciados no JSON coincidam.
+
+O serviço `registry` gerado é uma segunda instância do mesmo Core (`<<: *core`), não um serviço de catálogo separado. Ele habilita o adaptador Registry e as ferramentas; o Nginx usa `omnia-registry.map` para rotear a origem integrada a essa instância. É necessário apenas quando se quer separar a superfície integrada do Core standalone; não é exigência intrínseca da autenticação Registry e não deve ser implantado sem roteamento correspondente. O script produz YAML para revisão e não altera stacks do Portainer.
+
+Cada requisição HTTP integrada que chega ao middleware consome o token one-use. Quando `requestsPerMinute` está configurado, system, tenant e user são incrementados por requisição; chamadas rejeitadas também contam. O `DELETE /api/chat/stream/:id` de limpeza consome o token, mas é excluído das cotas. Assim `streamMessage` do SDK conta abertura SSE e POST da mensagem (duas cotas); o DELETE final não conta. Leituras de conversa/sugestões contam individualmente. Reconexão abre outro token e outra requisição. Execução de ferramentas acontece no processamento do POST e não acrescenta uma chamada Core separada. O teste de uso real das cotas depende de PostgreSQL descartável e está pendente com o daemon Docker indisponível.
+
+### Homologação futura
+
+Antes de criar a infraestrutura, disponibilize PostgreSQL descartável compatível com pgvector, secret `DATABASE_URL`, config Registry montado com leitura restrita, chaves v2 independentes para cada integração, API key do Host, NVIDIA API key apenas onde embeddings ou provider forem exercitados, e política de egress do serviço Registry/Core. Aplique migrations pelo entrypoint; inicialize a Global somente se não houver publicação ativa válida. Não reutilize bancos, tokens nem dados de produção em homologação.
+
+### Histórico de embeds legados
+
+Antes do escopo por Host, o token legado derivava `userId` como `embed:<tenant>:<subject>`. O caminho legado atual deriva SHA-256 da tupla `[knowledgeHostId, tenant, subject]`; o Registry usa `[integrationId, system, tenant, subject]`. Conversas e memórias persistem somente `user_id` e não guardam um vínculo histórico confiável ao Host. Portanto não há migração global segura usando o identificador antigo. Preserve os registros sem reatribuição; só uma recuperação manual por tenant é possível quando evidência histórica independente prova, sem ambiguidade, um único Host proprietário. Históricos ambíguos permanecem inacessíveis pelo novo ID, mas não são apagados nem expostos a outra integração.

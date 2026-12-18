@@ -99,3 +99,59 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
   writeFileSync(file, '[]');
   assert.equal(verify(issue()), undefined);
 });
+
+test('registry disabled private knowledge keeps authenticated host tools identity', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'registry-policy-'));
+  const file = join(dir, 'registry.json');
+  t.after(() => {
+    unlinkSync(file);
+    rmdirSync(dir);
+  });
+  const signing = randomBytes(32).toString('hex');
+  const api = randomBytes(32).toString('hex');
+  const env = {
+    HOST_ADAPTER: 'registry',
+    KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared',
+    OMNIA_REGISTRY_FILE: file,
+    OMNIA_SECRET_API: api,
+    OMNIA_SECRET_SIGN: signing,
+  };
+  const origin = 'https://host.test';
+  const row = {
+    id: 'integration',
+    system: 'sys',
+    tenant: 'tenant',
+    name: 'Test',
+    active: true,
+    version: '1.0.0',
+    origins: [origin],
+    baseUrl: origin,
+    apiKey: 'OMNIA_SECRET_API',
+    keys: [{ kid: 'v1', secret: 'OMNIA_SECRET_SIGN' }],
+    tools: ['read'],
+    maxTools: 2,
+    knowledgePolicy: 'disabled',
+  };
+  writeFileSync(file, JSON.stringify([row]));
+  const token = issueEmbedToken(
+    {
+      origin,
+      kid: 'v1',
+      subject: 'user',
+      session: 'session',
+      tenant: 'tenant',
+      system: 'sys',
+    },
+    signing,
+  );
+  const identity = verifyEmbedToken(token, env);
+  assert.equal(identity?.knowledgePolicy, 'disabled');
+  assert.equal(identity?.knowledgeHostId, undefined);
+  assert.equal(identity?.integrationId, 'integration');
+  assert.equal(identity?.hostAccount?.hostId, 'sys');
+  writeFileSync(
+    file,
+    JSON.stringify([{ ...row, knowledge: 'host_unexpected' }]),
+  );
+  assert.equal(verifyEmbedToken(token, env), undefined);
+});

@@ -9,6 +9,8 @@
     "version": "1.0.0",
     "origins": ["https://agendalec.aleczon.dpdns.org"],
     "knowledge": "host_agendalec",
+    "knowledgePolicy": "required",
+    "allowInternalNetwork": false,
     "baseUrl": "https://agendalec.aleczon.dpdns.org",
     "apiKey": "OMNIA_SECRET_AGENDA_API",
     "keys": [

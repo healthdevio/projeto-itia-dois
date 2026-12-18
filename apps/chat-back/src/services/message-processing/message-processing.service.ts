@@ -106,7 +106,10 @@ export async function resolverSnapshotKnowledge(
   const { resolveKnowledgeSnapshot } =
     await import('../../../../packages/knowledge/rag/publication-resolver.js');
   try {
-    return await resolveKnowledgeSnapshot({ authorizedHostId });
+    return await resolveKnowledgeSnapshot({
+      authorizedHostId,
+      privatePolicy: identity.knowledgePolicy,
+    });
   } catch (cause) {
     throw new AIError(
       'O snapshot de Knowledge autorizado não pôde ser validado; a chamada ao modelo foi bloqueada.',
@@ -355,6 +358,9 @@ export class MessageProcessingService {
       identity ?? { userId },
     );
     const { publications, mandatoryGuidance } = knowledgeSnapshot;
+    const hasPrivateKnowledge = publications.some(
+      (publication) => publication.scope === 'host',
+    );
 
     const orchestrator = await this.getOrchestrator();
     let aiResponse;
@@ -496,7 +502,8 @@ export class MessageProcessingService {
         signal?.aborted ||
         (error instanceof Error && error.name === 'AbortError') ||
         error instanceof AIError ||
-        hostCatalog !== undefined
+        hostCatalog !== undefined ||
+        hasPrivateKnowledge
       ) {
         throw error;
       }

@@ -28,6 +28,8 @@ export type RequestIdentity = {
 
   /** Host claim populated only by trusted authentication/authorization middleware. */
   knowledgeHostId?: string;
+  /** Private Knowledge policy populated by a verified Registry entry. */
+  knowledgePolicy?: 'required' | 'optional' | 'disabled';
 };
 
 /** Server-side request slot. It cannot be populated from JSON, query, or headers. */
