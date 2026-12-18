@@ -11,6 +11,7 @@
   },
   "files": [
     "dist",
+    "actions.sql",
     "README.md"
   ],
   "exports": {
@@ -23,6 +24,14 @@
       "types": "./dist/client/index.d.ts",
       "import": "./dist/client/index.js",
       "default": "./dist/client/index.js"
+    },
+    "./embed": {
+      "types": "./dist/embed.d.ts",
+      "import": "./dist/embed.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js"
     },
     "./host": {
       "types": "./dist/host/index.d.ts",
@@ -37,5 +46,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "typecheck:conformance": "tsc --noEmit -p tsconfig.conformance.json",
     "test": "npm run build && node --test test/*.test.mjs && npm run typecheck:conformance"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "~5.9.3"
   }
 }

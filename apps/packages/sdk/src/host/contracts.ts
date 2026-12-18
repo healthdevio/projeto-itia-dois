@@ -7,6 +7,8 @@ export interface HostPrincipal {
   host_id?: string;
   session_id?: string;
   tenant_id?: string;
+  integration_id?: string;
+  page?: string;
 }
 
 export type HostErrorCode =
