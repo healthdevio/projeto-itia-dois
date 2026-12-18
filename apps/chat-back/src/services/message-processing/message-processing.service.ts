@@ -391,12 +391,24 @@ export class MessageProcessingService {
         aiResponse.decision?.capability === 'tool' &&
         (!aiResponse.toolCall || !hostCatalog || !this.hostToolExecution)
       ) {
-        throw new AIError(
-          'Não foi possível planejar a consulta ao Host.',
-          undefined,
-          { code: 'tool_planning_failed', retryable: false },
-        );
+        if (identity?.integrationId) {
+          verifiedNotice =
+            'Não consegui validar a solicitação. Nenhuma operação foi enviada. Confira os dados e tente novamente.';
+        } else {
+          throw new AIError(
+            'Não foi possível planejar a consulta ao Host.',
+            undefined,
+            { code: 'tool_planning_failed', retryable: false },
+          );
+        }
       }
+      if (
+        identity?.integrationId &&
+        aiResponse.decision?.capability === 'clarification' &&
+        !aiResponse.toolCall
+      )
+        verifiedNotice =
+          'Não executei nenhuma operação. Confira as permissões e especifique o que deseja fazer.';
       if (aiResponse.toolCall && hostCatalog && this.hostToolExecution) {
         this.throwIfAborted(signal);
         const call = aiResponse.toolCall;

@@ -39,6 +39,13 @@ export function identifyUserNeed(
   };
 }
 
+const operations = [
+  /\b(crie|criar|cria|adicione|adicionar|cadastre|cadastrar|agende|agendar|marque|create|add)\b/,
+  /\b(atualize|atualizar|altere|alterar|edite|editar|renomeie|update|edit)\b/,
+  /\b(conclua|concluir|finalize|finalizar|complete|finish)\b/,
+  /\b(apague|exclua|remova|delete|remove)\b/,
+];
+
 /** Seleção determinística e conservadora; ações externas exigem planejamento explícito. */
 export function decideCapability(input: {
   need: UserNeed;
@@ -57,13 +64,32 @@ export function decideCapability(input: {
       .replace(/[\u0300-\u036f]/g, '')
       .toLocaleLowerCase();
   const normalizedGoal = normalize(input.need.goal);
+  const operation = operations.findIndex((pattern) =>
+    pattern.test(normalizedGoal),
+  );
   const asksForTool =
-    /\b(busque|pesquise|consulte|abra|envie|crie|atualize|apague|execute|explique|mostre|liste|quais|qual|como funciona|como faco|onde encontro)\b/i.test(
+    operation >= 0 ||
+    /\b(busque|pesquise|consulte|abra|envie|execute|explique|mostre|liste|quais|qual|tenho|minhas?|meus?|como funciona|como faco|onde encontro)\b/i.test(
       normalizedGoal,
     );
   if (asksForTool && input.tools.length) {
-    const terms = normalizedGoal.split(/\W+/).filter((term) => term.length > 3);
+    const terms = normalizedGoal
+      .split(/\W+/)
+      .filter(
+        (term) =>
+          term.length > 3 &&
+          !operations.some((pattern) => pattern.test(term)) &&
+          !/^(meus|minhas?|quais|qual|tenho|mostre|liste|consulte)$/.test(term),
+      );
     const match = input.tools
+      .filter((tool) => {
+        const verb = normalize(
+          tool.name.split(/[_.:-]/)[0] + ' ' + tool.description.split(/\s/)[0],
+        );
+        return (
+          operations.findIndex((pattern) => pattern.test(verb)) === operation
+        );
+      })
       .map((tool) => ({
         tool,
         score: terms.filter((term) =>
@@ -71,7 +97,11 @@ export function decideCapability(input: {
         ).length,
       }))
       .sort((a, b) => b.score - a.score)[0];
-    if (match && match.score > 0) {
+    if (
+      match &&
+      match.score > 0 &&
+      (operation < 0 || !/^como\b/.test(normalizedGoal))
+    ) {
       return {
         capability: 'tool',
         toolName: match.tool.name,
@@ -79,6 +109,17 @@ export function decideCapability(input: {
           'A intenção pede uma ação e há uma ferramenta compatível no catálogo.',
       };
     }
+  }
+  if (
+    input.tools.length &&
+    !/^como\b/.test(normalizedGoal) &&
+    (operation >= 0 ||
+      /\b(busque|pesquise|consulte|mostre|liste)\b/.test(normalizedGoal))
+  ) {
+    return {
+      capability: 'clarification',
+      reason: 'Operação sem ferramenta compatível.',
+    };
   }
   if (
     input.knowledgeAvailable &&

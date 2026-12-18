@@ -341,6 +341,9 @@ const crm = await host(
   'Empresa Sintética',
   'No CRM, use Clientes para cadastrar empresas e Oportunidades para acompanhar vendas.',
 );
+const realHost = process.argv.includes('--agendalec')
+  ? await import('./agendalec.mts')
+  : undefined;
 const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(CoreLifecycleService)
   .useValue({})
@@ -355,38 +358,44 @@ const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       new MessageProcessingService(
         ctx,
         {
-          orchestrator: {
-            async processar(input: Parameters<IAOrchestrator['processar']>[0]) {
-              if (input.pendingToolCall)
+          orchestrator:
+            realHost?.planner ??
+            ({
+              async processar(
+                input: Parameters<IAOrchestrator['processar']>[0],
+              ) {
+                if (input.pendingToolCall)
+                  return {
+                    toolInterpretations: [
+                      {
+                        toolCallId: input.pendingToolCall.id,
+                        status: input.toolResults![0].success
+                          ? 'success'
+                          : 'error',
+                      },
+                    ],
+                  };
+                const [name, ...args] = input.message.message
+                  .trim()
+                  .split(/\s+/);
+                if (!input.availableTools?.some((t) => t.name === name)) {
+                  const docs = await searchSimilarChunksByEmbedding({
+                    publications: input.knowledgeRequest!.publications,
+                    embedding,
+                  });
+                  assert.equal(docs.length, 1);
+                  return { knowledgeContext: docs[0].content };
+                }
                 return {
-                  toolInterpretations: [
-                    {
-                      toolCallId: input.pendingToolCall.id,
-                      status: input.toolResults![0].success
-                        ? 'success'
-                        : 'error',
-                    },
-                  ],
+                  toolCall: {
+                    id: input.message.message_id,
+                    tool_name: name,
+                    arguments: args.length ? { label: args.join(' ') } : {},
+                    context: { conversation_id: input.conversationId },
+                  },
                 };
-              const [name, ...args] = input.message.message.trim().split(/\s+/);
-              if (!input.availableTools?.some((t) => t.name === name)) {
-                const docs = await searchSimilarChunksByEmbedding({
-                  publications: input.knowledgeRequest!.publications,
-                  embedding,
-                });
-                assert.equal(docs.length, 1);
-                return { knowledgeContext: docs[0].content };
-              }
-              return {
-                toolCall: {
-                  id: input.message.message_id,
-                  tool_name: name,
-                  arguments: args.length ? { label: args.join(' ') } : {},
-                  context: { conversation_id: input.conversationId },
-                },
-              };
-            },
-          } as IAOrchestrator,
+              },
+            } as IAOrchestrator),
           aiProvider: {
             name: 'synthetic',
             describe: () => 'demo',
@@ -614,7 +623,13 @@ async function check() {
 }
 if (process.argv.includes('--check')) {
   try {
-    await check();
+    if (realHost) {
+      await realHost.checkAgenda(core, async (row) => {
+        await publish(String(row.knowledge), 'Guia local de homologação.');
+        entries.push(row);
+        writeFileSync(file, JSON.stringify(entries));
+      });
+    } else await check();
   } finally {
     await stop();
   }

@@ -12,6 +12,28 @@ import {
 } from '../../../../packages/omnia-ai/orchestration/resolution.js';
 
 void describe('fluxo de resolução da Omnia IA', () => {
+  void it('distingue consultas, criação, edição e operações indisponíveis', () => {
+    const tools = [
+      ['list_items', 'Lista itens pendentes'],
+      ['create_item', 'Crie um item pendente'],
+      ['update_item', 'Atualize o título do item'],
+    ].map(([name, description]) => ({
+      name,
+      description,
+      input_schema: { type: 'object' },
+    }));
+    const choose = (message: string) =>
+      decideCapability({
+        need: identifyUserNeed(message),
+        knowledgeAvailable: false,
+        tools,
+      });
+    assert.equal(choose('Quais meus itens pendentes?').toolName, 'list_items');
+    assert.equal(choose('Adicione um item').toolName, 'create_item');
+    assert.equal(choose('Altere o título do item').toolName, 'update_item');
+    assert.equal(choose('Apague um item').capability, 'clarification');
+    assert.equal(choose('Como criar um item?').toolName, undefined);
+  });
   void it('identifica mensagens dependentes do contexto e pede esclarecimento', () => {
     const need = identifyUserNeed('E isso? ', [
       { role: 'assistant', content: 'Confira o relatório.' },

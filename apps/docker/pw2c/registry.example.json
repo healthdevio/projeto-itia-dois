@@ -1,0 +1,34 @@
+[
+  {
+    "id": "agendalec_primary",
+    "system": "host_agendalec",
+    "tenant": "agendalec",
+    "name": "AgendaLec",
+    "active": true,
+    "version": "1.0.0",
+    "origins": ["https://agendalec.aleczon.dpdns.org"],
+    "knowledge": "host_agendalec",
+    "baseUrl": "https://agendalec.aleczon.dpdns.org",
+    "apiKey": "OMNIA_SECRET_AGENDA_API",
+    "keys": [
+      {
+        "kid": "v1",
+        "secret": "OMNIA_SECRET_AGENDA_SIGN"
+      }
+    ],
+    "tools": [
+      "list_calendar_events",
+      "list_pending_tasks",
+      "list_routine_rules",
+      "list_upcoming",
+      "search_records",
+      "create_task",
+      "create_event",
+      "update_task",
+      "update_event",
+      "complete_task",
+      "update_routine"
+    ],
+    "maxTools": 11
+  }
+]
