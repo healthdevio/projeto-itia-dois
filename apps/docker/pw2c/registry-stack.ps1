@@ -15,8 +15,10 @@ $services = @'
       KNOWLEDGE_HOST_DEPLOYMENT_MODE: shared
       NVIDIA_TOOL_CALLING_ENABLED: '1'
       OMNIA_REGISTRY_FILE: /run/omnia/registry.json
-      OMNIA_SECRET_AGENDA_SIGN: '${REGISTRY_AGENDA_SIGN:?defina REGISTRY_AGENDA_SIGN}'
-      OMNIA_SECRET_AGENDA_API: '${REGISTRY_AGENDA_API:?defina REGISTRY_AGENDA_API}'
+      OMNIA_REGISTRY_CREDENTIALS_FILE: /run/secrets/omnia_registry_credentials.json
+    secrets:
+      - source: omnia_registry_credentials_v1
+        target: omnia_registry_credentials.json
     configs:
       - source: omnia_hosts_v1
         target: /run/omnia/registry.json
@@ -27,6 +29,10 @@ $services = @'
         target: /etc/nginx/omnia-registry.map
 '@
 $configs = @'
+secrets:
+  omnia_registry_credentials_v1:
+    external: true
+
 configs:
   omnia_hosts_v1:
     external: true
