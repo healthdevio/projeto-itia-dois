@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { parseEnv } from 'node:util';
 import { describe, it } from 'node:test';
 
 import { DEFAULT_CHAT_CONFIG } from '../../../../src/models/chat-config.js';
@@ -138,17 +136,14 @@ void describe('provider nvidia', () => {
         );
       },
     );
-    const example = parseEnv(
-      await readFile(
-        new URL(
-          '../../../../../docker/pw2c/nvidia.env.example',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
-    );
-    const provider = createNvidiaProviderImpl({
-      ...example,
+    // Mesmo orçamento sintético do exemplo versionado, sem ler arquivos de deploy.
+    const provider = createNvidiaProvider({
+      NVIDIA_MAX_TOKENS: '4000',
+      NVIDIA_CONTEXT_WINDOW_TOKENS: '65536',
+      NVIDIA_MAX_INPUT_TOKENS: '61440',
+      NVIDIA_MAX_OUTPUT_TOKENS: '4096',
+      NVIDIA_CHAT_TEMPLATE_OVERHEAD_TOKENS: '256',
+      NVIDIA_CHAT_TEMPLATE_OVERHEAD_PER_MESSAGE_TOKENS: '64',
       NVIDIA_API_KEY: 'test-key',
       AI_NO_SUGGESTIONS: '1',
     });
