@@ -147,6 +147,9 @@ test('registry resolves any host credential from the mounted secret bundle', (t)
   );
   assert.equal(verifyEmbedToken(token, env)?.knowledgeHostId, 'host_pombo');
 
-  writeFileSync(credentialsFile, JSON.stringify({ OMNIA_SECRET_POMBO_API: apiKey }));
+  writeFileSync(
+    credentialsFile,
+    JSON.stringify({ OMNIA_SECRET_POMBO_API: apiKey }),
+  );
   assert.equal(verifyEmbedToken(token, env), undefined);
 });

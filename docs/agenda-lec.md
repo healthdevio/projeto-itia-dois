@@ -38,13 +38,13 @@ O catálogo contém apenas a interseção de ferramentas registradas e autorizad
 6. No AgendaLec siga `docs/omnia.md`. Aplique a migration e os grants antes de ativar a API v2. Use uma origem piloto restrita, cadastrada de forma exata no registro, para limitar também as leituras. Com v2 ligado as leituras ficam disponíveis a todas as sessões elegíveis naquela origem.
 7. Após autorização de publicação, confirme saúde individual do registry dentro da rede, revisões de core e web e conectividade HTTPS do registry até o AgendaLec. O health público continua apontando para o Core público. Valide certificados, DNS e ausência de redirecionamentos ou desafios HTML. Um POST JSON sem credencial a context deve ser recusado. A prova positiva exige uma sessão autorizada e o ciclo real de ferramenta.
 
-| Portainer do Omnia na stack gerada | Ambiente do serviço registry                                                         | API AgendaLec                                          |
-| ---------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| secret externo `omnia_registry_credentials_v1` | chave `OMNIA_SECRET_*` referenciada no registro, carregada do arquivo secreto JSON | OMNIA_GATEWAY_KEY |
-| definido pelo gerador              | `OMNIA_REGISTRY_CREDENTIALS_FILE=/run/secrets/omnia_registry_credentials.json`        | OMNIA_HOST_KEY |
-| definido pelo gerador              | HOST_ADAPTER=registry, HOST_CONTEXT_ENABLED=1, KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared | OMNIA_SHARED_EMBED=v2                                  |
-| definido pelo gerador              | NVIDIA_TOOL_CALLING_ENABLED=1, OMNIA_REGISTRY_FILE=/run/omnia/registry.json          | BETTER_AUTH_URL=https://agendalec.aleczon.dpdns.org    |
-| cadastro de ferramentas            | tools e maxTools no registro                                                         | OMNIA_WRITE_USERS vazio ou UUIDs separados por vírgula |
+| Portainer do Omnia na stack gerada             | Ambiente do serviço registry                                                         | API AgendaLec                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| secret externo `omnia_registry_credentials_v1` | chave `OMNIA_SECRET_*` referenciada no registro, carregada do arquivo secreto JSON   | OMNIA_GATEWAY_KEY                                      |
+| definido pelo gerador                          | `OMNIA_REGISTRY_CREDENTIALS_FILE=/run/secrets/omnia_registry_credentials.json`       | OMNIA_HOST_KEY                                         |
+| definido pelo gerador                          | HOST_ADAPTER=registry, HOST_CONTEXT_ENABLED=1, KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared | OMNIA_SHARED_EMBED=v2                                  |
+| definido pelo gerador                          | NVIDIA_TOOL_CALLING_ENABLED=1, OMNIA_REGISTRY_FILE=/run/omnia/registry.json          | BETTER_AUTH_URL=https://agendalec.aleczon.dpdns.org    |
+| cadastro de ferramentas                        | tools e maxTools no registro                                                         | OMNIA_WRITE_USERS vazio ou UUIDs separados por vírgula |
 
 Use segredos aleatórios distintos de 32 bytes em hex. Preserve SESSION_SECRET, DATABASE_URL, AI_PROVIDER=nvidia, NVIDIA_API_KEY, modelo e orçamentos válidos. Verifique suporte a tool_calls em streaming. Os padrões são HOST_CONTEXT_TIMEOUT_MS e HOST_EXECUTION_TIMEOUT_MS de 5000, HOST_CONTEXT_MAX_BYTES de 32768, HOST_CONTEXT_MAX_TOOLS de 50 e HOST_EXECUTION_MAX_OUTPUT_BYTES de 16384. O modo HTTP estático usa HOST_HTTP_BASE_URL e HOST_HTTP_API_KEY. No registry a URL HTTPS e a referência da chave vêm do registro. Não habilite o gateway estático. O Nginx mantém buffering desligado no SSE. As chamadas do iframe e do pai são de mesma origem em seus respectivos documentos. Não amplie CORS.
 

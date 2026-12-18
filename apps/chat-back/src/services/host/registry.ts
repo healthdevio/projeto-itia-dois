@@ -18,7 +18,11 @@ const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const ref = z.string().regex(/^OMNIA_SECRET_[A-Z0-9_]+$/);
 const credentialBundleSchema = z.record(
   ref,
-  z.string().min(32).max(4096).refine((value) => value === value.trim()),
+  z
+    .string()
+    .min(32)
+    .max(4096)
+    .refine((value) => value === value.trim()),
 );
 const entry = z
   .object({
@@ -73,9 +77,7 @@ function denied(): never {
 function loadCredentialBundle(env: NodeJS.ProcessEnv) {
   const path = env.OMNIA_REGISTRY_CREDENTIALS_FILE?.trim();
   if (!path) return undefined;
-  return credentialBundleSchema.parse(
-    JSON.parse(readFileSync(path, 'utf8')),
-  );
+  return credentialBundleSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
 }
 function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
   if (
