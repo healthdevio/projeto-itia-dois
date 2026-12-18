@@ -90,7 +90,13 @@ export class HostContextService {
 /** Converte a identidade verificada pelo Core para o principal do contrato. */
 export function toHostPrincipal(identity: RequestIdentity): HostPrincipal {
   return {
-    user_id: identity.userId,
+    user_id: identity.hostAccount?.subject ?? identity.userId,
+    ...(identity.hostAccount
+      ? {
+          host_id: identity.hostAccount.hostId,
+          session_id: identity.hostAccount.sessionId,
+        }
+      : {}),
     ...(identity.tenantId ? { tenant_id: identity.tenantId } : {}),
   };
 }

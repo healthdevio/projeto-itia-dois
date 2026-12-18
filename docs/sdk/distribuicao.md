@@ -1,6 +1,8 @@
 # Distribuição do widget e piloto futuro
 
-**Proposta para avaliação.** O artefato testado foi o SDK 0.0.1. AgendaLec, publicação em registry e implementação do pacote visual estão fora da entrega.
+**Proposta para avaliação.** O artefato testado foi o SDK 0.0.1. O [ensaio do AgendaLec](../validacao-host.md) usa a tag existente. O pacote visual e a publicação em registry permanecem futuros.
+
+O tipo `HostPrincipal` do SDK e do Core admite `host_id` e `session_id` opcionais para a conta autenticada. Mantenha o contrato de servidor fora das props do React. O componente precisa apenas da URL do proxy e de um transporte com cookies, cancelamento e correlação SSE. Nunca distribua as chaves do gateway ou do adaptador no bundle.
 
 ```mermaid
 flowchart LR

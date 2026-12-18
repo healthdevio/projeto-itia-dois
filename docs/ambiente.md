@@ -62,22 +62,23 @@ Substitua P por NVIDIA ou OPENAI em cada linha. Os limites verificados são exig
 
 ## Host e operação
 
-| Nome                                                          | Comportamento                                                                                                               |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| HOST_CONTEXT_ENABLED, HOST_ADAPTER                            | Leitura com 1. Adaptador none por padrão, unconfigured equivalente ou http. Ativo sem adaptador falha.                      |
-| HOST_HTTP_BASE_URL, HOST_HTTP_API_KEY                         | http exige URL absoluta e bearer **secreto**, mínimo 32 caracteres em produção. Use somente origem, caminhos são absolutos. |
-| HOST_HTTP_ALLOW_INSECURE                                      | Desligado. 1 permite HTTP remoto fora de produção. Evite.                                                                   |
-| HOST_HTTP_MAX_RESPONSE_BYTES                                  | 32768 no transporte, separado da validação lógica                                                                           |
-| HOST_CONTEXT_TIMEOUT_MS, HOST_EXECUTION_TIMEOUT_MS            | 5000 cada. Limites do Host são inteiros positivos.                                                                          |
-| HOST_CONTEXT_MAX_BYTES, HOST_EXECUTION_MAX_OUTPUT_BYTES       | 32768 de contexto e 16384 de resultado                                                                                      |
-| HOST_CONTEXT_MAX_TOOLS, HOST_CONTEXT_MAX_PERMISSIONS          | 50 ferramentas, 100 permissões                                                                                              |
-| HOST_CONTEXT_MAX_TOOL_NAME, HOST_CONTEXT_MAX_STRING           | 256 e 4000 caracteres                                                                                                       |
-| HOST_REFERENCE_BIND, HOST_REFERENCE_PORT                      | Demo local em 127.0.0.1 e 4319                                                                                              |
-| HOST_REFERENCE_API_KEY, HOST_REFERENCE_ADMIN_USER_ID          | Bearer **secreto** igual ao Core. UUID opcional com perfil admin, demais comuns.                                            |
-| POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD                 | Swarm usa omnia, omnia_user e senha **secreta** obrigatória. Compose fixa nome e usuário.                                   |
-| OMNIA_CORE_IMAGE, OMNIA_WEB_IMAGE, OMNIA_WEB_PORT             | Referências de imagem do registry PW2C com latest por padrão, porta publicada 8080. Prefira SHA.                            |
-| PW2C_REGISTRY_USERNAME, PW2C_REGISTRY_PASSWORD                | Secrets de login do CD para publicação.                                                                                     |
-| DEPLOY_ENABLED, PORTAINER_WEBHOOK_CORE, PORTAINER_WEBHOOK_WEB | Variável GitHub true habilita deploy com URLs **secretas** dos dois serviços.                                               |
+| Nome                                                          | Comportamento                                                                                                                                                           |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HOST_CONTEXT_ENABLED, HOST_ADAPTER                            | Leitura com 1. Adaptador none por padrão, unconfigured equivalente ou http. Ativo sem adaptador falha.                                                                  |
+| HOST_GATEWAY_ID, HOST_GATEWAY_KEY                             | Par opcional. Ativa [acesso exclusivo do backend Host](backend/HostIntegration.md#identidade-e-confiança). Chave secreta própria de 32 a 256 caracteres ASCII visíveis. |
+| HOST_HTTP_BASE_URL, HOST_HTTP_API_KEY                         | http exige URL absoluta e bearer **secreto**, mínimo 32 caracteres em produção. Use somente origem, caminhos são absolutos.                                             |
+| HOST_HTTP_ALLOW_INSECURE                                      | Desligado. 1 permite HTTP remoto fora de produção. Evite.                                                                                                               |
+| HOST_HTTP_MAX_RESPONSE_BYTES                                  | 32768 no transporte, separado da validação lógica                                                                                                                       |
+| HOST_CONTEXT_TIMEOUT_MS, HOST_EXECUTION_TIMEOUT_MS            | 5000 cada. Limites do Host são inteiros positivos.                                                                                                                      |
+| HOST_CONTEXT_MAX_BYTES, HOST_EXECUTION_MAX_OUTPUT_BYTES       | 32768 de contexto e 16384 de resultado                                                                                                                                  |
+| HOST_CONTEXT_MAX_TOOLS, HOST_CONTEXT_MAX_PERMISSIONS          | 50 ferramentas, 100 permissões                                                                                                                                          |
+| HOST_CONTEXT_MAX_TOOL_NAME, HOST_CONTEXT_MAX_STRING           | 256 e 4000 caracteres                                                                                                                                                   |
+| HOST_REFERENCE_BIND, HOST_REFERENCE_PORT                      | Demo local em 127.0.0.1 e 4319                                                                                                                                          |
+| HOST_REFERENCE_API_KEY, HOST_REFERENCE_ADMIN_USER_ID          | Bearer **secreto** igual ao Core. UUID opcional com perfil admin, demais comuns.                                                                                        |
+| POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD                 | Swarm usa omnia, omnia_user e senha **secreta** obrigatória. Compose fixa nome e usuário.                                                                               |
+| OMNIA_CORE_IMAGE, OMNIA_WEB_IMAGE, OMNIA_WEB_PORT             | Referências de imagem do registry PW2C com latest por padrão, porta publicada 8080. Prefira SHA.                                                                        |
+| PW2C_REGISTRY_USERNAME, PW2C_REGISTRY_PASSWORD                | Secrets de login do CD para publicação.                                                                                                                                 |
+| DEPLOY_ENABLED, PORTAINER_WEBHOOK_CORE, PORTAINER_WEBHOOK_WEB | Variável GitHub true habilita deploy com URLs **secretas** dos dois serviços.                                                                                           |
 
 O [backup](../apps/docker/backup-postgres.sh) exige BACKUP_DIR externo montado e AGE_RECIPIENT público. POSTGRES_SERVICE assume omnia_postgres e deve refletir o serviço real. RETENTION_DAYS assume 30. A rotina remove cópias antigas, portanto confira retenção e destino antes de operar. Guarde a chave privada age separadamente.
 

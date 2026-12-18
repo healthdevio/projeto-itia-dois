@@ -559,6 +559,7 @@ export function createRestChatDataSource(
               `${baseUrl}/api/chat/stream/${encodeURIComponent(connectionId)}`,
               {
                 method: 'DELETE',
+                credentials: 'include',
                 headers: { 'X-Request-Id': request.request_id },
                 signal: cleanupController.signal,
               },

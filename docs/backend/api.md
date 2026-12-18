@@ -1,5 +1,7 @@
 # Contrato HTTP do Core
 
+Os exemplos com cookie usam o modo padrão. No [modo gateway](HostIntegration.md#gateway-autenticado), chamadas de chat sem credencial e identidade válidas recebem 401. O navegador usa a sessão do Host e acessa o proxy do próprio Host. Preserve `X-Request-Id` no GET e POST SSE e envie credenciais também no DELETE.
+
 Escopo da revisão em 17/12/2026. Compare [controllers](../../apps/chat-back/src/controllers), [modelos Zod](../../apps/chat-back/src/models), [DTOs](../../apps/chat-back/src/openapi/api-docs.dto.ts) e `GET /api/docs-json`. Swagger UI em `/api/docs`. Treze operações em onze caminhos no documento gerado. A tabela indica os status declarados. Falhas de transporte, proxy e parsing podem ocorrer antes do controller.
 
 | Método e caminho                             | HTTP                         | Dados                                                             |

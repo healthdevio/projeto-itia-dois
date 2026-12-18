@@ -137,6 +137,8 @@ export class HostToolExecutionService {
       return failure('UNAUTHORIZED', 'forbidden', 'scope', false, false);
     }
 
+    if (signal?.aborted)
+      return failure('EXECUTION_ERROR', 'unknown', 'host', false, false);
     const key = JSON.stringify([
       identity.userId,
       identity.tenantId ?? null,
@@ -167,6 +169,7 @@ export class HostToolExecutionService {
       let hostCalled = false;
 
       const executor: ToolExecutor<HostToolOutput> = async () => {
+        combined.throwIfAborted();
         hostCalled = true;
         try {
           const pending = this.host.executeTool({
@@ -224,7 +227,7 @@ export class HostToolExecutionService {
           'EXECUTION_ERROR',
           code,
           'host',
-          code === 'timeout' || Boolean(signal?.aborted),
+          hostCalled && (code === 'timeout' || Boolean(signal?.aborted)),
           hostCalled,
         );
       }
@@ -274,6 +277,12 @@ export class HostToolExecutionService {
     const matches =
       catalog.identity?.userId === command.identity.userId &&
       catalog.identity?.tenantId === command.identity.tenantId &&
+      catalog.identity?.hostAccount?.hostId ===
+        command.identity.hostAccount?.hostId &&
+      catalog.identity?.hostAccount?.subject ===
+        command.identity.hostAccount?.subject &&
+      catalog.identity?.hostAccount?.sessionId ===
+        command.identity.hostAccount?.sessionId &&
       catalog.conversationId === command.conversationId;
 
     return matches

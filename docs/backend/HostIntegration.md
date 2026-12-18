@@ -34,12 +34,20 @@ Nenhuma das duas operações resolve com sucesso vazio para representar falha.
 
 ## Identidade e confiança
 
-O middleware do Core deriva `user_id` de um cookie individual assinado (`omnia_sid`)
+No modo padrão, o middleware do Core deriva `user_id` de um cookie individual assinado (`omnia_sid`)
 e o anexa à requisição como identidade verificada; valores enviados em JSON,
 query ou headers não definem essa identidade. A sessão é pseudônima e não
 representa autenticação de conta. O Core não recebe `tenant_id` nem claims de
 Host pelo cookie. O Host deve validar o principal, suas permissões e o escopo
 em toda consulta e execução; identidade de sessão, por si só, não concede grants.
+
+### Gateway autenticado
+
+Configure uma instância privada do Core por emissor com `HOST_GATEWAY_ID` e `HOST_GATEWAY_KEY`. Nesse modo, as rotas do chat exigem Bearer do servidor Host e os cabeçalhos `X-Omnia-Subject` e `X-Omnia-Session`. `X-Omnia-Tenant` é opcional. Cada valor aceita de 1 a 128 caracteres alfanuméricos ASCII, hífen ou sublinhado. O emissor deriva da configuração. A chave deve ser aleatória e exclusiva. Use transporte privado autenticado com TLS fora de loopback.
+
+O backend do Host valida o login e constrói os cabeçalhos do zero. O Core particiona conversas, memória e canais por SHA-256 da tupla emissor, tenant, conta e sessão. Novo login abre outro histórico. O adaptador envia `principal.user_id` da conta, `host_id`, `session_id` não secreto e, se aplicável, `tenant_id`. O token do Better Auth fica no Host. As credenciais de retorno em `HOST_HTTP_API_KEY` são independentes. O catálogo autorizado vem do Host a cada turno e o próprio Host revalida a sessão, a permissão e o recurso na execução. Esse vínculo não concede acesso às publicações privadas do Knowledge.
+
+No AgendaLec local, o servidor usa Better Auth, `agenda_active()` e políticas PostgreSQL por proprietário. Recusa tenant. As ferramentas leem eventos de hoje ou amanhã, tarefas pendentes ou em andamento e regras ativas de rotina. Não projetam recorrências. Veja os resultados na [validação](../validacao-host.md).
 
 ## Carregamento de contexto e ferramentas
 
@@ -344,7 +352,7 @@ o protocolo de chamadas.
 
 ### Evidências e limites
 
-A [matriz de validação](../validacao-host.md) distingue chamadas reais, testes controlados e pendências da Host [05]. A demonstração usa dados sintéticos e identidade de sessão. Autenticação de contas e vínculo confiável com tenant continuam pendentes.
+A [matriz de validação](../validacao-host.md) distingue chamadas reais, testes controlados e pendências da Host [05]. O exemplo de referência usa sessões pseudônimas. O ensaio AgendaLec usa contas de teste autenticadas. A homologação com múltiplos tenants permanece pendente.
 
 - [NVIDIA Nemotron 3.5 Lightning Tool Calling](https://docs.nvidia.com/nim/large-language-models/2.0.10/get-started/advanced/get-started-nemotron-3.5-lightning)
 - [NVIDIA NIM Tool Calling Guide](https://docs.nvidia.com/nim/large-language-models/advanced-use-cases/tool-calling-and-mcp)

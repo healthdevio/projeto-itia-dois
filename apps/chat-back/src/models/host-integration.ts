@@ -12,12 +12,15 @@ import type { ToolCall } from './tool-call.js';
 export const HOST_INTEGRATION_CONTRACT_VERSION = '1.0.0';
 
 /**
- * Identidade temporária atribuída pelo Core enquanto a autenticação está desativada.
+ * Sessão pseudônima ou conta atestada pelo gateway autenticado do Host.
  *
  * Nunca é construída pelo navegador, pelo corpo da requisição ou pela IA.
  */
 export interface HostPrincipal {
   user_id: string;
+  /** Only for a server-authenticated account. Never a cookie or token. */
+  host_id?: string;
+  session_id?: string;
   tenant_id?: string;
 }
 

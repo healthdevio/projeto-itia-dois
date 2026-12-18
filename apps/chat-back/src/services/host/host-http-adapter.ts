@@ -113,7 +113,7 @@ export function createHttpHostIntegration(
       }
       throw new HostIntegrationError(
         'host_unavailable',
-        'NÃ£o foi possÃ­vel comunicar com o Host configurado.',
+        'Não foi possível comunicar com o Host configurado.',
         { cause },
       );
     }
@@ -122,7 +122,7 @@ export function createHttpHostIntegration(
       await cancelBody(response);
       throw new HostIntegrationError(
         statusCode(response.status),
-        'O Host recusou ou nÃ£o concluiu a operaÃ§Ã£o solicitada.',
+        'O Host recusou ou não concluiu a operação solicitada.',
       );
     }
     return readBoundedJson(response, config.maxResponseBytes);
@@ -222,7 +222,7 @@ async function readBoundedJson(
   } catch (cause) {
     throw new HostIntegrationError(
       'unknown',
-      'O Host retornou JSON invÃ¡lido.',
+      'O Host retornou JSON inválido.',
       { cause },
     );
   }

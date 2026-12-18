@@ -1,6 +1,41 @@
 # Relatório de engenharia — Host, SDK e IA
 
-Revisão local de 17/12/2026. Resultado parcial para Host [05]. A evidência demonstra integração com o serviço de referência. Não houve homologação em sistema de terceiros, publicação de pacote ou verificação do ambiente produtivo.
+## Resultado da continuação em 17/12/2026
+
+A Host [05] foi validada localmente para o critério de retorno correlacionado do resultado à IA identificado no repositório. A validação no AgendaLec é independente. Ela cobre três consultas de leitura com contas de teste. O aceite externo e a operação em produção não foram avaliados.
+
+Branch `feat/host-05-trusted-identity` sobre `8ae42a44`. AgendaLec em `feat/omnia-readonly-host` sobre `8fb6807`. PostgreSQL temporário do Core em 55439 com migrations e Knowledge publicado. AgendaLec em 55440 com migrations Prisma e usuário de runtime sujeito a RLS. Nenhuma alteração na base de uso diário. Provider NVIDIA real `nvidia/nemotron-3.5-lightning-30b-a3b`. O executor temporário observou cópias das respostas HTTP e a presença do ID na segunda geração. Os valores a seguir são os dez primeiros caracteres hexadecimais de SHA-256 do ID original.
+
+| Transporte              | Ferramenta           | ID observado na NVIDIA e no Host | Resposta observada                                     |
+| ----------------------- | -------------------- | -------------------------------- | ------------------------------------------------------ |
+| Referência REST         | get_report           | `c2f03f97e8`                     | R-42, Relatório de atividade, available                |
+| Referência SSE          | list_admin_reports   | `89e65a5174`                     | A-01 Auditoria de acessos e A-02 Resumo administrativo |
+| AgendaLec SSE, conta A  | list_calendar_events | `ff73b98433`                     | Reunião Aurora em 18/12/2026 das 09:30 às 10:15        |
+| AgendaLec REST, conta B | list_calendar_events | `54b7c0a155`                     | Encontro Boreal das 09:30 às 10:15                     |
+| AgendaLec SSE, conta A  | list_pending_tasks   | `42fefe4df2`                     | Revisar Orion, pendente para 18/12/2026                |
+| AgendaLec SSE, conta A  | list_routine_rules   | `2d7b3ddf62`                     | Leitura Zenite, segunda e quarta das 08:00 às 08:30    |
+
+Em cada linha houve `finish_reason=tool_calls`, uma execução HTTP 200 e uma geração final com `tool_call_id` correspondente. O Core exige uma interpretação única compatível com o resultado antes da geração. O teste de divergência verifica que o provider final não é chamado. REST devolveu 200. SSE abriu com 200, aceitou a mensagem com 202 e completou com deltas. A sessão alheia recebeu 403. O proxy trata a limpeza de um canal já fechado como 204. Os executores de referência e widget concluíram com saída zero nas medições tabeladas.
+
+O ensaio no Chrome via Playwright usou a tag existente com origem local do Vite. Duas contas Better Auth foram criadas pela API de teste. Após gravar eventos distintos pela API do AgendaLec, a pergunta “Omnia, quais são meus compromissos de amanhã?” produziu `day=tomorrow`. A conta A exibiu seu evento no iframe. A conta B recebeu apenas seu evento. A ampliação para tarefas e regras ocorreu depois desta prova. As três consultas foram repetidas no widget da conta A. O guia `docs/omnia.md` e o teste `server/test/omnia.integration.js` ficam no repositório AgendaLec.
+
+Uma repetição com bancos novos às 20h05 de 17/12/2026 confirmou no PostgreSQL do Core quatro respostas do assistente em duas conversas. A consulta agrupou `messages.content` por `conversation_id` e encontrou zero conversas com os dois títulos Aurora e Boreal. Os hashes da rodada foram `d03ee21823` e `9225b27a8b` para os calendários A e B, `da6acb82e4` para tarefas e `b51bd65893` para rotina. O executor concluiu com código 0.
+
+### Falhas e limites observados
+
+- Em rodadas iniciais, o modelo respondeu `stop` sem proposta e o fluxo textual inventou relatórios. Forçar a função também produziu argumentos indevidos em ferramenta sem parâmetros. O planejador final usa `auto`, esquema explícito e temperatura zero na NVIDIA. Quando a decisão exige ferramenta e falta uma proposta válida, o turno falha. A escolha de intenção continua heurística e a fidelidade em pedidos inéditos permanece um risco.
+- A pergunta “Quem é você?” recebeu “Sou a IA do Omnia” em primeira pessoa em várias rodadas. Isso comprova os casos observados, sem garantia geral.
+- No Core real com endpoint HTTP de contexto deliberadamente lento, o prazo de 650 ms produziu 504. O cancelamento retornou AbortError no cliente e encerrou a conexão com o Host. Duas solicitações, duas conexões fechadas. Com o endpoint desligado houve 502. O timeout durante execução foi coberto por adaptador controlado.
+- O acesso direto ao chat privado, ao proxy sem sessão e ao callback sem credencial retornou 401. O teste AgendaLec confirmou 403 para sessão revogada, conta divergente, emissor inválido, tenant, argumento adicional e operação de escrita. O teste usou o banco real.
+- A API local permite até 20 itens por consulta. A rotina lista regras ativas. Não houve expansão de recorrências, teste multitenant ou avaliação de cookies entre sites distintos. Validar isolamento da origem do iframe, retenção de dados, TLS e perfis de acesso antes de disponibilizar o serviço fora de loopback.
+
+### Verificações da continuação
+
+Core com build e typecheck aprovados, lint com avisos e 359 testes aprovados com `--test-force-exit`. Os dois condicionais foram executados separadamente e passaram com PostgreSQL real e Knowledge isolado. Nest E2E 1/1, widget 49/49 e SDK 23/23 com conformidade TypeScript. AgendaLec com TypeScript e teste de integração de sessão aprovados. As provas NVIDIA e de navegador foram manuais com executores temporários.
+
+## Registro histórico da auditoria anterior
+
+Os resultados e pendências abaixo descrevem a etapa anterior à implementação do gateway e à prova no AgendaLec. Para o estado atual, consulte a tabela acima.
 
 ## Ambiente e escopo
 

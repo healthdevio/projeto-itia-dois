@@ -240,7 +240,10 @@ export class MessageProcessingService {
     onStarted?: OnStarted,
     identity?: RequestIdentity,
   ): Promise<MessageProcessingResult> {
-    if (identity && identity.userId !== userId) {
+    if (
+      identity &&
+      (identity.userId !== userId || identity.tenantId !== tenant)
+    ) {
       throw new AIError(
         'A identidade confiável não corresponde ao usuário do processamento.',
         undefined,
@@ -352,7 +355,7 @@ export class MessageProcessingService {
 
     const orchestrator = await this.getOrchestrator();
     let aiResponse;
-    let toolResultTransportAttempted = false;
+
     let toolResultsForProvider: ToolResult[] | undefined;
     try {
       aiResponse = await orchestrator.processar({
@@ -383,8 +386,20 @@ export class MessageProcessingService {
         tenantId: tenant,
         signal,
       });
+      if (
+        aiResponse.decision?.capability === 'tool' &&
+        (!aiResponse.toolCall || !hostCatalog || !this.hostToolExecution)
+      ) {
+        throw new AIError(
+          'Não foi possível planejar a consulta ao Host.',
+          undefined,
+          { code: 'tool_planning_failed', retryable: false },
+        );
+      }
       if (aiResponse.toolCall && hostCatalog && this.hostToolExecution) {
+        this.throwIfAborted(signal);
         const call = aiResponse.toolCall;
+
         const execution = await this.hostToolExecution.executeToolCall({
           identity: hostIdentity,
           conversationId: conversation.id,
@@ -402,8 +417,7 @@ export class MessageProcessingService {
                 message: 'A ferramenta não pôde ser executada.',
               },
             };
-        toolResultsForProvider = [toolResult];
-        toolResultTransportAttempted = true;
+        this.throwIfAborted(signal);
         aiResponse = await orchestrator.processar({
           historyIds,
           config: chatConfig,
@@ -427,13 +441,31 @@ export class MessageProcessingService {
           tenantId: tenant,
           signal,
         });
+        const interpretations = aiResponse.toolInterpretations;
+        const interpretation = interpretations?.[0];
+        if (
+          interpretations?.length !== 1 ||
+          !interpretation ||
+          interpretation.toolCallId !== call.id ||
+          aiResponse.toolCall ||
+          (toolResult.success
+            ? !['success', 'empty'].includes(interpretation.status)
+            : interpretation.status !== 'error')
+        ) {
+          throw new AIError(
+            'Resultado de ferramenta sem interpretação correlacionada.',
+            undefined,
+            { code: 'invalid_tool_result', retryable: false },
+          );
+        }
+        toolResultsForProvider = [toolResult];
       }
     } catch (error) {
       if (
         signal?.aborted ||
         (error instanceof Error && error.name === 'AbortError') ||
         error instanceof AIError ||
-        toolResultTransportAttempted
+        hostCatalog !== undefined
       ) {
         throw error;
       }
@@ -461,6 +493,7 @@ export class MessageProcessingService {
       tool_results: toolResultsForProvider,
     };
 
+    this.throwIfAborted(signal);
     const provedorResposta = await sendToAI(
       {
         message,
@@ -473,6 +506,7 @@ export class MessageProcessingService {
       this.aiProvider,
     );
 
+    this.throwIfAborted(signal);
     const aiMessage: Message = {
       message_id: `${message.message_id}-ai`,
       message: provedorResposta.response,
@@ -489,7 +523,7 @@ export class MessageProcessingService {
     await setConvState(userId, 'success');
 
     // I.A [11] — Avaliar memória permanente sem bloquear o retorno HTTP/SSE.
-    if (!TRIVIAL_MEMORY_PATTERN.test(request.message.trim())) {
+    if (!hostContext && !TRIVIAL_MEMORY_PATTERN.test(request.message.trim())) {
       void avaliarEAtualizarMemoria(
         userId,
         request.message,
