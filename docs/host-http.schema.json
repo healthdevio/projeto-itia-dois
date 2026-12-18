@@ -1,0 +1,222 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Omnia registry HTTP 1.0.0",
+  "definitions": {
+    "principal": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "host_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "integration_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "page": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "required": [
+        "user_id",
+        "session_id",
+        "host_id",
+        "integration_id",
+        "tenant_id"
+      ],
+      "additionalProperties": false
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_schema": {
+          "type": "object"
+        },
+        "required_permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "input_schema",
+        "required_permissions"
+      ],
+      "additionalProperties": false
+    },
+    "contextRequest": {
+      "type": "object",
+      "properties": {
+        "principal": {
+          "$ref": "#/definitions/principal"
+        },
+        "conversation_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["principal", "conversation_id"],
+      "additionalProperties": false
+    },
+    "contextResponse": {
+      "type": "object",
+      "properties": {
+        "chat_context": {
+          "type": "object",
+          "properties": {
+            "permissions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "current_page": {
+              "type": "string",
+              "minLength": 1
+            },
+            "system_context": {
+              "type": "string"
+            },
+            "user": {
+              "type": "object"
+            },
+            "profile": {
+              "type": "object"
+            },
+            "session": {
+              "type": "object"
+            },
+            "preferences": {
+              "type": "object"
+            }
+          },
+          "required": ["permissions"],
+          "additionalProperties": false
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/tool"
+          }
+        }
+      },
+      "required": ["chat_context", "tools"],
+      "additionalProperties": false
+    },
+    "executeRequest": {
+      "type": "object",
+      "properties": {
+        "principal": {
+          "$ref": "#/definitions/principal"
+        },
+        "tool_call": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tool_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "arguments": {
+              "type": "object"
+            },
+            "context": {
+              "type": "object",
+              "properties": {
+                "conversation_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["conversation_id"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["id", "tool_name", "arguments", "context"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["principal", "tool_call"],
+      "additionalProperties": false
+    },
+    "pending": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "pending"
+        },
+        "confirmation_required": {
+          "const": true
+        }
+      },
+      "required": ["status", "confirmation_required"],
+      "additionalProperties": false
+    },
+    "decision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confirm": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id", "confirm"],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/definitions/contextRequest"
+    },
+    {
+      "$ref": "#/definitions/contextResponse"
+    },
+    {
+      "$ref": "#/definitions/executeRequest"
+    },
+    {
+      "$ref": "#/definitions/pending"
+    },
+    {
+      "$ref": "#/definitions/decision"
+    }
+  ]
+}
