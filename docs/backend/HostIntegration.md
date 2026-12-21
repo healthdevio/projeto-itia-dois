@@ -7,10 +7,27 @@ uma conversa, as ferramentas disponíveis e o resultado de uma execução. Ele �
 independente do provider/modelo de IA: o Host não envia prompts nem escolhe
 provider, e a integração com IA não acessa diretamente o Host.
 
-O contrato é uma interface TypeScript interna, em
-`apps/chat-back/src/models/host-integration.ts`. Ela define a fronteira entre o
-Core e um adaptador do Host; não fixa HTTP, SDK ou outro transporte. Um adaptador
-poderá implementar essa interface usando o mecanismo acordado com cada Host.
+O contrato é exposto pelo SDK em `@projeto-chat-omnia/sdk/host` e é usado
+internamente em `apps/chat-back/src/models/host-integration.ts`. Ele define a
+fronteira entre Core e Host sem exigir que o produto hospedeiro use uma
+framework, banco ou linguagem específica. O Core oferece adaptadores `none`,
+`http` e `registry`; `http` e `registry` são escolhas de implantação, enquanto
+o contrato de contexto e execução permanece o mesmo.
+
+## Modos de integração disponíveis
+
+| Modo       | Identidade do chat                                                                  | Como o Core alcança o Host                                                              | Quando usar                                                   |
+| ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `none`     | Sessão standalone `omnia_sid`                                                       | Nenhum callback de Host                                                                 | Chat sem contexto privado ou ferramentas hospedeiras          |
+| `http`     | Gateway autenticado por emissor                                                     | `HOST_HTTP_BASE_URL` e chave de serviço; endpoints de contexto e execução               | Uma implantação privada por Host ou uma integração controlada |
+| `registry` | Credencial v2 assinada por requisição; standalone continua permitido sem credencial | Registro seleciona sistema, tenant, integração, origem, chaves, ferramentas e Knowledge | Vários Hosts/tenants numa implantação compartilhada           |
+
+`HOST_CONTEXT_ENABLED=1` habilita contexto Host para os modos compatíveis. Em
+Registry, a credencial inválida sempre falha; não vira sessão standalone. Em
+HTTP, a instância é identificada pelo gateway e o Host recebe principal
+verificado. As configurações de adaptador são por processo; para limites de
+isolamento maiores, implante instâncias separadas. O pacote SDK não escolhe o
+modo de implantação nem armazena credenciais.
 
 ## Assinatura do contrato
 
@@ -73,7 +90,10 @@ Configure uma instância privada do Core por emissor com `HOST_GATEWAY_ID` e `HO
 
 O backend do Host valida o login e constrói os cabeçalhos do zero. O Core particiona conversas, memória e canais por SHA-256 da tupla emissor, tenant, conta e sessão. Novo login abre outro histórico. O adaptador envia `principal.user_id` da conta, `host_id`, `session_id` não secreto e, se aplicável, `tenant_id`. O token do Better Auth fica no Host. As credenciais de retorno em `HOST_HTTP_API_KEY` são independentes. O catálogo autorizado vem do Host a cada turno e o próprio Host revalida a sessão, a permissão e o recurso na execução. Esse vínculo não concede acesso às publicações privadas do Knowledge.
 
-No AgendaLec local, o servidor usa Better Auth, `agenda_active()` e políticas PostgreSQL por proprietário. Recusa tenant. As ferramentas leem eventos de hoje ou amanhã, tarefas pendentes ou em andamento e regras ativas de rotina. Não projetam recorrências. Veja os resultados na [validação](../validacao-host.md).
+Cada Host implementa suas próprias consultas e políticas. O contrato não
+prescreve um modelo de usuário, esquema de banco, nomes de ferramentas ou
+camada de autenticação. O Host deve derivar `HostPrincipal` de uma sessão
+autenticada no servidor e manter os dados privados no seu domínio.
 
 ## Carregamento de contexto e ferramentas
 
@@ -378,7 +398,7 @@ o protocolo de chamadas.
 
 ### Evidências e limites
 
-A [matriz de validação](../validacao-host.md) distingue chamadas reais, testes controlados e pendências da Host [05]. O exemplo de referência usa sessões pseudônimas. O ensaio AgendaLec usa contas de teste autenticadas. A homologação com múltiplos tenants permanece pendente.
+A [matriz de validação](../validacao-host.md) distingue chamadas reais, testes controlados e pendências da Host [05]. O exemplo de referência usa sessões pseudônimas. As provas de integração com sistemas externos registradas ali são evidência histórica com contas de teste; não substituem homologação da implantação, políticas de origem/cookies ou testes multitenant do ambiente alvo. Para construir um consumidor desacoplado, siga o [guia modular do SDK](../sdk/integracao-modular.md).
 
 - [NVIDIA Nemotron 3.5 Lightning Tool Calling](https://docs.nvidia.com/nim/large-language-models/2.0.10/get-started/advanced/get-started-nemotron-3.5-lightning)
 - [NVIDIA NIM Tool Calling Guide](https://docs.nvidia.com/nim/large-language-models/advanced-use-cases/tool-calling-and-mcp)

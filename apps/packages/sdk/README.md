@@ -1,6 +1,6 @@
 # Chat Omnia SDK
 
-`@projeto-chat-omnia/sdk` is a dependency-free TypeScript package for two integration roles: applications that call the Chat Omnia API (Client) and systems that implement the backend's Host adapter contract (Host). The package is a single ESM package with independent `./client` and `./host` entry points. The package root re-exports both as a convenience.
+`@projeto-chat-omnia/sdk` is a dependency-free TypeScript package for four integration surfaces: applications that call the Chat Omnia API (`./client`), browser widgets embedded by a Host (`./embed`), Host servers that verify embed tokens and execute tools (`./server`), and systems that implement the backend's Host adapter contract (`./host`). The package root re-exports the Client and Host APIs; use the dedicated entry points for browser and server code so Node-only modules do not enter a browser bundle.
 
 ## Requirements and installation
 
@@ -64,7 +64,7 @@ console.log(result.ai_response, result.suggestions);
 
 Events exposed to the callback are `message.started`, `message.delta`, `message.completed`, and `message.error`. Unknown events are ignored. The backend does not implement replay, `Last-Event-ID`, idempotency, or automatic reconnection; the SDK does not add these behaviors. Streaming tests use mocked fetch streams. They do not validate a live progressive AI provider.
 
-## Host
+## Host adapter contract
 
 Host integrations import only the Host module:
 
@@ -87,7 +87,15 @@ const adapter = defineHostAdapter({
 
 `defineHostAdapter` checks that both required methods are present and retains the concrete adapter type. Public contracts cover `HostPrincipal`, context requests/results, tools, tool calls, recursive JSON outputs, `AbortSignal`, and the seven backend `HostErrorCode` values. `HostIntegrationError` can represent a rejected adapter operation.
 
-The backend's `HOST_INTEGRATION_CONTRACT_VERSION` is currently `1.0.0`. That version belongs to the backend Host contract: the adapter does not receive or negotiate it, and it is independent of the SDK's own SemVer. The backend currently has an unconfigured Host provider that returns `host_unavailable`; Host context and tool execution are not connected to `POST /api/messages`. The SDK provides types and adapter-definition help only. It does not execute tools, authorize requests, or define a Host transport.
+The backend's `HOST_INTEGRATION_CONTRACT_VERSION` is currently `1.0.0`. For the HTTP adapter, the Core sends `POST /api/omnia/context` and `POST /api/omnia/tools/execute`, with a service Bearer key and `X-Omnia-Contract-Version: 1.0.0`. The backend supports `none`, `http`, and `registry` adapter modes. In `http` mode, configure `HOST_CONTEXT_ENABLED=1`, `HOST_HTTP_BASE_URL`, and `HOST_HTTP_API_KEY`; Registry mode validates signed one-use embed credentials and selects the registered Host. Host context and tool execution are wired into the message-processing flow when the configured adapter and tool calling are enabled. The Host must still revalidate identity, grants, and resource ownership on every operation.
+
+## Browser embed and Host server helpers
+
+The `./embed` entry point contains browser types for `window.Omnia`, screen context, embed events, and action decisions. The widget is served separately by the Chat Omnia deployment and exposes `init({ systemId, tokenProvider })`. The Host application supplies a fresh signed token from its own authenticated backend; the browser must not hold the signing secret. On navigation call `setContext`/`updateContext`, and call `destroy` on logout or unmount.
+
+The `./server` entry point is Node-only. `issueEmbedToken` creates a short-lived v2 token with a nonce after the Host has authenticated the active session and allowed the requested page. `createOmniaHost` provides a protocol handler for context and tool execution, filters tools by grants, validates input/output through Host-supplied validators, and supports a separate `decide` path for confirmed writes. `postgresActions` is an optional PostgreSQL action store; it is not required for read-only integrations. These helpers do not replace Host authentication, authorization, CSRF defenses, database ownership checks, or transaction design. Keep signing keys and API keys in the Host server environment.
+
+The package does not fetch or configure the widget script, create a Host API route, or manage the Host application's login/session. Those pieces stay in the consuming application so the SDK remains usable across products and frameworks.
 
 ## Errors and cancellation
 
