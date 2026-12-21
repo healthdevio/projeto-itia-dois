@@ -50,6 +50,66 @@ inválida ou conflitante resulta em deny-by-default. `host_01` é o primeiro
 identificador e nunca é escolhido pelo cliente. O tenant da conversa não é
 interpretado como host.
 
+### Autenticação híbrida e falhas por escopo
+
+Com `HOST_ADAPTER=registry`, uma requisição sem credencial integrada não ganha
+`authorizedHostId`: o usuário standalone consulta somente a Base Global. A
+Global e sua orientação canônica íntegra são obrigatórias para qualquer turno,
+inclusive standalone; se estiver ausente ou inválida, a chamada ao provider é
+bloqueada.
+
+A identidade Registry válida aplica `knowledgePolicy` da entrada verificada.
+O padrão compatível é `required`; `optional` e `disabled` são escolhas
+administrativas explícitas. `required` exige exatamente uma publicação ativa.
+`optional` admite nenhuma publicação, mas falha se houver ambiguidade ou erro
+na recuperação da publicação existente. `disabled` não consulta Knowledge
+privado. Em `required` e `optional`, `knowledge` é obrigatório; em `disabled`,
+é proibido. Todas as políticas mantêm Global obrigatória e não alteram a
+autenticação do Host, as permissões do contexto nem a autorização de ferramentas.
+A busca filtra sempre pelas publicações exatas, `host_id` autorizado e estado
+`published`. Falhas de recuperação com publicação privada selecionada bloqueiam
+o turno em vez de descartar silenciosamente o privado.
+
+### Migrations e operações no runtime Docker
+
+`Dockerfile.core` copia migrations e JavaScript compilado para a imagem. O
+entrypoint já executa, nesta ordem, `node dist/apps/chat-back/src/db/migrate.js`
+e `node dist/apps/chat-back/src/db/migrate-knowledge.js`; o segundo cria a
+extensão `vector` e aplica `0000`–`0009` do Knowledge. Não rode migrations em
+paralelo manualmente com o startup. Para a Base Global inicial, o artefato
+compilado existente é `node dist/apps/chat-back/src/db/init-global.js`; ele
+confere o hash canônico e chama NVIDIA Embeddings, portanto requer `DATABASE_URL`,
+`NVIDIA_API_KEY` e configuração de embedding válidas. Execute uma vez em tarefa
+controlada, depois da migration e antes de liberar mensagens.
+
+O runtime inclui o pipeline compilado e a CLI `node
+dist/apps/chat-back/src/db/knowledge-admin.js`, sem `tsx` nem `drizzle-kit`.
+Configure `DATABASE_URL`; `prepare` também exige `NVIDIA_API_KEY`. Comandos:
+
+```sh
+node dist/apps/chat-back/src/db/knowledge-admin.js global-check
+node dist/apps/chat-back/src/db/knowledge-admin.js list
+node dist/apps/chat-back/src/db/knowledge-admin.js create-host --host host_acme --name "Acme"
+node dist/apps/chat-back/src/db/knowledge-admin.js prepare --host host_acme --version 2026-01 --file /data/policy.md --source-key acme/policy --source-version 1 --title "Policy" --dry-run
+node dist/apps/chat-back/src/db/knowledge-admin.js prepare --host host_acme --version 2026-01 --file /data/policy.md --source-key acme/policy --source-version 1 --title "Policy"
+node dist/apps/chat-back/src/db/knowledge-admin.js validate --host host_acme --release RELEASE_UUID
+node dist/apps/chat-back/src/db/knowledge-admin.js integrity --host host_acme --release RELEASE_UUID
+node dist/apps/chat-back/src/db/knowledge-admin.js publish --host host_acme --release RELEASE_UUID --confirm
+node dist/apps/chat-back/src/db/knowledge-admin.js host-status --host host_acme
+node dist/apps/chat-back/src/db/knowledge-admin.js query --host host_acme --query "política de atendimento"
+node dist/apps/chat-back/src/db/knowledge-admin.js rollback --host host_acme --release PREVIOUS_UUID --confirm
+```
+
+`prepare` importa um arquivo UTF-8 por chamada, limitado a 1 MB, gera embeddings
+e aceita apenas documentos `complementary`. Repita a mesma versão/documento para
+retomar com idempotência; somente releases `building` recebem documentos.
+`validate`, `publish`, `integrity` e `rollback` conferem que a release pertence
+à base do Host indicado. Publicação e rollback exigem `--confirm`; o pipeline
+usa lock transacional por base e preserva a publicação anterior em caso de
+falha. `query` usa a proteção de entrada de embedding existente e não imprime o
+texto da consulta nos logs. A CLI emite logs JSON sem segredos nem conteúdo de
+fonte, deve ser executada como tarefa de operador e não deve ser exposta via HTTP.
+
 ## Fonte canônica e parser
 
 A fonte é `apps/packages/knowledge/sources/BASE-CONHECIMENTO-OMNIA-ATUALIZADA.md`,
@@ -315,3 +375,33 @@ Token inválido ou expirado gera HTTP 401. Sem o atributo, permanece o fluxo
 de sessão por cookie. A identidade `embed:loja:<subject>` separa histórico e
 memória por tenant. Para outro sistema, troque o nome assinado, o segredo e
 o mapeamento para a base publicada correspondente.
+
+## Política privada por integração
+
+O Registry aceita `knowledgePolicy`: `required` é o padrão retrocompatível; `optional` admite ausência de publicação privada; `disabled` não consulta base privada. `knowledge` é obrigatório em `required` e `optional` e proibido em `disabled`. Todas as políticas preservam a publicação Global obrigatória, a identidade autenticada, o Host Context e as verificações independentes de permissão do Tool Calling. Uma publicação selecionada com falha não é silenciosamente descartada.
+
+## CLI operacional compilada
+
+O runtime inclui `node dist/apps/chat-back/src/db/knowledge-admin.js`, compilado pelo build do backend e sem dependência de `tsx` ou `drizzle-kit`. Configure `DATABASE_URL`; `prepare` também exige `NVIDIA_API_KEY`. A CLI oferece `global-check`, `list`, `host-status --host HOST`, `create-host --host HOST --name NAME`, `prepare --host HOST --version VERSION --file PATH --source-key KEY --source-version VERSION --title TITLE [--dry-run]`, `validate --host HOST --release UUID`, `integrity --host HOST --release UUID`, `publish --host HOST --release UUID --confirm` e `rollback --host HOST --release UUID --confirm`. Importa um documento UTF-8 de até 1 MB por operação; prepara somente documentos `complementary`. Todos os comandos privados exigem Host e validam propriedade da release. A CLI não é endpoint público.
+
+## Verificação de integridade
+
+A validação de release congela documentos e chunks por triggers PostgreSQL. Publicação e rollback recalculam o hash dos conteúdos, o manifesto, a continuidade/contagem dos chunks e a presença de embeddings sob lock transacional por base. `integrity` repete essa verificação em snapshot somente leitura. Não há cache de manifesto; o resolver de cada turno não recalcula todos os documentos para evitar custo por mensagem. Usuários SQL capazes de desabilitar triggers permanecem dentro da fronteira de confiança operacional do banco.
+
+## SSRF e limites de rede
+
+O adaptador recusa redirects, credenciais URL e HTTP remoto em produção. Antes da chamada, resolve todos os endereços DNS e bloqueia loopback, redes privadas, link-local, reservadas e metadata, salvo hostname interno exato em `HOST_HTTP_ALLOWED_INTERNAL_HOSTS`; endereços de metadata são sempre bloqueados. Essa verificação prévia não fixa a resolução usada pelo `fetch`, portanto não substitui proteção contra DNS rebinding. No Swarm, restrinja egress do serviço Registry/Core por firewall/rede para permitir somente endpoints externos aprovados e serviços internos explicitamente autorizados; não permita acesso a metadata. Hosts internos legítimos precisam de hostname exato e regra de egress específica. No Registry, a liberação é por integração com `allowInternalNetwork: true`; isso autoriza somente os hostnames exatos de `baseUrl` e `executionBaseUrl`. Para o adaptador HTTP estático use `HOST_HTTP_ALLOWED_INTERNAL_HOSTS`. Em produção, portas HTTPS diferentes de 443 também exigem `HOST_HTTP_ALLOWED_PORTS`.
+
+`Dockerfile.core` copia todo o `dist` compilado, então também inclui a CLI; o build local confirma a emissão do artefato. Execução dentro da imagem final depende de build Docker disponível.
+
+### Testes PostgreSQL descartáveis
+
+O daemon Docker local está bloqueado por permissão no named pipe. Quando Docker estiver disponível, execute na raiz do repositório:
+
+```sh
+node apps/chat-back/node_modules/tsx/dist/cli.mjs apps/packages/knowledge/test-utils/run-isolated-postgres-test.ts conversation-concurrency
+node apps/chat-back/node_modules/tsx/dist/cli.mjs apps/packages/knowledge/test-utils/run-isolated-postgres-test.ts message-flow
+node apps/chat-back/node_modules/tsx/dist/cli.mjs apps/packages/knowledge/test-utils/run-isolated-postgres-test.ts release
+```
+
+Cada comando cria PostgreSQL pgvector com porta vinculada somente a loopback, nome/nonce aleatórios, migrações apropriadas e remoção do container ao final. O harness injeta o atestado temporário; não defina manualmente os marcadores `KNOWLEDGE_TEST_DATABASE*`. `conversation-concurrency` aplica apenas migrations do Core e habilita `POSTGRES_INTEGRATION_TESTS=1`; Knowledge `message-flow` exige a chave sintética local de NVIDIA apontada ao servidor mock interno, conforme o próprio teste. Os comandos não acessam banco externo.

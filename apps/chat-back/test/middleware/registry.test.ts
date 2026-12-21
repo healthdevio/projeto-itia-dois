@@ -43,6 +43,7 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
   const other = {
     ...row,
     id: 'two',
+    system: 'system_b',
     tenant: 'b',
     knowledge: 'host_b',
     apiKey: 'OMNIA_SECRET_SECOND',
@@ -68,9 +69,19 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
     verify(issue({ subject: 'another' }))?.userId,
     identity?.userId,
   );
-  const second = verify(issue({ tenant: 'b' }, env.OMNIA_SECRET_ALT));
+  const second = verify(
+    issue({ system: 'system_b', tenant: 'b' }, env.OMNIA_SECRET_ALT),
+  );
   assert.equal(second?.knowledgeHostId, 'host_b');
+  assert.equal(second?.hostAccount?.hostId, 'system_b');
   assert.notEqual(second?.userId, identity?.userId);
+  writeFileSync(file, JSON.stringify([{ ...row, active: false }, other]));
+  assert.equal(verify(issue()), undefined);
+  assert.equal(
+    verify(issue({ system: 'system_b', tenant: 'b' }, env.OMNIA_SECRET_ALT))
+      ?.hostAccount?.hostId,
+    'system_b',
+  );
   for (const attack of [
     { system: 'other' },
     { tenant: 'b' },
@@ -89,67 +100,58 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
   assert.equal(verify(issue()), undefined);
 });
 
-test('registry resolves any host credential from the mounted secret bundle', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'registry-secrets-'));
-  const registryFile = join(dir, 'registry.json');
-  const credentialsFile = join(dir, 'credentials.json');
+test('registry disabled private knowledge keeps authenticated host tools identity', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'registry-policy-'));
+  const file = join(dir, 'registry.json');
   t.after(() => {
-    unlinkSync(registryFile);
-    unlinkSync(credentialsFile);
+    unlinkSync(file);
     rmdirSync(dir);
   });
-  const secret = () => randomBytes(32).toString('hex');
-  const apiKey = secret();
-  const signingKey = secret();
+  const signing = randomBytes(32).toString('hex');
+  const api = randomBytes(32).toString('hex');
   const env = {
     HOST_ADAPTER: 'registry',
     KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared',
-    OMNIA_REGISTRY_FILE: registryFile,
-    OMNIA_REGISTRY_CREDENTIALS_FILE: credentialsFile,
-    // A configured bundle takes precedence over any legacy environment values.
-    OMNIA_SECRET_POMBO_API: secret(),
-    OMNIA_SECRET_POMBO_SIGN: secret(),
+    OMNIA_REGISTRY_FILE: file,
+    OMNIA_SECRET_API: api,
+    OMNIA_SECRET_SIGN: signing,
   };
-  const origin = 'https://pombo.test';
+  const origin = 'https://host.test';
   const row = {
-    id: 'pombo-default',
-    name: 'Pombo',
+    id: 'integration',
+    system: 'sys',
+    tenant: 'tenant',
+    name: 'Test',
     active: true,
-    system: 'pombo',
-    tenant: 'default',
-    knowledge: 'host_pombo',
+    version: '1.0.0',
     origins: [origin],
     baseUrl: origin,
-    apiKey: 'OMNIA_SECRET_POMBO_API',
-    keys: [{ kid: 'v1', secret: 'OMNIA_SECRET_POMBO_SIGN' }],
-    tools: [],
-    maxTools: 1,
-    version: '1.0.0',
+    apiKey: 'OMNIA_SECRET_API',
+    keys: [{ kid: 'v1', secret: 'OMNIA_SECRET_SIGN' }],
+    tools: ['read'],
+    maxTools: 2,
+    knowledgePolicy: 'disabled',
   };
-  writeFileSync(registryFile, JSON.stringify([row]));
-  writeFileSync(
-    credentialsFile,
-    JSON.stringify({
-      OMNIA_SECRET_POMBO_API: apiKey,
-      OMNIA_SECRET_POMBO_SIGN: signingKey,
-    }),
-  );
+  writeFileSync(file, JSON.stringify([row]));
   const token = issueEmbedToken(
     {
-      system: 'pombo',
-      tenant: 'default',
-      subject: 'pombo-user',
-      session: 'pombo-session',
       origin,
       kid: 'v1',
+      subject: 'user',
+      session: 'session',
+      tenant: 'tenant',
+      system: 'sys',
     },
-    signingKey,
+    signing,
   );
-  assert.equal(verifyEmbedToken(token, env)?.knowledgeHostId, 'host_pombo');
-
+  const identity = verifyEmbedToken(token, env);
+  assert.equal(identity?.knowledgePolicy, 'disabled');
+  assert.equal(identity?.knowledgeHostId, undefined);
+  assert.equal(identity?.integrationId, 'integration');
+  assert.equal(identity?.hostAccount?.hostId, 'sys');
   writeFileSync(
-    credentialsFile,
-    JSON.stringify({ OMNIA_SECRET_POMBO_API: apiKey }),
+    file,
+    JSON.stringify([{ ...row, knowledge: 'host_unexpected' }]),
   );
   assert.equal(verifyEmbedToken(token, env), undefined);
 });

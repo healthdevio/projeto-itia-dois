@@ -34,7 +34,14 @@ const entry = z
     active: z.boolean(),
     version: z.literal('1.0.0'),
     origins: z.array(z.string().url()).min(1),
-    knowledge: z.string().regex(/^host_[a-zA-Z0-9][a-zA-Z0-9_-]*$/),
+    knowledge: z
+      .string()
+      .regex(/^host_[a-zA-Z0-9][a-zA-Z0-9_-]*$/)
+      .optional(),
+    knowledgePolicy: z
+      .enum(['required', 'optional', 'disabled'])
+      .default('required'),
+    allowInternalNetwork: z.boolean().default(false),
     baseUrl: z.string().url(),
     executionBaseUrl: z.string().url().optional(),
     apiKey: ref,
@@ -55,6 +62,18 @@ const entry = z
     updatedAt: z.iso.datetime().optional(),
   })
   .strict();
+const registryEntry = entry.superRefine((row, ctx) => {
+  if (row.knowledgePolicy === 'disabled' && row.knowledge !== undefined)
+    ctx.addIssue({
+      code: 'custom',
+      message: 'disabled policy cannot declare knowledge',
+    });
+  if (row.knowledgePolicy !== 'disabled' && !row.knowledge)
+    ctx.addIssue({
+      code: 'custom',
+      message: 'required/optional policy must declare knowledge',
+    });
+});
 const claims = z
   .object({
     system: id,
@@ -87,7 +106,7 @@ function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
   )
     return denied();
   const entries = z
-    .array(entry)
+    .array(registryEntry)
     .parse(JSON.parse(readFileSync(env.OMNIA_REGISTRY_FILE, 'utf8')));
   const credentials = loadCredentialBundle(env);
   const used = new Set<string>();
@@ -116,7 +135,9 @@ function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
     matches.length !== 1 ||
     !row.active ||
     entries.some(
-      (e) => e !== row && (e.id === row.id || e.knowledge === row.knowledge),
+      (e) =>
+        e !== row &&
+        (e.id === row.id || (row.knowledge && e.knowledge === row.knowledge)),
     )
   )
     return denied();
@@ -168,7 +189,8 @@ export function verifyRegistryToken(
           .update(JSON.stringify([row.id, c.system, c.tenant, c.subject]))
           .digest('base64url'),
       tenantId: c.tenant,
-      knowledgeHostId: row.knowledge,
+      ...(row.knowledge ? { knowledgeHostId: row.knowledge } : {}),
+      knowledgePolicy: row.knowledgePolicy,
       hostAccount: {
         hostId: c.system,
         subject: c.subject,
@@ -192,9 +214,23 @@ export function registryIntegration(env: NodeJS.ProcessEnv): HostIntegration {
       row.revokedSessions.includes(p.session_id)
     )
       return denied();
+    const internalHosts = [
+      ...(env.HOST_HTTP_ALLOWED_INTERNAL_HOSTS ?? '')
+        .split(',')
+        .filter(Boolean),
+      ...(row.allowInternalNetwork
+        ? [
+            new URL(row.baseUrl).hostname,
+            ...(row.executionBaseUrl
+              ? [new URL(row.executionBaseUrl).hostname]
+              : []),
+          ]
+        : []),
+    ];
     const config = loadHostHttpConfig({
       ...env,
       HOST_HTTP_ALLOW_INSECURE: '0',
+      HOST_HTTP_ALLOWED_INTERNAL_HOSTS: internalHosts.join(','),
       HOST_HTTP_BASE_URL: write
         ? (row.executionBaseUrl ?? row.baseUrl)
         : row.baseUrl,

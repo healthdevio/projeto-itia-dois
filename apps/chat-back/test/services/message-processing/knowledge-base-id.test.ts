@@ -5,8 +5,32 @@ import {
   attachVerifiedRequestIdentity,
 } from '../../../src/middleware/identity.js';
 import { resolverKnowledgeHostId } from '../../../src/services/message-processing/message-processing.service.js';
+import { shouldIncludePrivatePublication } from '../../../../packages/knowledge/rag/publication-resolver.js';
 
 void describe('autorização de hospedeiro do Knowledge', () => {
+  void it('aplica required/optional/disabled sem fallback entre Hosts', () => {
+    assert.throws(() =>
+      shouldIncludePrivatePublication('required', 'host_a', 0),
+    );
+    assert.equal(
+      shouldIncludePrivatePublication('optional', 'host_a', 0),
+      false,
+    );
+    assert.equal(
+      shouldIncludePrivatePublication('optional', 'host_a', 1),
+      true,
+    );
+    assert.throws(() =>
+      shouldIncludePrivatePublication('optional', 'host_a', 2),
+    );
+    assert.equal(
+      shouldIncludePrivatePublication('disabled', undefined, 0),
+      false,
+    );
+    assert.throws(() =>
+      shouldIncludePrivatePublication('required', undefined, 1),
+    );
+  });
   void it('autoriza somente host_id presente na identidade confiável no modo compartilhado', () => {
     const env = { KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared' };
     assert.equal(
@@ -51,7 +75,14 @@ void describe('autorização de hospedeiro do Knowledge', () => {
   });
 
   void it('permite deployment exclusivo apenas com ID, deployment e restrição de ingress explícitos', () => {
-    const identity = { userId: 'verified-user' };
+    const identity = {
+      userId: 'gateway-user',
+      hostAccount: {
+        hostId: 'host_01',
+        subject: 'verified-user',
+        sessionId: 'verified-session',
+      },
+    };
     const valid = {
       KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'exclusive',
       KNOWLEDGE_HOST_ID: 'host_01',
@@ -59,6 +90,20 @@ void describe('autorização de hospedeiro do Knowledge', () => {
       KNOWLEDGE_HOST_INGRESS_RESTRICTED: '1',
     };
     assert.equal(resolverKnowledgeHostId(identity, valid), 'host_01');
+    assert.equal(
+      resolverKnowledgeHostId({ userId: 'standalone-user' }, valid),
+      undefined,
+    );
+    assert.equal(
+      resolverKnowledgeHostId(
+        {
+          ...identity,
+          hostAccount: { ...identity.hostAccount, hostId: 'host_02' },
+        },
+        valid,
+      ),
+      undefined,
+    );
     assert.equal(
       resolverKnowledgeHostId(identity, {
         ...valid,
