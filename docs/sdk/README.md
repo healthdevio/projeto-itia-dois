@@ -1,83 +1,107 @@
 # SDK de integração do Chat Omnia
 
 O pacote [`@projeto-chat-omnia/sdk`](../../apps/packages/sdk/README.md), em
-`apps/packages/sdk`, reúne as interfaces públicas para aplicações consumidoras
-do Chat Omnia (**Client**) e para sistemas que implementam a integração com o
-**Host**. Esta página registra o que a Task SDK 01 entregou no repositório; o
-README do pacote contém exemplos completos de uso.
+`apps/packages/sdk`, reúne contratos e helpers para quatro superfícies: Client
+REST/SSE, widget de navegador, servidor hospedeiro e adaptador Host do Core.
+Cada integração importa apenas o entry point adequado, mantendo o código de
+Node fora do bundle do navegador.
 
-## Estrutura e compatibilidade
+## Entry points
 
-- Há um único pacote, com imports independentes `@projeto-chat-omnia/sdk/client`
-  e `@projeto-chat-omnia/sdk/host`. A raiz reexporta ambos por conveniência.
-- O pacote é ESM, requer Node.js 18 ou superior e não adiciona dependências de
-  runtime.
-- As declarações TypeScript são geradas pelo build e fazem parte do tarball.
-- O SDK mantém seus tipos REST, SSE e Host. Os testes de conformidade comparam
-  esses tipos com os modelos implementados no backend sem importar o backend no
-  build de produção do SDK.
-- O pacote está na versão `0.0.1` e segue SemVer independente das versões do
-  backend. A versão do contrato Host definida pelo backend (`1.0.0`) não é
-  sincronizada nem negociada pelo SDK.
+| Import | Ambiente | Uso |
+| --- | --- | --- |
+| `@projeto-chat-omnia/sdk/client` | navegador ou Node | Cliente REST e streaming SSE do Core |
+| `@projeto-chat-omnia/sdk/embed` | navegador | Tipos de `window.Omnia`, contexto de tela, eventos e decisões |
+| `@projeto-chat-omnia/sdk/server` | Node | Emissão de token v2, handler do Host e armazenamento opcional de ações PostgreSQL |
+| `@projeto-chat-omnia/sdk/host` | TypeScript | Contratos e `defineHostAdapter` para a fronteira Core–Host |
+| `@projeto-chat-omnia/sdk` | Node/TypeScript | Reexporta Client e Host; prefira imports específicos em apps browser/server |
 
-## Client
+O pacote é ESM, requer Node.js 18 ou superior e não tem dependências de
+runtime. A versão atual é `0.0.1`, independente do contrato Host do backend,
+atualmente `1.0.0`. O SDK não negocia essa versão. O pacote não instala nem
+configura o script do widget: o Host inclui o asset servido pela implantação
+do Chat Omnia e implementa suas rotas autenticadas.
 
-`ChatOmniaClient` mantém o cliente REST existente e expõe:
+## Fluxo modular do widget e do Host
 
-| Método                   | Rota                             |
-| ------------------------ | -------------------------------- |
-| `getCurrentConversation` | `GET /api/conversations/current` |
-| `getActiveConversation`  | `GET /api/conversations/active`  |
-| `startNewConversation`   | `POST /api/conversations/rotate` |
-| `sendMessage`            | `POST /api/messages`             |
+O navegador mantém a sessão do produto hospedeiro. O widget chama o
+`tokenProvider` quando precisa conversar com o Core; esse callback pede ao
+backend do Host um token v2 de curta duração. A chave de assinatura permanece
+no servidor do Host. O Core valida assinatura, origem, audiência, validade,
+nonce e registro da integração antes de derivar um `HostPrincipal` confiável.
+O Core então busca contexto e catálogo no backend do Host. Uma ferramenta de
+escrita pode criar uma proposta, mas a alteração só ocorre depois de uma
+decisão explícita do usuário encaminhada por uma rota autenticada do Host.
 
-As operações desembrulham o envelope `{ success, data, error? }`, aceitam
-`AbortSignal` e rejeitam com `ChatOmniaError` em erros HTTP, transporte,
-resposta inválida ou cancelamento.
+```mermaid
+sequenceDiagram
+  participant UI as Aplicação hospedeira
+  participant W as Widget Omnia
+  participant H as Backend do Host
+  participant C as Core Omnia
+  UI->>W: init(systemId, tokenProvider)
+  W->>H: pedir token para sessão e página atuais
+  H-->>W: token v2 curto, de uso único
+  W->>C: mensagem com credencial de integração
+  C->>H: contexto e ferramentas autorizadas
+  C->>H: executar ferramenta solicitada
+  H-->>C: resultado ou proposta pendente
+  UI->>H: confirmar/cancelar proposta autenticadamente
+  H-->>UI: decisão e recurso atualizado
+```
 
-O método `streamMessage` usa o ciclo SSE existente: abre
-`GET /api/chat/stream`, envia a mensagem em
-`POST /api/chat/stream/:connectionId/message` e tenta fechar a conexão com
-`DELETE /api/chat/stream/:connectionId`. Eventos de mensagem são expostos em
-`onEvent`; fragmentos `message.delta` são concatenados no resultado final.
-O SDK verifica abertura, confirmação, correlação, ordem e campos principais dos
-eventos. Não implementa replay, retomada, reconexão automática ou retry.
+O SDK não substitui login, controle de sessão, autorização, proteção CSRF,
+validação de propriedade no banco ou regras de negócio do Host. Em SPA, atualize
+o contexto ao navegar e destrua o widget no logout. Envie somente identificadores
+opacos e estado de tela permitido; nunca envie token de sessão, cookie ou grants
+como identidade confiável.
 
-## Host
+## Cliente REST e SSE
 
-O entry point Host exporta os tipos correspondentes ao contrato do backend:
-`HostPrincipal`, `HostContextRequest`, `HostConversationContext`,
-`HostToolExecutionRequest`, `HostToolOutput`, códigos de erro e `AbortSignal`.
-`defineHostAdapter` verifica a presença de `loadConversationContext` e
-`executeTool`, preservando a tipagem concreta do adaptador.
+`ChatOmniaClient` oferece leitura da conversa, rotação e envio de mensagem. As
+operações aceitam `AbortSignal` e retornam tipos públicos do pacote. `streamMessage`
+abre o canal SSE, envia a mensagem, valida correlação e ordem dos eventos, agrega
+`message.delta` e tenta remover o canal. Não implementa replay, reconexão ou
+retentativas automáticas. Consulte os detalhes e exemplos no
+[README do pacote](../../apps/packages/sdk/README.md).
 
-Esse módulo fornece contratos e tipagem para quem implementa um Host. Não
-implementa transporte, autenticação, autorização ou execução de ferramentas.
-No backend, o fluxo REST/SSE já transporta o resultado limitado e correlacionado
-de volta ao orquestrador e ao provider quando recebe uma ToolCall. O planner e o adaptador HTTP estão conectados sob configuração. Veja a [validação real](../validacao-host.md) e o [plano do widget](distribuicao.md).
+## Contrato de adaptador Host
 
-## Histórico da entrega inicial
+`defineHostAdapter` verifica `loadConversationContext` e `executeTool` sem
+acoplar a implementação ao Client REST. Os contratos cobrem principal,
+contexto, ferramentas, chamadas, saída JSON recursiva, cancelamento e erros.
+O Host deve recalcular permissões e validar o recurso no momento da execução;
+o catálogo recebido pelo modelo não é uma autorização permanente.
 
-Na branch `feat/sdk-integracao-01`, a entrega do SDK foi registrada no commit
-`b04a7dc` (`feat(sdk): add modular client and host entry points`). A validação
-local executada foi:
+No Core, `HOST_ADAPTER=none` deixa a integração indisponível, `http` chama um
+Host por transporte HTTP autenticado, e `registry` resolve as integrações
+multi-host por credencial assinada. A seleção é por processo. Confira a
+[arquitetura do contrato](../backend/HostIntegration.md), o
+[guia do Registry](../registro-hospedeiros.md) e o
+[Host sintético de referência](../../apps/examples/host-reference/README.md).
 
-- `npm run typecheck` e build TypeScript;
-- `npm test`: 15 testes, incluindo Client, Host, SSE e consumidor externo;
-- conformidade de tipos REST, SSE e Host com os modelos do backend;
-- empacotamento e instalação do tarball num projeto temporário, verificação dos
-  imports e compilação das declarações TypeScript;
-- Oxlint, Prettier e `git diff --check`.
+## Escritas com confirmação
 
-Os testes não chamaram API real ou serviço externo de IA. O contrato SSE e o
-empacotamento foram validados localmente; streaming progressivo com um provider
-real e uso de um adaptador Host real continuam fora do que esta entrega
-comprovou.
+O entry point `server` permite declarar ferramentas `read` e `write`. Para
+`write`, o Host produz uma prévia, armazena a proposta e executa a mutação numa
+rota separada após confirmação autenticada. O PostgreSQL action store do SDK é
+opcional; um produto pode implementar `ActionStore` com outro banco ou mecanismo
+durável. A transação deve revalidar propriedade, permissão, validade e versão do
+registro. Operações externas precisam de idempotência e reconciliação próprias.
+
+## Desenvolvimento e evidências
+
+Em `apps/packages/sdk`, `npm run typecheck` verifica os tipos locais e `npm test`
+constrói o pacote, executa testes Client/Host/embed/server e verifica a
+conformidade com os modelos do backend. Esses testes não substituem homologação
+com implantação real, autenticação do Host, provedor de IA ou políticas de
+origem/cookies do navegador.
 
 ## Referências
 
-- [README do pacote e exemplos de consumo](../../apps/packages/sdk/README.md)
-- [Contratos e comportamento do backend](../backend/README.md)
-- [Contrato Host do backend](../backend/HostIntegration.md)
-- [Eventos SSE do backend](../backend/sse-events.md)
-- [Fluxo SSE do backend](../backend/task-24-ciclo-processamento-sse.md)
+- [README e exemplos do pacote](../../apps/packages/sdk/README.md)
+- [Guia modular para integrar um produto como Host](./integracao-modular.md)
+- [Contrato Host e fluxo de ferramentas](../backend/HostIntegration.md)
+- [Operação do Registry e embed](../registro-hospedeiros.md)
+- [Esquemas HTTP Host](../host-http.schema.json)
+- [Host de referência](../../apps/examples/host-reference/README.md)

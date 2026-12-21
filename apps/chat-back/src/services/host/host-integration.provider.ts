@@ -10,13 +10,6 @@ import {
   loadHostHttpConfig,
 } from './host-http-adapter.js';
 
-/**
- * Implementação usada quando HOST_ADAPTER é none ou unconfigured.
- * O modo http é selecionado por createConfiguredHostIntegration.
- *
- * Ela nunca devolve contexto vazio: rejeita com `host_unavailable`, para que
- * uma integração habilitada sem adaptador falhe de forma explícita.
- */
 export function createUnconfiguredHostIntegration(): HostIntegration {
   const unavailable = (operation: string): HostIntegrationError =>
     new HostIntegrationError(
@@ -34,7 +27,6 @@ export function createUnconfiguredHostIntegration(): HostIntegration {
   };
 }
 
-/** Seleciona um adaptador somente quando seu modo foi configurado. */
 export function createConfiguredHostIntegration(
   env: NodeJS.ProcessEnv = process.env,
 ): HostIntegration {
