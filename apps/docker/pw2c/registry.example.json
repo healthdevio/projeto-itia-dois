@@ -4,10 +4,13 @@
     "system": "host_agendalec",
     "tenant": "agendalec",
     "name": "AgendaLec",
+    "description": "Sistema de organização pessoal",
     "active": true,
     "version": "1.0.0",
     "origins": ["https://agendalec.aleczon.dpdns.org"],
     "knowledge": "host_agendalec",
+    "knowledgePolicy": "required",
+    "allowInternalNetwork": false,
     "baseUrl": "https://agendalec.aleczon.dpdns.org",
     "apiKey": "OMNIA_SECRET_AGENDA_API",
     "keys": [
@@ -24,11 +27,17 @@
       "search_records",
       "create_task",
       "create_event",
-      "update_task",
       "update_event",
+      "update_task",
       "complete_task",
       "update_routine"
     ],
-    "maxTools": 11
+    "requestsPerMinute": {
+      "system": 60,
+      "tenant": 30,
+      "user": 10
+    },
+    "maxTools": 11,
+    "revokedSessions": []
   }
 ]

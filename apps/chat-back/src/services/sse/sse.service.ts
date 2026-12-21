@@ -38,6 +38,7 @@ export interface SseConnectionClosed {
 export interface OpenConnectionOptions {
   tenantId?: string;
   requestId?: string;
+  identity?: RequestIdentity;
 }
 
 export type OwnerError =
@@ -52,6 +53,42 @@ interface ConnectionMetadata {
   userId: string;
   tenantId?: string;
   requestId?: string;
+  identityScope: string;
+}
+
+function identityScopeKey(
+  identity: RequestIdentity | undefined,
+  userId: string,
+  tenantId?: string,
+): string {
+  if (identity?.integrationId) {
+    return JSON.stringify([
+      'registry',
+      identity.integrationId,
+      identity.hostAccount?.hostId ?? null,
+      identity.tenantId ?? tenantId ?? null,
+      identity.hostAccount?.subject ?? identity.userId,
+      identity.hostAccount?.sessionId ?? null,
+    ]);
+  }
+  if (identity?.hostAccount) {
+    return JSON.stringify([
+      'gateway',
+      identity.hostAccount.hostId,
+      identity.tenantId ?? tenantId ?? null,
+      identity.hostAccount.subject,
+      identity.hostAccount.sessionId,
+    ]);
+  }
+  if (identity?.knowledgeHostId) {
+    return JSON.stringify([
+      'embed',
+      identity.knowledgeHostId,
+      identity.tenantId ?? tenantId ?? null,
+      identity.userId,
+    ]);
+  }
+  return JSON.stringify(['standalone', userId, tenantId ?? null]);
 }
 
 export interface MessageStartedEvent {
@@ -111,6 +148,11 @@ export class SseService implements OnModuleDestroy {
       userId,
       tenantId: options.tenantId,
       requestId: options.requestId,
+      identityScope: identityScopeKey(
+        options.identity,
+        userId,
+        options.tenantId,
+      ),
     });
 
     this.logger.debug(
@@ -165,16 +207,23 @@ export class SseService implements OnModuleDestroy {
     connectionId: string,
     userId: string,
     tenantId?: string,
+    identity?: RequestIdentity,
   ): ConnectionAccessResult {
-    return this.assertOwner(connectionId, userId, tenantId, true);
+    return this.assertOwner(connectionId, userId, tenantId, true, identity);
   }
 
   requireConnectionAccess(
     connectionId: string,
     userId: string,
     tenantId?: string,
+    identity?: RequestIdentity,
   ): SseChannel {
-    const access = this.assertConnectionAccess(connectionId, userId, tenantId);
+    const access = this.assertConnectionAccess(
+      connectionId,
+      userId,
+      tenantId,
+      identity,
+    );
     if (!access.ok) {
       throw new SseConnectionAccessError(access.error.code);
     }
@@ -186,6 +235,7 @@ export class SseService implements OnModuleDestroy {
     userId: string,
     tenantId?: string,
     enforceTenant = false,
+    identity?: RequestIdentity,
   ): ConnectionAccessResult {
     const channel = this.broadcaster.get(connectionId);
     if (!channel) {
@@ -201,6 +251,13 @@ export class SseService implements OnModuleDestroy {
     if (
       enforceTenant &&
       (meta?.tenantId ?? undefined) !== (tenantId ?? undefined)
+    ) {
+      return { ok: false, error: { code: 'CONNECTION_NOT_OWNER' } };
+    }
+
+    if (
+      identity &&
+      meta?.identityScope !== identityScopeKey(identity, userId, tenantId)
     ) {
       return { ok: false, error: { code: 'CONNECTION_NOT_OWNER' } };
     }
@@ -361,7 +418,6 @@ export class SseService implements OnModuleDestroy {
       return true;
     };
 
-    let fullResponse = '';
     let suggestions: ChatResponse['suggestions'] = [];
     let config: ChatResponse['config'];
 
@@ -371,7 +427,6 @@ export class SseService implements OnModuleDestroy {
         request,
         tenantId,
         async (delta: string) => {
-          fullResponse += delta;
           if (
             !(await emit({
               event: 'message.delta',
@@ -414,7 +469,6 @@ export class SseService implements OnModuleDestroy {
         identity,
       );
 
-      fullResponse = response.ai_response || fullResponse;
       suggestions = response.suggestions;
       config = response.config;
 

@@ -19,21 +19,44 @@ A demonstração possui uma conta sintética fixa por servidor. Nunca publique e
 
 ## Diagnóstico da develop
 
-| Ponto de inspeção                                                                                              | Comportamento anterior                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/chat-back/src/services/host/host-context.config.ts` e `host-integration.provider.ts`                     | HOST_CONTEXT_ENABLED e HOST_ADAPTER selecionam a integração para o processo inteiro.                                                                                                                 |
-| `host-http-adapter.ts`                                                                                         | HOST_HTTP_BASE_URL e HOST_HTTP_API_KEY são únicos no modo http. O cliente bloqueia redirecionamentos e limita respostas.                                                                             |
-| `middleware/identity.ts`                                                                                       | OMNIA_EMBED_TENANTS mapeia assinaturas e bases em shared. O gateway estático identifica um único host e incorpora a sessão na chave do histórico.                                                    |
-| `services/message-processing/message-processing.service.ts` e `packages/knowledge/rag/publication-resolver.ts` | KNOWLEDGE_HOST_DEPLOYMENT_MODE é global. Em exclusive, KNOWLEDGE_HOST_ID exige configuração de ingresso. Em shared, a identidade fornece o escopo host. Uma publicação global íntegra é obrigatória. |
-| `services/ai/providers/openai-compatible.ts`                                                                   | NVIDIA_TOOL_CALLING_ENABLED é uma opção do provedor por processo. Não concede permissão de execução.                                                                                                 |
-| `services/host/host-tool-catalog.service.ts` e `host-tool-execution.service.ts`                                | O catálogo filtra permissões e valida schemas. O Set de chamadas em curso protege apenas uma réplica durante a chamada.                                                                              |
-| `services/sse/sse.service.ts`, `broadcaster.ts` e `apps/docker/pw2c/docker-stack.yml`                          | Canais e filas são locais. A stack tem uma réplica por serviço.                                                                                                                                      |
-| `chat-omnia/public/embed.js` e `src/transport/rest/restChatDataSource.ts`                                      | A integração legada leva o token pelo fragmento e o reutiliza. O cancelamento do leitor podia remover o canal antes do DELETE.                                                                       |
-| `AgendaLec/server/src/omnia.js`, teste de integração, guia, Vite e HTML                                        | A prova local faz associação de sessão em Map, restringe escrita e usa loopback. Esses arquivos foram consultados em leitura.                                                                        |
+| Ponto de inspeção                                                                                              | Comportamento anterior                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/chat-back/src/services/host/host-context.config.ts` e `host-integration.provider.ts`                     | HOST_CONTEXT_ENABLED e HOST_ADAPTER selecionam a integração para o processo inteiro.                                                                                                                                                                                                                            |
+| `host-http-adapter.ts`                                                                                         | HOST_HTTP_BASE_URL e HOST_HTTP_API_KEY são únicos no modo http. O cliente bloqueia redirecionamentos e limita respostas.                                                                                                                                                                                        |
+| `middleware/identity.ts`                                                                                       | OMNIA_EMBED_TENANTS mapeia assinaturas e bases em shared. O gateway estático identifica um único host e incorpora a sessão na chave do histórico.                                                                                                                                                               |
+| `services/message-processing/message-processing.service.ts` e `packages/knowledge/rag/publication-resolver.ts` | KNOWLEDGE_HOST_DEPLOYMENT_MODE seleciona a resolução, mas o escopo exige identidade Host verificada. Em exclusive, o Host autenticado também precisa corresponder a KNOWLEDGE_HOST_ID e à configuração de ingresso. Em shared, a identidade fornece o escopo Host. Uma publicação global íntegra é obrigatória. |
+| `services/ai/providers/openai-compatible.ts`                                                                   | NVIDIA_TOOL_CALLING_ENABLED é uma opção do provedor por processo. Não concede permissão de execução.                                                                                                                                                                                                            |
+| `services/host/host-tool-catalog.service.ts` e `host-tool-execution.service.ts`                                | O catálogo filtra permissões e valida schemas. O Set de chamadas em curso protege apenas uma réplica durante a chamada.                                                                                                                                                                                         |
+| `services/sse/sse.service.ts`, `broadcaster.ts` e `apps/docker/pw2c/docker-stack.yml`                          | Canais e filas são locais. A stack tem uma réplica por serviço.                                                                                                                                                                                                                                                 |
+| `chat-omnia/public/embed.js` e `src/transport/rest/restChatDataSource.ts`                                      | A integração legada leva o token pelo fragmento e o reutiliza. O cancelamento do leitor podia remover o canal antes do DELETE.                                                                                                                                                                                  |
+| `AgendaLec/server/src/omnia.js`, teste de integração, guia, Vite e HTML                                        | A prova local faz associação de sessão em Map, restringe escrita e usa loopback. Esses arquivos foram consultados em leitura.                                                                                                                                                                                   |
 
 O SDK e o Core já têm tipos estruturais equivalentes para HostPrincipal. Ambos receberam os campos opcionais. O teste de conformidade do SDK protege a compatibilidade. A branch também aplica a migration do Core no teste isolado message-flow para que a tabela de memórias exista.
 
 ## Arquitetura e decisão de integração
+
+### Modo híbrido: usuários standalone e usuários de um Host
+
+`HOST_ADAPTER=registry` habilita a validação de credenciais de integração, mas
+não torna obrigatório enviar uma credencial Host em toda requisição. Uma
+requisição sem credencial de integração segue como usuário standalone e mantém
+histórico, memória e chat comum. Ela não recebe contexto, ferramentas nem
+conhecimento privado de um Host. Uma credencial fornecida e inválida, expirada,
+reutilizada ou fora de escopo continua sendo recusada; não há rebaixamento para
+standalone após falha de autenticação.
+
+Somente a identidade criada pelo middleware após validar a credencial assinada
+pode habilitar contexto e catálogo do Host. Headers arbitrários do navegador
+não conferem identidade. O modo shared escolhe a base privada a partir do
+`knowledgeHostId` dessa identidade. O modo exclusive só escolhe a base quando
+o Host autenticado corresponde ao `KNOWLEDGE_HOST_ID` configurado. Para os dois
+modos, a orientação Global continua obrigatória.
+
+O token do Registry é de uso único e deve ser emitido pelo backend do sistema
+hospedeiro a cada requisição do widget. O mesmo sujeito dentro do sistema e do
+tenant conserva seu histórico pseudônimo entre sessões; conexões SSE também
+ficam vinculadas à sessão que as abriu. Consulte [o contrato de integração](./backend/HostIntegration.md)
+para o fluxo de autenticação híbrida, identidade e isolamento.
 
 ```mermaid
 flowchart LR
@@ -51,7 +74,7 @@ O sistema identifica o software, o tenant identifica a organização e a integra
 
 ### Registrar, suspender e remover
 
-Configure `HOST_ADAPTER=registry`, `HOST_CONTEXT_ENABLED=1`, `KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared`, `SESSION_SECRET`, `DATABASE_URL` e `OMNIA_REGISTRY_FILE` apontando para um arquivo JSON administrado. Remova o gateway estático dessa instância. O modo registry exige v2 em todas as rotas de usuário. Mantenha clientes legados nos modos anteriores durante a migração. Use uma origem dedicada para o iframe e sua API.
+Configure `HOST_ADAPTER=registry`, `HOST_CONTEXT_ENABLED=1`, `KNOWLEDGE_HOST_DEPLOYMENT_MODE=shared`, `SESSION_SECRET`, `DATABASE_URL` e `OMNIA_REGISTRY_FILE` apontando para um arquivo JSON administrado. Remova o gateway estático dessa instância. Requisições integradas usam credenciais v2 de uso único; requisições sem credencial válida continuam no caminho standalone, sem contexto, ferramentas ou Knowledge privado. Clientes legados que enviam credencial antiga não são autenticados pelo Registry e devem continuar em instâncias com os modos anteriores ou ser migrados para o tokenProvider v2. Use uma origem dedicada para o iframe e sua API.
 
 ```json
 [
@@ -77,7 +100,7 @@ Configure `HOST_ADAPTER=registry`, `HOST_CONTEXT_ENABLED=1`, `KNOWLEDGE_HOST_DEP
 
 O campo opcional `requestsPerMinute` limita as chamadas autenticadas em janelas fixas de um minuto no PostgreSQL. Configure o mesmo teto de sistema em todas as entradas ativas desse software. O encerramento SSE fica fora da cota e exige token novo. Em HTTP 429, respeite Retry-After. Monitore a disputa por linhas sob carga.
 
-O arquivo contém referências. Injete valores distintos de pelo menos 32 caracteres pelo gerenciador de segredos. Não reutilize material de assinatura entre integrações. Adicione uma chave com novo kid antes de trocar o emissor. Após a expiração dos tokens antigos, remova a anterior. Para revogação emergencial, remova a chave imediatamente. A URL opcional executionBaseUrl altera a base do executor. Os caminhos HTTP são fixos.
+O arquivo contém referências. No Docker Swarm, monte o secret externo `omnia_registry_credentials_v1` em `/run/secrets/omnia_registry_credentials.json`. O valor é um objeto JSON que mapeia cada nome `OMNIA_SECRET_*` referenciado no registro para uma credencial distinta de pelo menos 32 caracteres. Novos hosts podem ser cadastrados sem editar a stack nem acrescentar variáveis de ambiente específicas por produto. Sem esse arquivo, o modo legado ainda lê as credenciais `OMNIA_SECRET_*` do ambiente. Não reutilize material de assinatura entre integrações. Adicione uma chave com novo kid antes de trocar o emissor. Após a expiração dos tokens antigos, remova a anterior. Para revogação emergencial, remova a chave imediatamente. A URL opcional executionBaseUrl altera a base do executor. Os caminhos HTTP são fixos.
 
 Atualize o arquivo por substituição atômica e sincronize as réplicas. Cada verificação relê o arquivo. Não ofereça edição pelo navegador. Um arquivo inválido ou credencial ativa ausente pode bloquear todas as integrações. Para suspender, marque active como false. Para remover, retire a entrada e revogue as chaves. Encerre sessões e pendências no host. Histórico e documentos têm ciclo de retenção separado. Nunca reutilize o id de uma integração excluída.
 
@@ -177,3 +200,25 @@ Para ingestão, normalize Markdown em texto e seções, extraia texto de PDF em 
 - Antes de liberar, valide TLS, CSP, CORS, CSRF, segredo por integração, rotação, proteção de egress contra SSRF, limites distribuídos por usuário e tenant, circuit breaker, política de retenção, revisão de privacidade e tratamento de incidentes. Não envie identificadores sensíveis ao provedor.
 - Rode migrations em homologação, exercite restauração, readiness, shutdown, perda de conexão, proxy sem buffering SSE e distribuição de carga. Hoje GET, POST e DELETE do canal precisam atingir a mesma réplica. Ainda faltam retomada distribuída, teste de failover e ensaio de carga.
 - Valide o provedor real com dados sintéticos e autorização de consumo. Meça qualidade, latência, tokens, custo e comportamento sob injeção de prompt. Verifique o host de produção e o logout durante streaming. Mantenha rollback para o modo anterior com configuração e clientes compatíveis.
+
+### Política de Knowledge no Registry
+
+A entrada do Registry pode declarar `knowledgePolicy`: `required` (padrão compatível), `optional` ou `disabled`. `required` e `optional` exigem `knowledge: "host_..."`; `disabled` proíbe o campo e não consulta Knowledge privado. Nenhuma modalidade relaxa autenticação, permissão do Host Context ou autorização de ferramentas. Use `optional` quando integração puder operar sem seus documentos estáticos, e `disabled` para deixar explícita essa intenção desde o cadastro. A orientação Global permanece obrigatória em todos os turnos.
+
+Para um serviço integrado sem Knowledge privado, preserve `active`, origens, chaves, tools, cotas e demais campos existentes e configure `"knowledgePolicy": "disabled"`, removendo `knowledge`. Para publicação ausente tolerada temporariamente, use `optional` com a base `knowledge` declarada; falhas ou publicações inválidas não viram ausência silenciosa.
+
+### Caminho do Registry e serviço dedicado
+
+No exemplo `registry-stack.ps1`, o Core dedicado ao Registry recebe o Docker Config em `/run/omnia/registry.json` via `OMNIA_REGISTRY_FILE`; o caminho é configurável, não uma constante do parser. Os nomes após `OMNIA_SECRET_` também são referências do JSON. O script mapeia as variáveis Portainer `REGISTRY_AGENDA_API` e `REGISTRY_AGENDA_SIGN` para `OMNIA_SECRET_AGENDA_API` e `OMNIA_SECRET_AGENDA_SIGN`, conforme `registry.example.json`. Configurações anteriores podem usar `/app/config/omnia-registry.json` e referências diferentes desde que o valor de `OMNIA_REGISTRY_FILE`, o arquivo montado e os nomes de secret referenciados no JSON coincidam.
+
+O serviço `registry` gerado é uma segunda instância do mesmo Core (`<<: *core`), não um serviço de catálogo separado. Ele habilita o adaptador Registry e as ferramentas; o Nginx usa `omnia-registry.map` para rotear a origem integrada a essa instância. É necessário apenas quando se quer separar a superfície integrada do Core standalone; não é exigência intrínseca da autenticação Registry e não deve ser implantado sem roteamento correspondente. O script produz YAML para revisão e não altera stacks do Portainer.
+
+Cada requisição HTTP integrada que chega ao middleware consome o token one-use. Quando `requestsPerMinute` está configurado, system, tenant e user são incrementados por requisição; chamadas rejeitadas também contam. O `DELETE /api/chat/stream/:id` de limpeza consome o token, mas é excluído das cotas. Assim `streamMessage` do SDK conta abertura SSE e POST da mensagem (duas cotas); o DELETE final não conta. Leituras de conversa/sugestões contam individualmente. Reconexão abre outro token e outra requisição. Execução de ferramentas acontece no processamento do POST e não acrescenta uma chamada Core separada. O teste de uso real das cotas depende de PostgreSQL descartável e está pendente com o daemon Docker indisponível.
+
+### Homologação futura
+
+Antes de criar a infraestrutura, disponibilize PostgreSQL descartável compatível com pgvector, secret `DATABASE_URL`, config Registry montado com leitura restrita, chaves v2 independentes para cada integração, API key do Host, NVIDIA API key apenas onde embeddings ou provider forem exercitados, e política de egress do serviço Registry/Core. Aplique migrations pelo entrypoint; inicialize a Global somente se não houver publicação ativa válida. Não reutilize bancos, tokens nem dados de produção em homologação.
+
+### Histórico de embeds legados
+
+Antes do escopo por Host, o token legado derivava `userId` como `embed:<tenant>:<subject>`. O caminho legado atual deriva SHA-256 da tupla `[knowledgeHostId, tenant, subject]`; o Registry usa `[integrationId, system, tenant, subject]`. Conversas e memórias persistem somente `user_id` e não guardam um vínculo histórico confiável ao Host. Portanto não há migração global segura usando o identificador antigo. Preserve os registros sem reatribuição; só uma recuperação manual por tenant é possível quando evidência histórica independente prova, sem ambiguidade, um único Host proprietário. Históricos ambíguos permanecem inacessíveis pelo novo ID, mas não são apagados nem expostos a outra integração.

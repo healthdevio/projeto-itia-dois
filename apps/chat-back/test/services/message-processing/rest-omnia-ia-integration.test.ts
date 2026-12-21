@@ -28,6 +28,7 @@ import type {
   AIOrchestrationResponse,
 } from '../../../../packages/sdk/contracts/index.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
+import { TEST_MANDATORY_GUIDANCE } from '../../helpers/knowledge-fixtures.js';
 
 function createFakeRepositories(
   conv: Conversation,
@@ -90,6 +91,15 @@ async function createRestTestApp(service: MessageProcessingService) {
 describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
   it('transporta resultado Host correlacionado do Core ao orquestrador e ao provider de IA', async () => {
     const previousEnabled = process.env.HOST_CONTEXT_ENABLED;
+    const integratedIdentity = {
+      userId: 'user-1',
+      integrationId: 'integration-1',
+      hostAccount: {
+        hostId: 'host_reference',
+        subject: 'user-1',
+        sessionId: 'session-1',
+      },
+    };
     process.env.HOST_CONTEXT_ENABLED = '1';
     const conv = makeConversation('conv-host-result-001');
     const call = {
@@ -188,7 +198,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
         { ...baseRequest, message: 'Qual o status?' },
         undefined,
         undefined,
-        { userId: 'user-1' },
+        integratedIdentity,
       );
       assert.equal(orchestrationCalls, 2);
       assert.deepEqual(providerResult, {
@@ -209,7 +219,7 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
           },
           undefined,
           undefined,
-          { userId: 'user-1' },
+          integratedIdentity,
         ),
         /interpretação correlacionada/,
       );
@@ -223,26 +233,114 @@ describe('Task 20 — Integração REST com Omnia IA (controlada)', () => {
           reason: 'consulta',
         },
       });
-      await assert.rejects(
-        service.processRestMessage(
-          'user-1',
-          {
-            ...baseRequest,
-            message: 'Qual o status?',
-            message_id: 'msg-none',
-            request_id: 'req-none',
-          },
-          undefined,
-          undefined,
-          { userId: 'user-1' },
-        ),
-        /planejar a consulta/,
+      const rejectedProposal = await service.processRestMessage(
+        'user-1',
+        {
+          ...baseRequest,
+          message: 'Qual o status?',
+          message_id: 'msg-none',
+          request_id: 'req-none',
+        },
+        undefined,
+        undefined,
+        integratedIdentity,
+      );
+      assert.match(
+        rejectedProposal.ai_response,
+        /Não consegui validar a solicitação/,
       );
       assert.equal(providerResult, undefined);
     } finally {
       if (previousEnabled === undefined)
         delete process.env.HOST_CONTEXT_ENABLED;
       else process.env.HOST_CONTEXT_ENABLED = previousEnabled;
+    }
+  });
+
+  it('mantém chat standalone funcional com registry ativo sem consultar Host ou oferecer ferramentas', async () => {
+    const previous = {
+      HOST_ADAPTER: process.env.HOST_ADAPTER,
+      HOST_CONTEXT_ENABLED: process.env.HOST_CONTEXT_ENABLED,
+      KNOWLEDGE_HOST_DEPLOYMENT_MODE:
+        process.env.KNOWLEDGE_HOST_DEPLOYMENT_MODE,
+      NVIDIA_TOOL_CALLING_ENABLED: process.env.NVIDIA_TOOL_CALLING_ENABLED,
+      OMNIA_REGISTRY_FILE: process.env.OMNIA_REGISTRY_FILE,
+    };
+    process.env.HOST_ADAPTER = 'registry';
+    process.env.HOST_CONTEXT_ENABLED = '1';
+    process.env.KNOWLEDGE_HOST_DEPLOYMENT_MODE = 'shared';
+    process.env.NVIDIA_TOOL_CALLING_ENABLED = '1';
+    process.env.OMNIA_REGISTRY_FILE = 'registry-not-read.json';
+
+    let contextCalls = 0;
+    let catalogCalls = 0;
+    let plannerCalls = 0;
+    const hostContext = {
+      async load() {
+        contextCalls += 1;
+        throw new Error('Standalone attempted to load Host context');
+      },
+    } as unknown as HostContextService;
+    const hostToolCatalog = {
+      async getAvailableTools() {
+        catalogCalls += 1;
+        throw new Error('Standalone attempted to load the Host catalog');
+      },
+    } as unknown as HostToolCatalogService;
+    const provider: AIProvider = {
+      name: 'standalone-test-provider',
+      describe: () => 'provider de teste sem rede',
+      async createToolCall() {
+        plannerCalls += 1;
+        return undefined;
+      },
+      async respond(request) {
+        assert.equal(request.context.host_context, undefined);
+        return {
+          response: 'Resposta convencional do Omnia.',
+          suggestions: [{ suggestion_id: 'next', text: 'Continuar' }],
+        };
+      },
+    };
+    const conv = makeConversation('conv-registry-standalone');
+    const service = new MessageProcessingService(
+      hostContext,
+      {
+        repositories: createFakeRepositories(conv),
+        aiProvider: provider,
+        resolveKnowledgeSnapshot: async () => ({
+          publications: [],
+          mandatoryGuidance: TEST_MANDATORY_GUIDANCE,
+        }),
+      },
+      hostToolCatalog,
+    );
+
+    try {
+      const result = await service.processRestMessage(
+        'standalone-user',
+        {
+          ...baseRequest,
+          request_id: 'req-registry-standalone',
+          message_id: 'msg-registry-standalone',
+          message: 'Oi',
+        },
+        undefined,
+        undefined,
+        { userId: 'standalone-user' },
+      );
+      assert.equal(result.ai_response, 'Resposta convencional do Omnia.');
+      assert.deepEqual(result.suggestions, [
+        { suggestion_id: 'next', text: 'Continuar' },
+      ]);
+      assert.equal(contextCalls, 0);
+      assert.equal(catalogCalls, 0);
+      assert.equal(plannerCalls, 0);
+    } finally {
+      for (const [name, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 
