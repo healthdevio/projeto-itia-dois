@@ -7,12 +7,12 @@ ferramentas autorizadas para a sessão atual.
 
 ## Responsabilidades por camada
 
-| Camada | Responsabilidade |
-| --- | --- |
-| UI hospedeira | Carregar o asset do widget, inicializar a instância, atualizar contexto ao navegar e destruir no logout |
-| Backend hospedeiro | Validar a sessão do produto, limitar páginas/escopo, emitir credencial de curta duração, expor callbacks autenticados e revalidar cada operação |
-| Core Omnia | Validar credencial/identidade, obter contexto e catálogo, filtrar grants, validar argumentos e correlacionar execução/resultados |
-| Banco e serviços do Host | Aplicar isolamento por proprietário/tenant, integridade, transação, concorrência e idempotência |
+| Camada                   | Responsabilidade                                                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI hospedeira            | Carregar o asset do widget, inicializar a instância, atualizar contexto ao navegar e destruir no logout                                         |
+| Backend hospedeiro       | Validar a sessão do produto, limitar páginas/escopo, emitir credencial de curta duração, expor callbacks autenticados e revalidar cada operação |
+| Core Omnia               | Validar credencial/identidade, obter contexto e catálogo, filtrar grants, validar argumentos e correlacionar execução/resultados                |
+| Banco e serviços do Host | Aplicar isolamento por proprietário/tenant, integridade, transação, concorrência e idempotência                                                 |
 
 O navegador não constrói `HostPrincipal`, não escolhe grants e não recebe
 segredos de assinatura ou chaves de serviço. Identificadores de tela são apenas
