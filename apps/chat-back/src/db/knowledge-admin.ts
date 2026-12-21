@@ -1,5 +1,4 @@
-import { realpath, stat, readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { readBoundedRegularFile } from './knowledge-document.js';
 import { and, eq } from 'drizzle-orm';
 import { closeDb, db } from '../../../packages/knowledge/src/db/index.js';
 import {
@@ -213,18 +212,13 @@ async function run() {
         title.length > 200
       )
         throw new Error('Host, versão, source key ou título inválido.');
-      const path = await realpath(resolve(file));
-      const info = await stat(path);
-      if (!info.isFile() || info.size < 1 || info.size > MAX_DOCUMENT_BYTES)
-        throw new Error(
-          'O documento precisa ser arquivo regular de 1 byte a 1 MB.',
-        );
+      const bytes = await readBoundedRegularFile(file, MAX_DOCUMENT_BYTES);
       if (args['dry-run'] === true) {
         log('prepare-dry-run', {
           hostId,
           version,
           sourceKey,
-          bytes: info.size,
+          bytes: bytes.length,
         });
         break;
       }
@@ -243,11 +237,6 @@ async function run() {
         existing ?? (await createCandidateRelease(base.id, version));
       if (release.status !== 'building')
         throw new Error('A versão existente não está em estado building.');
-      const bytes = await readFile(path);
-      if (bytes.length !== info.size || bytes.length > MAX_DOCUMENT_BYTES)
-        throw new Error(
-          'O documento mudou durante a leitura ou excedeu o limite.',
-        );
       const result = await processReleaseDocuments(base.id, release.id, [
         {
           sourceKey,
