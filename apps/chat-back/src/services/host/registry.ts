@@ -16,6 +16,14 @@ import { loadHostContextLimits } from './host-context.config.js';
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const ref = z.string().regex(/^OMNIA_SECRET_[A-Z0-9_]+$/);
+const credentialBundleSchema = z.record(
+  ref,
+  z
+    .string()
+    .min(32)
+    .max(4096)
+    .refine((value) => value === value.trim()),
+);
 const entry = z
   .object({
     id,
@@ -85,6 +93,11 @@ const claims = z
 function denied(): never {
   throw new HostIntegrationError('forbidden', 'Integration unavailable');
 }
+function loadCredentialBundle(env: NodeJS.ProcessEnv) {
+  const path = env.OMNIA_REGISTRY_CREDENTIALS_FILE?.trim();
+  if (!path) return undefined;
+  return credentialBundleSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+}
 function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
   if (
     env.HOST_ADAPTER !== 'registry' ||
@@ -95,6 +108,7 @@ function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
   const entries = z
     .array(registryEntry)
     .parse(JSON.parse(readFileSync(env.OMNIA_REGISTRY_FILE, 'utf8')));
+  const credentials = loadCredentialBundle(env);
   const used = new Set<string>();
   for (const item of entries) {
     if (!item.active) continue;
@@ -108,7 +122,7 @@ function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
     if (new Set(item.keys.map((k) => k.kid)).size !== item.keys.length)
       return denied();
     for (const key of [item.apiKey, ...item.keys.map((k) => k.secret)]) {
-      const value = credential(env, key);
+      const value = credential(env, key, credentials);
       if (used.has(value)) return denied();
       used.add(value);
     }
@@ -129,8 +143,12 @@ function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
     return denied();
   return row;
 }
-function credential(env: NodeJS.ProcessEnv, key?: string) {
-  const value = key && env[key];
+function credential(
+  env: NodeJS.ProcessEnv,
+  key?: string,
+  credentials = loadCredentialBundle(env),
+) {
+  const value = key && (credentials ? credentials[key] : env[key]);
   if (!value || value !== value.trim() || value.length < 32) return denied();
   return value;
 }
