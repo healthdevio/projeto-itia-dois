@@ -19,13 +19,25 @@
         "secret": "OMNIA_SECRET_AGENDA_SIGN"
       }
     ],
-    "tools": ["list_upcoming", "search_records"],
+    "tools": [
+      "list_calendar_events",
+      "list_pending_tasks",
+      "list_routine_rules",
+      "list_upcoming",
+      "search_records",
+      "create_task",
+      "create_event",
+      "update_event",
+      "update_task",
+      "complete_task",
+      "update_routine"
+    ],
     "requestsPerMinute": {
       "system": 60,
       "tenant": 30,
       "user": 10
     },
-    "maxTools": 10,
+    "maxTools": 11,
     "revokedSessions": []
   }
 ]
