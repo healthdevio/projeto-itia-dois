@@ -1,6 +1,6 @@
 # Integrações do Omnia por sistema e organização
 
-Esta entrega local parte de `develop@13c8a56d`. O modo `registry` é opcional. A demonstração usa comandos determinísticos, vetores sintéticos e PostgreSQL real. O comportamento de um modelo externo continua sujeito a homologação.
+Este guia descreve a arquitetura no código da branch `develop`. O modo `registry` é opcional. A demonstração usa comandos determinísticos, vetores sintéticos e PostgreSQL real; resultados da demonstração não atestam qualidade de um modelo externo.
 
 ## Início rápido
 
@@ -29,9 +29,9 @@ A demonstração possui uma conta sintética fixa por servidor. Nunca publique e
 | `services/host/host-tool-catalog.service.ts` e `host-tool-execution.service.ts`                                | O catálogo filtra permissões e valida schemas. O Set de chamadas em curso protege apenas uma réplica durante a chamada.                                                                                                                                                                                         |
 | `services/sse/sse.service.ts`, `broadcaster.ts` e `apps/docker/pw2c/docker-stack.yml`                          | Canais e filas são locais. A stack tem uma réplica por serviço.                                                                                                                                                                                                                                                 |
 | `chat-omnia/public/embed.js` e `src/transport/rest/restChatDataSource.ts`                                      | A integração legada leva o token pelo fragmento e o reutiliza. O cancelamento do leitor podia remover o canal antes do DELETE.                                                                                                                                                                                  |
-| `AgendaLec/server/src/omnia.js`, teste de integração, guia, Vite e HTML                                        | A prova local faz associação de sessão em Map, restringe escrita e usa loopback. Esses arquivos foram consultados em leitura.                                                                                                                                                                                   |
+| `apps/packages/sdk/src/embed.ts` e `apps/packages/sdk/src/server/`                                             | O SDK tipa a API do widget, fornece emissão de credencial v2 e helpers para o protocolo do Host; autenticação do produto e rotas permanecem responsabilidade do consumidor.                                                                                                                                     |
 
-O SDK e o Core já têm tipos estruturais equivalentes para HostPrincipal. Ambos receberam os campos opcionais. O teste de conformidade do SDK protege a compatibilidade. A branch também aplica a migration do Core no teste isolado message-flow para que a tabela de memórias exista.
+O SDK e o Core mantêm tipos conformes para `HostPrincipal`, contexto, ferramentas e execução. O teste de conformidade compara as superfícies públicas sem importar módulos do backend no build do SDK. Para uma visão independente de produto, veja o [guia modular do SDK](./sdk/integracao-modular.md).
 
 ## Arquitetura e decisão de integração
 
@@ -194,7 +194,7 @@ Para ingestão, normalize Markdown em texto e seções, extraia texto de PDF em 
 
 ## Diagnóstico de falhas e implantação futura
 
-- Se receber 401, confira relógio, assinatura, kid, origem, registro e uso único. Capture apenas status, horário e request ID. O fluxo legado pode reaproveitar um token vencido em DELETE. Essa é uma hipótese para o AgendaLec. Na demonstração o cancelamento do leitor antes do DELETE produziu 404. O frontend agora encerra o canal antes de cancelar a leitura em caso de sucesso.
+- Se receber 401, confira relógio, assinatura, `kid`, origem, registro e uso único. Capture apenas status, horário e request ID. Clientes legados podem expirar ou reutilizar credenciais antes da limpeza do canal; valide esse fluxo no cliente e na implantação em uso. O SDK atual tenta remover o canal em uma chamada independente ao concluir ou cancelar.
 - Para 403, confira a sessão e as concessões no host. Para catálogo vazio, confira a lista tools, os schemas e os limites. Para falha de orientação, confira o hash canônico e a publicação ativa de cada base. Não desative a validação.
 - O log host.tool_execution relaciona request, integração, tenant, usuário pseudônimo, conversa, chamada, ferramenta, duração e resultado. Pending não é confirmação. Correlacione o id da chamada ao registro no host. Restrinja acesso aos logs e defina expurgo para ações, histórico, documentos, vetores e backups.
 - Antes de liberar, valide TLS, CSP, CORS, CSRF, segredo por integração, rotação, proteção de egress contra SSRF, limites distribuídos por usuário e tenant, circuit breaker, política de retenção, revisão de privacidade e tratamento de incidentes. Não envie identificadores sensíveis ao provedor.
