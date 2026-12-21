@@ -4,7 +4,6 @@ import type {
   ResolvedKnowledgePublication,
   ResolvedMandatoryGuidance,
 } from '../../sdk/contracts/knowledge-request.js';
-import { db } from '../src/db/index.js';
 import {
   knowledgeBaseReleases,
   knowledgeBases,
@@ -59,6 +58,7 @@ export async function resolveKnowledgeSnapshot(
           eq(knowledgeBases.hostId, options.authorizedHostId),
         )
       : undefined;
+  const { db } = await import('../src/db/index.js');
   return db.transaction(async (tx) => {
     await tx.execute(
       sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`,
