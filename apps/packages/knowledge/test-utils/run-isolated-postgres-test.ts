@@ -25,6 +25,10 @@ const testFiles: Record<string, string> = {
     chatBackRoot,
     'test/repositories/conversation-concurrency.postgres.test.ts',
   ),
+  'agent-config': resolve(
+    chatBackRoot,
+    'test/services/knowledge/agent-config.postgres.test.ts',
+  ),
 };
 
 function run(
@@ -180,7 +184,8 @@ async function main(): Promise<void> {
     if (
       testName === 'uploads' ||
       testName === 'message-flow' ||
-      testName === 'conversation-concurrency'
+      testName === 'conversation-concurrency' ||
+      testName === 'agent-config'
     ) {
       run(
         process.execPath,
@@ -209,7 +214,8 @@ async function main(): Promise<void> {
       cwd:
         testName === 'uploads' ||
         testName === 'message-flow' ||
-        testName === 'conversation-concurrency'
+        testName === 'conversation-concurrency' ||
+        testName === 'agent-config'
           ? chatBackRoot
           : knowledgeRoot,
       env: {
