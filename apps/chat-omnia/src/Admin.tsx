@@ -75,8 +75,10 @@ const sections = [
   'Publicações',
 ];
 const icons = [LayoutDashboard, Server, Users, Files, Layers];
+class SessionError extends Error {}
 async function call<T>(
   host: string,
+  actor?: string,
   path = '',
   method = 'GET',
   data?: File | string,
@@ -86,24 +88,39 @@ async function call<T>(
   const origin = parentOrigin();
   if (!origin) throw Error('Abra o painel pelo sistema em que você entrou.');
   const token = await requestCredential(origin).catch(() => {
-    throw Error('Sessão indisponível. Entre novamente pelo sistema de origem.');
+    throw new SessionError(
+      'Sessão indisponível. Entre novamente pelo sistema de origem.',
+    );
   });
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open(method, '/api/knowledge/documents' + path);
     x.setRequestHeader('X-Omnia-Tenant-Token', token);
+    if (actor) x.setRequestHeader('X-Knowledge-Actor', actor);
+    x.timeout = 120000;
+    x.ontimeout = () =>
+      reject(
+        Error('Tempo esgotado. Atualize o painel antes de repetir a operação.'),
+      );
     if (host) x.setRequestHeader('X-Knowledge-Host', host);
     const binary = path.endsWith('/original');
     x.responseType = binary ? 'blob' : 'json';
     x.onload = () => {
-      if (x.status >= 200 && x.status < 300)
+      if (x.status === 401 || x.status === 403)
+        return reject(
+          new SessionError(
+            x.status === 401
+              ? 'Sessão expirada. Entre novamente.'
+              : 'Acesso negado.',
+          ),
+        );
+      if (x.status >= 200 && x.status < 300 && (binary || x.response?.success))
         return resolve(binary ? x.response : x.response.data);
       reject(
         Error(
           (
             {
-              401: 'Sessão expirada. Entre novamente.',
-              403: 'Acesso negado.',
+              409: 'O estado mudou ou há um cadastro duplicado. Confira os dados antes de tentar novamente.',
               404: 'Recurso indisponível.',
               413: 'Arquivo acima de 20 MiB.',
             } as Record<number, string>
@@ -133,6 +150,31 @@ async function call<T>(
 }
 export default function Admin() {
   useTheme();
+  const [closed, setClosed] = useState('');
+  if (closed)
+    return (
+      <main className="admin p-8" role="status">
+        {closed}
+      </main>
+    );
+  return <Panel close={setClosed} />;
+}
+
+function Panel({ close }: { close: (reason: string) => void }) {
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (
+        event.source === window.parent &&
+        event.origin === parentOrigin() &&
+        event.data?.type === 'omnia:logout'
+      )
+        close(
+          'Sessão encerrada. Abra o painel novamente pelo sistema de origem.',
+        );
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [close]);
   const [account, setAccount] = useState<Account>();
   const [board, setBoard] = useState<Board>();
   const [host, setHost] = useState('');
@@ -143,18 +185,26 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [percent, setPercent] = useState(0);
   const [replace, setReplace] = useState('');
+  const actor = account?.actor;
   const load = useCallback(async () => {
-    const a = await call<Account>('', '/account');
+    const a = await call<Account>('', actor, '/account');
+    if (actor && actor !== a.actor)
+      throw new SessionError(
+        'Conta alterada. Reabra o painel pelo sistema de origem.',
+      );
     const h = a.hosts.find((x) => x.id === host)?.id || a.hosts[0]?.id || '';
-    const b = h ? await call<Board>(h) : undefined;
+    const b = h ? await call<Board>(h, a.actor) : undefined;
     return { a, h, b };
-  }, [host]);
+  }, [host, actor]);
   const pending = board?.jobs.some((j) =>
     ['processing', 'received'].includes(j.status),
   );
   useEffect(() => {
     let active = true;
+    let loading = false;
     const refresh = () => {
+      if (loading) return;
+      loading = true;
       void load()
         .then(({ a, h, b }) => {
           if (active) {
@@ -166,10 +216,13 @@ export default function Admin() {
         })
         .catch((e) => {
           if (active) {
-            setAccount(undefined);
+            if (e instanceof SessionError) return close(e.message);
             setBoard(undefined);
             setError(e.message);
           }
+        })
+        .finally(() => {
+          loading = false;
         });
     };
     if (!busy) refresh();
@@ -183,7 +236,7 @@ export default function Admin() {
       active = false;
       clearInterval(timer);
     };
-  }, [load, pending, busy]);
+  }, [load, pending, busy, close]);
   async function act(path: string, data?: string | File, download?: string) {
     if (busy) return;
     setBusy(true);
@@ -193,6 +246,7 @@ export default function Admin() {
     try {
       const result = await call<Blob>(
         host,
+        actor,
         path,
         download ? 'GET' : 'POST',
         data,
@@ -216,12 +270,13 @@ export default function Admin() {
         setReplace('');
       }
     } catch (e) {
+      if (e instanceof SessionError) return close(e.message);
       setMessage(e instanceof Error ? e.message : 'Não foi possível concluir.');
     } finally {
       setBusy(false);
     }
   }
-  if (!account)
+  if (!account || error)
     return (
       <main className="admin p-8" role="status">
         {error || 'Carregando painel…'}{' '}
@@ -250,7 +305,7 @@ export default function Admin() {
   const stale = !!draft && draft.parent !== (current?.id ?? null);
   const mutable = edit && !stale && draft?.status !== 'validated';
   const change = (id: string) => {
-    setBoard(undefined);
+    if (host !== id) setBoard(undefined);
     setHost(id);
     setAgent('');
     setReplace('');
@@ -280,6 +335,20 @@ export default function Admin() {
             );
           })}
         </nav>
+        <button
+          disabled={busy}
+          onClick={() => {
+            const origin = parentOrigin();
+            if (origin)
+              window.parent.postMessage(
+                { type: 'omnia:logout-request' },
+                origin,
+              );
+            close('Painel fechado. Conclua a saída no sistema de origem.');
+          }}
+        >
+          Sair do painel
+        </button>
       </aside>
       <main className="min-w-0 p-4 md:p-9 mx-auto w-full max-w-6xl">
         <header className="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -357,6 +426,7 @@ export default function Admin() {
           )}
           {((tab === 1 && admin) || (tab === 2 && edit && host)) && (
             <form
+              key={tab + host}
               onSubmit={(e) => {
                 e.preventDefault();
                 void act(
@@ -412,6 +482,9 @@ export default function Admin() {
                   </article>
                 )))}
 
+          {host && !board && tab >= 3 && (
+            <p role="status">Carregando documentos e publicações…</p>
+          )}
           {board && tab >= 3 && (
             <>
               <article>
@@ -456,7 +529,7 @@ export default function Admin() {
                         onClick={() => {
                           if (
                             confirm(
-                              'Publicar esta versão para todos os agentes do sistema?',
+                              `Publicar esta versão para todos os agentes do sistema? Documentos removidos da versão ativa: ${rows.filter((r) => r.removed).length}.`,
                             )
                           )
                             void act('/' + draft.id + '/publish');
@@ -498,6 +571,7 @@ export default function Admin() {
                     envios por sistema a cada 24 horas
                   </p>
                   <form
+                    key={host + replace}
                     onSubmit={(e) => {
                       e.preventDefault();
                       const f = new FormData(e.currentTarget).get('file');
@@ -599,7 +673,8 @@ export default function Admin() {
                       )}
                       <p>
                         {new Date(j.createdAt).toLocaleString('pt-BR')} ·
-                        Tentativas {j.attempts} · {j.chunkCount ?? 0} trechos
+                        {j.mimeType} · Tentativas {j.attempts} ·{' '}
+                        {j.chunkCount ?? 0} trechos
                       </p>
                       {['received', 'processing'].includes(j.status) && (
                         <progress aria-label="Processamento" />

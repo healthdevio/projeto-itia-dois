@@ -20,7 +20,12 @@ import {
   MemberGuard,
   type AdminRequest,
 } from '../services/knowledge/knowledge-upload-authorization.js';
-import { account, register, nameOf } from '../services/knowledge/account.js';
+import {
+  account,
+  findAgent,
+  register,
+  nameOf,
+} from '../services/knowledge/account.js';
 import {
   KnowledgeUploadService,
   type UploadFileInput,
@@ -45,6 +50,11 @@ export class KnowledgeDocumentsController {
     @Body('name') name: unknown,
   ) {
     return ok(register(r.scope, nameOf(name), false));
+  }
+  @Get('agents/:id')
+  @Header('Cache-Control', 'no-store')
+  getAgent(@Req() r: AdminRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(findAgent(r.scope, id));
   }
   @Post('agents') agent(@Req() r: AdminRequest, @Body('name') name: unknown) {
     return ok(register(r.scope, nameOf(name), true));
