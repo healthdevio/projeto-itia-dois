@@ -239,8 +239,10 @@ export function resolveRequestIdentity(
     attachVerifiedRequestIdentity(req, embed);
     return embed;
   }
-  if (token !== undefined)
+  if (token !== undefined) {
+    console.warn('widget.authentication_failed');
     throw new UnauthorizedException('Token do embed inválido ou expirado.');
+  }
 
   const rawCookie = readCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
   const verifiedUserId = verifySessionCookieValue(rawCookie, secret);
@@ -337,8 +339,10 @@ async function consumeEmbedCredential(
     "INSERT INTO embed_receipts (digest,expires_at) VALUES ($1,now()+interval '2 minutes') ON CONFLICT DO NOTHING",
     [digest],
   );
-  if (!inserted.rowCount)
+  if (!inserted.rowCount) {
+    console.warn('widget.replay_denied');
     throw new UnauthorizedException('Embed token already used');
+  }
   const cleanup =
     req.method === 'DELETE' &&
     /^\/api\/chat\/stream\/[^/?]+$/.test(
@@ -362,6 +366,7 @@ async function consumeEmbedCredential(
     if (
       rows.rows.some((row) => row.requests > limits[row.scope.split(':')[0]])
     ) {
+      console.warn('widget.rate_limited');
       res.setHeader('Retry-After', '60');
       throw new HttpException('Request limit reached', 429);
     }
@@ -407,8 +412,14 @@ export class IdentityMiddleware implements NestMiddleware {
           requested !== w.agentId ||
           req.headers['x-omnia-parent-origin'] !== w.origin ||
           req.headers['x-omnia-system'] !== identity.hostAccount?.hostId
-        )
+        ) {
+          console.warn(
+            w && req.headers['x-omnia-parent-origin'] !== w.origin
+              ? 'widget.origin_denied'
+              : 'widget.scope_denied',
+          );
           throw new UnauthorizedException('Widget scope mismatch');
+        }
         if (
           w.installation &&
           (req.method !== 'GET' ||
@@ -418,7 +429,13 @@ export class IdentityMiddleware implements NestMiddleware {
           throw new UnauthorizedException('Installation only');
       }
       if (identity.integrationId) {
-        await consumeEmbedCredential(identity, req, res);
+        try {
+          await consumeEmbedCredential(identity, req, res);
+        } catch (error) {
+          if (error instanceof HttpException) throw error;
+          console.error('widget.storage_failed');
+          throw new HttpException('Widget unavailable', 503);
+        }
       }
     }
     next();

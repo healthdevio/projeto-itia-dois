@@ -16,6 +16,16 @@ export type EmbedClaims = {
 // Only call after resolving the active session and approving the page on the server.
 export function issueEmbedToken(claims: EmbedClaims, secret: string) {
   if (secret.trim().length < 32) throw new Error('Invalid signing key');
+  const origin = new URL(claims.origin);
+  if (
+    origin.origin !== claims.origin ||
+    (origin.protocol !== 'https:' &&
+      (claims.agentId ||
+        process.env.NODE_ENV === 'production' ||
+        origin.protocol !== 'http:' ||
+        !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname)))
+  )
+    throw new Error('Invalid embed origin');
   const iat = Math.floor(Date.now() / 1000);
   const payload = Buffer.from(
     JSON.stringify({
