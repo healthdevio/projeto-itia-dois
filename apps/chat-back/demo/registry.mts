@@ -1,3 +1,5 @@
+import { createServer as httpsServer } from 'node:https';
+import { snippet } from '../../chat-omnia/src/embed/installation.ts';
 // Local fixture. Run via demo/run.ps1, never against an existing database.
 import type {} from '../../packages/sdk/src/embed.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -55,6 +57,14 @@ await pool.query(readFileSync('../packages/sdk/actions.sql', 'utf8'));
 await pool.query(
   'CREATE TABLE demo_records (system text,tenant text,subject text,label text)',
 );
+const widget = process.argv.includes('--widget');
+const tls = widget
+  ? {
+      key: readFileSync(process.env.OMNIA_DEMO_KEY!),
+      cert: readFileSync(process.env.NODE_EXTRA_CA_CERTS!),
+    }
+  : undefined;
+const protocol = widget ? 'https://' : 'http://';
 const actions = postgresActions(pool);
 const embedding = Array.from({ length: 2048 }, (_, i) => (i === 0 ? 1 : 0));
 async function publish(hostId: string | null, content: string) {
@@ -79,6 +89,11 @@ async function publish(hostId: string | null, content: string) {
       role: hostId ? 'complementary' : 'mandatory_global_guidance',
       sourceVersion: 'demo-1',
       contentHash: createHash('sha256').update(content).digest('hex'),
+      metadata: {
+        __omnia_knowledge_ingestion: {
+          maxChunkChars: Math.max(4000, content.length),
+        },
+      },
       title: 'Guide',
       content,
     })
@@ -105,7 +120,7 @@ Object.assign(process.env, {
   SESSION_SECRET: secret(),
 });
 const local = '127.0.0.1';
-const core = 'http://127.0.0.1:43100';
+const core = protocol + '127.0.0.1:43100';
 const entries: Record<string, unknown>[] = [];
 const servers: ReturnType<typeof createServer>[] = [];
 async function host(
@@ -116,9 +131,9 @@ async function host(
   seed: string,
   guide: string,
 ) {
-  const tenant = 'alpha',
+  const tenant = widget && system === 'crm' ? 'beta' : 'alpha',
     integration = system + '_' + tenant,
-    origin = 'http://' + local + ':' + port;
+    origin = protocol + local + ':' + port;
   const key = 'OMNIA_SECRET_' + system.toUpperCase();
   const signing = (process.env[key + '_SIGN'] = secret());
   const apiKey = (process.env[key] = secret());
@@ -225,7 +240,12 @@ async function host(
     },
   });
   const tools = ['list_' + resource, 'list_' + secondary, 'create_' + resource];
+  const agentId = randomUUID(),
+    cookie = 'demo_' + system + '=' + secret();
   const row = {
+    widgetAgents: widget
+      ? [{ id: agentId, name: system, active: true, origins: [origin] }]
+      : [],
     id: integration,
     system,
     tenant,
@@ -239,19 +259,70 @@ async function host(
     keys: [{ kid: 'current', secret: key + '_SIGN' }],
     tools,
     maxTools: 3,
+    allowInternalNetwork: true,
   };
   await publish(row.knowledge, guide);
   entries.push(row);
-  const server = createServer(async (req, res) => {
+  let expired = false;
+  const code = widget
+    ? snippet(
+        {
+          id: agentId,
+          name: system,
+          hostName: system,
+          active: true,
+          system,
+          origins: [origin],
+          requiresPublication: true,
+          published: true,
+        },
+        origin,
+        core,
+        {
+          theme: 'auto',
+          position: 'bottom-right',
+          title: system,
+          label: 'Abrir chat Omnia',
+        },
+      )
+    : '';
+  const server = tls ? httpsServer(tls) : createServer();
+  server.on('request', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/json');
     try {
       if (req.headers.host !== local + ':' + port) throw Error();
+      if (widget && req.method === 'GET' && req.url === '/instalar') {
+        res.setHeader(
+          'Set-Cookie',
+          cookie + '; HttpOnly; SameSite=Strict; Secure; Path=/',
+        );
+        res.setHeader('Content-Type', 'text/html;charset=utf-8');
+        res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+        return res.end(`<meta name="viewport" content="width=device-width"><iframe allow="clipboard-write" style="position:fixed;inset:0;width:100%;height:100%;border:0" src="${core}/instalar?embed=1&agentId=${agentId}&system=${system}&parentOrigin=${encodeURIComponent(origin)}"></iframe><script>
+        const frame=document.querySelector('iframe')
+        onmessage=async e=>{
+          if(e.origin!=='${core}'||e.source!==frame.contentWindow||e.data?.type!=='omnia:request')return
+          const token=await fetch('/token',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json())
+          e.source.postMessage({type:'omnia:credential',id:e.data.id,token},e.origin)
+        }</script>`);
+      }
       if (req.method === 'GET' && req.url === '/') {
+        if (widget)
+          res.setHeader(
+            'Set-Cookie',
+            cookie + '; HttpOnly; SameSite=Strict; Secure; Path=/',
+          );
         res.setHeader('Content-Type', 'text/html;charset=utf-8');
         res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
         return res.end(
           readFileSync('demo/host.html', 'utf8')
+            .replace(
+              '<!-- WIDGET_SCRIPT -->',
+              widget
+                ? code
+                : '<script src="http://127.0.0.1:43100/embed.js" data-system-id="SYSTEM"></script>',
+            )
             .replaceAll('SYSTEM', system)
             .replaceAll('PRIMARY', resource)
             .replaceAll('SECONDARY', secondary),
@@ -264,6 +335,28 @@ async function host(
         if (raw.length > 16384) throw Error();
       }
       const body = JSON.parse(raw);
+      if (widget && req.url?.startsWith('/api/omnia/widget-token/')) {
+        if (
+          req.url !== '/api/omnia/widget-token/' + agentId ||
+          req.headers.origin !== origin ||
+          req.headers['content-type'] !== 'application/json' ||
+          expired ||
+          !req.headers.cookie?.split('; ').includes(cookie)
+        )
+          throw Error();
+        return res.end(
+          JSON.stringify({
+            token: issueEmbedToken(
+              {
+                ...claims,
+                agentId,
+                page: body.page === secondary ? secondary : resource,
+              },
+              signing,
+            ),
+          }),
+        );
+      }
       if (req.url?.startsWith('/api/omnia/'))
         return res.end(
           JSON.stringify(
@@ -279,12 +372,20 @@ async function host(
         req.headers['content-type'] !== 'application/json'
       )
         throw Error();
+      if (
+        widget &&
+        (!req.headers.cookie?.split('; ').includes(cookie) || expired)
+      )
+        throw Error();
       if (req.url === '/token')
         return res.end(
           JSON.stringify(
             issueEmbedToken(
               {
                 ...claims,
+                ...(widget
+                  ? { agentId, purpose: 'widget-installation' as const }
+                  : {}),
                 page: body.page === secondary ? secondary : resource,
               },
               signing,
@@ -322,6 +423,11 @@ async function host(
     host,
     list,
     origin,
+    agentId,
+    code,
+    expire: () => {
+      expired = true;
+    },
     token: () => issueEmbedToken(claims, signing),
   };
 }
@@ -418,7 +524,21 @@ const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       ),
   })
   .compile();
-const app = moduleRef.createNestApplication<NestExpressApplication>();
+const app = moduleRef.createNestApplication<NestExpressApplication>(
+  tls ? { httpsOptions: tls } : {},
+);
+if (widget)
+  app.use(
+    '/instalar',
+    (_req: import('express').Request, res: import('express').Response) =>
+      res
+        .type('html')
+        .send(
+          readFileSync(
+            '../chat-omnia/node_modules/.cache/omnia-demo/index.html',
+          ),
+        ),
+  );
 app.useStaticAssets(resolve('../chat-omnia/node_modules/.cache/omnia-demo'));
 await app.listen(43100, local);
 async function stop() {
@@ -447,6 +567,68 @@ const message = (message: string) => ({
   origin: 'frontend',
 });
 async function check() {
+  if (widget) {
+    const scope = (agentId: string) => ({
+      'X-Omnia-Agent-Id': agentId,
+      'X-Omnia-System': agenda.claims.system,
+      'X-Omnia-Parent-Origin': agenda.origin,
+    });
+    const agentToken = (agentId: string) =>
+      issueEmbedToken({ ...agenda.claims, agentId }, agenda.signing);
+    const session = async (agentId: string, signed?: string) =>
+      (
+        await fetch(core + '/api/widget/session', {
+          headers: {
+            ...scope(agentId),
+            ...(signed ? { 'X-Omnia-Tenant-Token': signed } : {}),
+          },
+        })
+      ).status;
+    const token = agentToken(agenda.agentId);
+    assert.equal(await session(agenda.agentId), 401);
+    assert.equal(await session(agenda.agentId, agenda.token()), 401);
+    assert.equal(await session(agenda.agentId, token), 200);
+    assert.equal(await session(agenda.agentId, token), 401);
+    assert.equal(await session(crm.agentId, agentToken(agenda.agentId)), 401);
+    assert.equal(await session(crm.agentId, agentToken(crm.agentId)), 401);
+    const inspect = async (id: string, token: string) =>
+      (
+        await fetch(core + '/api/widget/installation', {
+          headers: { ...scope(id), 'X-Omnia-Tenant-Token': token },
+        })
+      ).status;
+    const installer = (agentId: string) =>
+      issueEmbedToken(
+        { ...agenda.claims, agentId, purpose: 'widget-installation' },
+        agenda.signing,
+      );
+    assert.equal(await inspect(crm.agentId, installer(crm.agentId)), 401);
+    const absent = randomUUID();
+    assert.equal(await inspect(absent, installer(absent)), 401);
+    assert.equal(await inspect(agenda.agentId, installer(agenda.agentId)), 200);
+    assert.equal(
+      await inspect(agenda.agentId, agentToken(agenda.agentId)),
+      403,
+    );
+    assert.equal(await session(agenda.agentId, installer(agenda.agentId)), 401);
+    const cookie = (await fetch(agenda.origin)).headers
+      .get('set-cookie')!
+      .split(';')[0];
+    const refused = await fetch(
+      agenda.origin + '/api/omnia/widget-token/' + agenda.agentId,
+      {
+        method: 'POST',
+        headers: {
+          cookie,
+          Origin: crm.origin,
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      },
+    );
+    assert.equal(refused.status, 403);
+    console.log('PASS widget authentication, scope, agent, replay and origin');
+  }
   const headers = { 'X-Omnia-Tenant-Token': agenda.token() };
   const replay = await Promise.all(
     [1, 2].map(() => fetch(core + '/api/conversations/current', { headers })),
@@ -507,6 +689,7 @@ async function check() {
     try {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 900 },
+        ignoreHTTPSErrors: widget,
       });
       page.setDefaultTimeout(8000);
       const failures: unknown[] = [];
@@ -519,9 +702,52 @@ async function check() {
             new URL(r.url()).pathname,
             r.status(),
           );
-        if (r.status() >= 400 && r.url().includes('/api/'))
+        if (
+          r.status() >= 400 &&
+          r.url().includes('/api/') &&
+          !(widget && r.status() === 403 && r.url().includes('widget-token'))
+        )
           failures.push([r.request().method(), r.status()]);
       });
+      if (widget) {
+        await page
+          .context()
+          .grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.goto(crm.origin + '/instalar');
+        await page.waitForLoadState('networkidle');
+        const generator = page.frameLocator('iframe');
+        assert.equal(
+          await generator.getByLabel('Código de instalação').inputValue(),
+          crm.code,
+        );
+        await generator.getByRole('button', { name: 'Copiar código' }).click();
+        await generator.getByText('Código copiado.').waitFor();
+        assert.equal(
+          (
+            await page.evaluate(() => navigator.clipboard.readText())
+          ).replaceAll('\r', ''),
+          crm.code,
+        );
+        await generator
+          .getByLabel('Tema', { exact: true })
+          .selectOption('dark');
+        assert.match(
+          await generator.getByLabel('Código de instalação').inputValue(),
+          /data-theme="dark"/,
+        );
+        for (const width of [320, 375, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.ok(
+            await generator
+              .locator('body')
+              .evaluate(
+                (body: HTMLElement) => body.scrollWidth <= body.clientWidth,
+              ),
+            'overflow ' + width,
+          );
+        }
+        console.log('PASS generator + generated snippet + responsive layout');
+      }
       await page.goto(crm.origin);
       const history = page.waitForResponse((r: BrowserResponse) =>
         r.url().endsWith('/api/conversations/current'),
@@ -559,6 +785,66 @@ async function check() {
         .filter({ hasText: /oportunidades . No CRM/ })
         .waitFor({ state: 'attached' });
       await secondClosed;
+      if (widget) {
+        const diagnostics = await page.evaluate(() =>
+          window.Omnia.diagnostics(),
+        );
+        console.log('Widget', diagnostics);
+        for (const key of [
+          'agent',
+          'iframe',
+          'api',
+          'token',
+          'sse',
+          'css',
+          'rest',
+        ])
+          assert.equal(diagnostics[key], 'ok');
+        await page.evaluate(() => window.Omnia.close());
+        for (const width of [320, 375, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.evaluate(() => window.Omnia.open());
+          await page
+            .frameLocator('#omnia-embed-frame')
+            .locator('textarea')
+            .first()
+            .waitFor();
+          const rect = await page.locator('#omnia-embed-frame').boundingBox();
+          assert.ok(
+            rect &&
+              rect.width <= width &&
+              rect.x >= 0 &&
+              rect.x + rect.width <= width,
+          );
+          await page.evaluate(() => window.Omnia.close());
+        }
+        console.log('PASS mobile and desktop widget layout');
+        await page.setViewportSize({ width: 375, height: 800 });
+        await page.route(
+          '**/api/widget/session',
+          (route: { abort(): Promise<void> }) => route.abort(),
+        );
+        await page.evaluate(() => window.Omnia.open());
+        await page
+          .frameLocator('#omnia-embed-frame')
+          .getByRole('alert')
+          .waitFor();
+        await page.waitForFunction(
+          () => window.Omnia.diagnostics().api === 'error',
+        );
+        await page.unroute('**/api/widget/session');
+        await page.evaluate(() => window.Omnia.close());
+        crm.expire();
+        await page.evaluate(() => window.Omnia.open());
+        await page
+          .frameLocator('#omnia-embed-frame')
+          .getByRole('alert')
+          .waitFor();
+        assert.equal(
+          await page.evaluate(() => window.Omnia.diagnostics().token),
+          'error',
+        );
+      }
       await page.evaluate(() => window.Omnia.destroy());
       assert.equal(await page.locator('iframe').count(), 0);
       assert.deepEqual(failures, []);
@@ -634,6 +920,6 @@ if (process.argv.includes('--check')) {
     await stop();
   }
 } else {
-  console.log('Agenda http://127.0.0.1:43101 · CRM http://127.0.0.1:43102');
+  console.log('Agenda', agenda.origin, 'CRM', crm.origin);
   process.once('SIGINT', () => void stop());
 }

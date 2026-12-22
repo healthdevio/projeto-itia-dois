@@ -127,6 +127,13 @@ test(
         .values({ knowledgeBaseId: base.id, version: 'integration-1' })
         .returning();
       assert.ok(release);
+      const metadata = {
+        __omnia_knowledge_ingestion: {
+          chunker: 'lossless-v1',
+          maxChunkChars: Math.max(4000, source.text.length),
+          embeddingModel: 'local-test-embedding',
+        },
+      };
       const [mandatory] = await db
         .insert(knowledgeDocuments)
         .values({
@@ -137,6 +144,7 @@ test(
           sourceVersion: 'canonical-integration-1',
           contentHash: source.sha256,
           title: 'Orientação Global obrigatória',
+          metadata,
           content: source.text,
         })
         .returning();
@@ -152,6 +160,7 @@ test(
             .update(complementText)
             .digest('hex'),
           title: 'Manual complementar',
+          metadata,
           content: complementText,
         })
         .returning();
@@ -213,7 +222,10 @@ test(
       const provider = createNvidiaProvider(process.env);
       const respond = provider.respond.bind(provider);
       let evaluations = 0;
-      const drained = Promise.withResolvers<void>();
+      let resolveDrained!: () => void;
+      const drained = new Promise<void>((resolve) => {
+        resolveDrained = resolve;
+      });
       const service = new MessageProcessingService(
         { load: async () => undefined } as unknown as HostContextService,
         {
@@ -226,7 +238,7 @@ test(
                 request.message.includes('criar | atualizar | ignorar') &&
                 ++evaluations === 2
               )
-                drained.resolve();
+                resolveDrained();
               return result;
             },
           },
@@ -254,7 +266,7 @@ test(
         },
       );
       assert.deepEqual(deltas, ['resposta']);
-      await drained.promise;
+      await drained;
 
       for (const payload of payloads.filter((item) =>
         item.messages.some(
