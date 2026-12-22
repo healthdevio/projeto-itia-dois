@@ -16,8 +16,6 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
 import { assertDisposableKnowledgeDatabase } from '../../../../packages/knowledge/test-utils/isolation.js';
-import { initializeGlobalGuidance } from '../../../../packages/knowledge/canonical/initialize.js';
-import { closeDb } from '../../../../packages/knowledge/src/db/index.js';
 import { DEFAULT_AGENT_CONFIG } from '../../../../packages/sdk/src/agent-config.js';
 import { issueEmbedToken } from '../../../../packages/sdk/src/server/token.js';
 import { ApiExceptionFilter } from '../../../src/common/filters/api-exception.filter.js';
@@ -92,6 +90,10 @@ test(
   },
   async () => {
     await assertDisposableKnowledgeDatabase();
+    const [{ initializeGlobalGuidance }, { closeDb }] = await Promise.all([
+      import('../../../../packages/knowledge/canonical/initialize.js'),
+      import('../../../../packages/knowledge/src/db/index.js'),
+    ]);
     const previousEnv = { ...process.env };
     const previousFetch = globalThis.fetch;
     const directory = await mkdtemp(join(tmpdir(), 'omnia-agent-config-'));
