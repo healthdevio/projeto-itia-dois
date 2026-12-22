@@ -56,6 +56,18 @@ const entry = z
       .strict()
       .optional(),
     maxTools: z.number().int().positive().max(100),
+    widgetAgents: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            name: z.string().trim().min(1).max(80),
+            active: z.boolean(),
+            origins: z.array(z.string().url()).min(1).optional(),
+          })
+          .strict(),
+      )
+      .default([]),
     revokedSessions: z.array(id).default([]),
     theme: z.enum(['light', 'dark']).optional(),
     createdAt: z.iso.datetime().optional(),
@@ -87,6 +99,8 @@ const claims = z
     exp: z.number().int(),
     nonce: z.uuid(),
     page: id.optional(),
+    agentId: z.uuid().optional(),
+    purpose: z.literal('widget-installation').optional(),
   })
   .strict();
 
@@ -110,7 +124,18 @@ function lookup(env: NodeJS.ProcessEnv, system?: string, tenant?: string) {
     .parse(JSON.parse(readFileSync(env.OMNIA_REGISTRY_FILE, 'utf8')));
   const credentials = loadCredentialBundle(env);
   const used = new Set<string>();
+  const agentIds = new Set<string>();
   for (const item of entries) {
+    for (const agent of item.widgetAgents) {
+      if (
+        agentIds.has(agent.id) ||
+        agent.origins?.some(
+          (origin) => !item.origins.includes(origin) || !isWidgetOrigin(origin),
+        )
+      )
+        return denied();
+      agentIds.add(agent.id);
+    }
     if (!item.active) continue;
     if (
       item.system === system &&
@@ -165,8 +190,16 @@ export function verifyRegistryToken(
       JSON.parse(Buffer.from(match[1], 'base64url').toString()),
     );
     const row = lookup(env, c.system, c.tenant);
+    const agent = row.widgetAgents.find((a) => a.id === c.agentId);
+    const installation = c.purpose === 'widget-installation';
     const now = Math.floor(Date.now() / 1000);
     if (
+      (installation && !c.agentId) ||
+      (c.agentId &&
+        (!agent ||
+          (!installation && !agent.active) ||
+          !isWidgetOrigin(c.origin) ||
+          !(agent.origins ?? row.origins).includes(c.origin))) ||
       c.exp <= now ||
       c.iat > now ||
       c.exp - c.iat > 60 ||
@@ -186,7 +219,15 @@ export function verifyRegistryToken(
       userId:
         'registry:' +
         createHash('sha256')
-          .update(JSON.stringify([row.id, c.system, c.tenant, c.subject]))
+          .update(
+            JSON.stringify([
+              row.id,
+              c.system,
+              c.tenant,
+              c.subject,
+              ...(c.agentId ? [c.agentId, c.session] : []),
+            ]),
+          )
           .digest('base64url'),
       tenantId: c.tenant,
       ...(row.knowledge ? { knowledgeHostId: row.knowledge } : {}),
@@ -196,6 +237,18 @@ export function verifyRegistryToken(
         subject: c.subject,
         sessionId: c.session,
       },
+      ...(agent
+        ? {
+            widget: {
+              agentId: agent.id,
+              origin: c.origin,
+              installation,
+              name: agent.name,
+              active: agent.active,
+              hostName: row.name,
+            },
+          }
+        : {}),
       integrationId: row.id,
       requestsPerMinute: row.requestsPerMinute,
       page: c.page,
@@ -262,4 +315,12 @@ export function registryIntegration(env: NodeJS.ProcessEnv): HostIntegration {
       return adapter.executeTool(request);
     },
   };
+}
+function isWidgetOrigin(value: string) {
+  try {
+    const url = new URL(value);
+    return url.origin === value && url.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
