@@ -47,6 +47,8 @@ Substitua P por NVIDIA ou OPENAI em cada linha. Os limites verificados são exig
 
 | Nome                                                                                 | Regra                                                                                                                                                        |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| EMBEDDING_PROVIDER | Use `nvidia` (padrão) ou `ollama`. O provedor de chat é independente. |
+| OLLAMA_EMBEDDING_BASE_URL, OLLAMA_EMBEDDING_MODEL | Com `ollama`, informe a URL raiz sem `/api/embed` e o modelo, por exemplo `qwen3-embedding:4b`. O servidor deve aceitar `dimensions=2048`. Reindexe documentos ao trocar de modelo. |
 | NVIDIA_EMBEDDING_BASE_URL, NVIDIA_EMBEDDING_MODEL                                    | Padrão https://integrate.api.nvidia.com/v1 e nvidia/nemotron-3.5-embed-1b. Vetor de 2048 dimensões.                                                          |
 | EMBEDDING_EXTERNAL_SEND_ENABLED                                                      | false desabilita envio externo. Padrão ligado.                                                                                                               |
 | EMBEDDING_EXTERNAL_SEND_DEFAULT_ACTION                                               | mask por padrão, block ou allow. allow pode enviar texto original.                                                                                           |

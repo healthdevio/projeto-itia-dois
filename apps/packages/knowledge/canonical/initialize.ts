@@ -1,3 +1,4 @@
+import { embeddingProvider } from '../embeddings/nvidia-embeddings.js';
 import { eq } from 'drizzle-orm';
 import { db } from '../src/db/index.js';
 import { knowledgeBases, knowledgeBaseReleases } from '../src/db/schema.js';
@@ -48,6 +49,7 @@ export async function initializeGlobalGuidance() {
     );
   }
   if (
+    embeddingProvider() === 'nvidia' &&
     !process.env.NVIDIA_API_KEY?.trim() &&
     candidate?.status !== 'validated'
   ) {

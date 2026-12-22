@@ -81,7 +81,8 @@ export function protectEmbeddingInput(
     if (config.auditEnabled) {
       logEmbeddingProtection({
         timestamp,
-        provider: 'nvidia',
+        provider:
+          env.EMBEDDING_PROVIDER?.trim() === 'ollama' ? 'ollama' : 'nvidia',
         operation: 'generateEmbedding',
         inputType,
         decision: policy.decision,
@@ -106,7 +107,8 @@ export function protectEmbeddingInput(
     if (env.EMBEDDING_PROTECTION_AUDIT_ENABLED !== 'false') {
       logEmbeddingProtection({
         timestamp,
-        provider: 'nvidia',
+        provider:
+          env.EMBEDDING_PROVIDER?.trim() === 'ollama' ? 'ollama' : 'nvidia',
         operation: 'generateEmbedding',
         inputType,
         decision: 'block',
