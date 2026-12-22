@@ -744,11 +744,18 @@ async function check() {
   assert.equal((await crm.list()).length, 1);
 
   if (process.env.OMNIA_TEST_PLAYWRIGHT) {
-    const { chromium } = await import(process.env.OMNIA_TEST_PLAYWRIGHT);
-    const browser = await chromium.launch({
-      executablePath: process.env.OMNIA_CHROMIUM,
-      headless: true,
-    });
+    const { chromium, firefox } = await import(
+      process.env.OMNIA_TEST_PLAYWRIGHT
+    );
+    const useFirefox = process.env.OMNIA_TEST_BROWSER === 'firefox';
+    const browser = useFirefox
+      ? await firefox.launch({
+          firefoxUserPrefs: { 'network.cookie.cookieBehavior': 1 },
+        })
+      : await chromium.launch({
+          executablePath: process.env.OMNIA_CHROMIUM,
+          headless: true,
+        });
     try {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 900 },
@@ -772,7 +779,7 @@ async function check() {
         )
           failures.push([r.request().method(), r.status()]);
       });
-      if (widget) {
+      if (widget && !useFirefox) {
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Network.enable');
         await cdp.send('Network.setCookieControls', {
