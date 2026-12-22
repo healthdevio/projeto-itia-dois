@@ -54,7 +54,7 @@ const entry = z
         user: z.number().int().positive(),
       })
       .strict()
-      .optional(),
+      .default({ system: 1200, tenant: 600, user: 60 }),
     maxTools: z.number().int().positive().max(100),
     widgetAgents: z
       .array(
@@ -200,6 +200,7 @@ export function verifyRegistryToken(
           (!installation && !agent.active) ||
           !isWidgetOrigin(c.origin) ||
           !(agent.origins ?? row.origins).includes(c.origin))) ||
+      (env.NODE_ENV === 'production' && !isWidgetOrigin(c.origin)) ||
       c.exp <= now ||
       c.iat > now ||
       c.exp - c.iat > 60 ||

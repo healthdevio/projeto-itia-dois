@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { issueEmbedToken } from '../../../packages/sdk/src/server/token.js';
 import { verifyEmbedToken } from '../../src/middleware/identity.js';
 
@@ -72,6 +72,37 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
     issueEmbedToken({ ...claims, ...extra }, key);
   const verify = (token: string) => verifyEmbedToken(token, env);
   const scoped = issue({ agentId });
+  assert.deepEqual(verify(scoped)?.requestsPerMinute, {
+    system: 1200,
+    tenant: 600,
+    user: 60,
+  });
+  for (const invalid of ['http://host.test', origin + '/', origin + '/path'])
+    assert.throws(() => issue({ agentId, origin: invalid }));
+  assert.equal(
+    verify(issue({ agentId, origin: 'https://other.test' })),
+    undefined,
+  );
+  // Sign malformed claims with the real fixture key to exercise claim validation.
+  const payload = JSON.parse(
+    Buffer.from(scoped.split('.')[1], 'base64url').toString(),
+  );
+  for (const extra of [
+    { aud: 'other' },
+    { system: 'system_b', tenant: 'b', agentId: undefined },
+    { nonce: 'invalid' },
+    { exp: payload.iat + 61 },
+  ]) {
+    const body =
+      'v2.' +
+      Buffer.from(JSON.stringify({ ...payload, ...extra })).toString(
+        'base64url',
+      );
+    const signature = createHmac('sha256', env.OMNIA_SECRET_SIGN)
+      .update(body)
+      .digest('base64url');
+    assert.equal(verify(body + '.' + signature), undefined);
+  }
   assert.equal(verify(scoped)?.widget?.agentId, agentId);
   assert.equal(
     verify(issue({ agentId: 'a60ee791-72b6-4c91-a6ef-04055a219125' })),
