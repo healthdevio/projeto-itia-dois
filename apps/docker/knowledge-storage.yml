@@ -1,0 +1,18 @@
+version: '3.8'
+# Sobreposição para uma stack por ambiente. Volume externo pré-provisionado.
+services:
+  core:
+    environment:
+      KNOWLEDGE_UPLOAD_MAX_DAILY: '${KNOWLEDGE_UPLOAD_MAX_DAILY:-20}'
+      KNOWLEDGE_UPLOAD_DIR: /var/lib/omnia/originals
+      KNOWLEDGE_MEMBERS: ${KNOWLEDGE_MEMBERS:-[]}
+    volumes:
+      - originals:/var/lib/omnia/originals
+    deploy:
+      placement:
+        constraints:
+          - node.labels.omnia_originals == ${OMNIA_STORAGE_ENV:?defina OMNIA_STORAGE_ENV}
+volumes:
+  originals:
+    external: true
+    name: omnia-originals-${OMNIA_STORAGE_ENV:?defina OMNIA_STORAGE_ENV}
