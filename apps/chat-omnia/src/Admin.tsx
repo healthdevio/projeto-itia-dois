@@ -92,6 +92,7 @@ const sections = [
 ];
 const icons = [LayoutDashboard, Server, Users, Files, Layers, Settings];
 const CONFIG_ROOT = '/api/knowledge/agents';
+class SessionError extends Error {}
 async function call<T>(
   host: string,
   actor?: string,
@@ -272,6 +273,7 @@ function Panel({ close }: { close: (reason: string) => void }) {
   const [configSaving, setConfigSaving] = useState(false);
   const [configError, setConfigError] = useState('');
   const [configSaved, setConfigSaved] = useState('');
+  const actor = account?.actor;
   const load = useCallback(async () => {
     const a = await call<Account>('', actor, '/account');
     if (actor && actor !== a.actor)
@@ -322,12 +324,13 @@ function Panel({ close }: { close: (reason: string) => void }) {
       active = false;
       clearInterval(timer);
     };
-  }, [load, pending, busy]);
+  }, [load, pending, busy, close]);
   useEffect(() => {
     if (!agent || tab !== 5) return;
     let active = true;
     void call<AgentConfigRecord>(
       host,
+      actor,
       `/agents/${agent}/config`,
       'GET',
       undefined,
@@ -342,15 +345,16 @@ function Panel({ close }: { close: (reason: string) => void }) {
         setConfigError('');
       })
       .catch((e) => {
-        if (active)
-          setConfigError(
-            e instanceof Error ? e.message : 'Não foi possível carregar.',
-          );
+        if (!active) return;
+        if (e instanceof SessionError) return close(e.message);
+        setConfigError(
+          e instanceof Error ? e.message : 'Não foi possível carregar.',
+        );
       });
     return () => {
       active = false;
     };
-  }, [host, agent, tab, configReload]);
+  }, [host, agent, actor, tab, configReload, close]);
   const configDirty = Boolean(
     configRecord &&
     configDraft &&
@@ -403,6 +407,7 @@ function Panel({ close }: { close: (reason: string) => void }) {
     try {
       const saved = await call<AgentConfigRecord>(
         host,
+        actor,
         `/agents/${agent}/config`,
         'PUT',
         configValidation.value,
@@ -413,11 +418,12 @@ function Panel({ close }: { close: (reason: string) => void }) {
       setConfigRecord(saved);
       setConfigDraft(agentConfigValuesFromRecord(saved));
       setConfigSaved('Configuração salva.');
-      const updatedAccount = await call<Account>('', '/account').catch(
+      const updatedAccount = await call<Account>('', actor, '/account').catch(
         () => undefined,
       );
       if (updatedAccount) setAccount(updatedAccount);
     } catch (e) {
+      if (e instanceof SessionError) return close(e.message);
       setConfigError(
         e instanceof Error ? e.message : 'Não foi possível salvar.',
       );

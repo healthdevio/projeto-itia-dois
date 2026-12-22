@@ -214,6 +214,15 @@ describe('painel administrativo da configuração do agente', () => {
       admin,
       /Regras de\s+segurança, autorização e uso da base de conhecimento/,
     );
+    assert.match(
+      admin,
+      /call<AgentConfigRecord>\(\s*host,\s*actor,\s*`\/agents\/\$\{agent\}\/config`,\s*'GET',/,
+    );
+    assert.match(
+      admin,
+      /call<AgentConfigRecord>\(\s*host,\s*actor,\s*`\/agents\/\$\{agent\}\/config`,\s*'PUT',/,
+    );
+    assert.match(admin, /call<Account>\(\s*'',\s*actor,\s*'\/account',?\s*\)/);
     assert.match(css, /\.agent-config-preview-theme-dark/);
     assert.match(css, /\.agent-config-counter/);
     assert.match(css, /\.agent-config-error/);
