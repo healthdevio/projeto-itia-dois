@@ -9,6 +9,11 @@ export interface CreateChatDataSourceOptions {
 export function createChatDataSource(
   options: CreateChatDataSourceOptions = {},
 ): ChatDataSource {
+  if (
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('agentId')
+  )
+    return createRestChatDataSource({ baseUrl: '/' });
   const env = import.meta.env;
   const baseUrl = (options.baseUrl ?? env.VITE_API_BASE_URL ?? '').trim();
 

@@ -18,6 +18,14 @@ export type RequestIdentity = {
   userId: string;
   tenantId?: string;
   integrationId?: string;
+  widget?: {
+    agentId: string;
+    origin: string;
+    installation: boolean;
+    name: string;
+    active: boolean;
+    hostName: string;
+  };
   requestsPerMinute?: { system: number; tenant: number; user: number };
   page?: string;
   hostAccount?: Readonly<{
@@ -378,6 +386,9 @@ export class IdentityMiddleware implements NestMiddleware {
     res: ServerResponse,
     next: () => void,
   ): Promise<void> {
+    const requested = req.headers['x-omnia-agent-id'];
+    if (this.gateway && requested !== undefined)
+      throw new UnauthorizedException('Widget requires Registry');
     if (this.gateway) {
       const path =
         (req as IncomingMessage & { originalUrl?: string }).originalUrl ??
@@ -389,6 +400,23 @@ export class IdentityMiddleware implements NestMiddleware {
       }
     } else {
       const identity = resolveRequestIdentity(req, res, this.secret);
+      if (requested !== undefined || identity.widget) {
+        const w = identity.widget;
+        if (
+          !w ||
+          requested !== w.agentId ||
+          req.headers['x-omnia-parent-origin'] !== w.origin ||
+          req.headers['x-omnia-system'] !== identity.hostAccount?.hostId
+        )
+          throw new UnauthorizedException('Widget scope mismatch');
+        if (
+          w.installation &&
+          (req.method !== 'GET' ||
+            ((req as { originalUrl?: string }).originalUrl ?? req.url) !==
+              '/api/widget/installation')
+        )
+          throw new UnauthorizedException('Installation only');
+      }
       if (identity.integrationId) {
         await consumeEmbedCredential(identity, req, res);
       }

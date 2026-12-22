@@ -4,7 +4,9 @@ A interface pode ser incorporada em outras páginas via iframe. O loader
 `public/embed.js`, servido pela imagem web em `/embed.js`, injeta um botão
 flutuante e cria o iframe sob demanda na primeira abertura.
 
-## Script de incorporação
+Para instalar um agente autenticado, siga o [guia de instalação HTTPS](widget-instalacao.md). É necessário um emissor no servidor do Host.
+
+## Script de incorporação visual
 
 ```html
 <script
@@ -56,7 +58,7 @@ flutuante e cria o iframe sob demanda na primeira abertura.
 - `?theme=light` ou `?theme=dark` define o tema inicial do app e a paleta do
   botão/painel do loader.
 
-## Segurança e proxy
+## Segurança e proxy no modo visual
 
 - A interface e o Core são servidos na mesma origem; o Nginx de
   `apps/docker/nginx.conf` encaminha `/api` para o Core e o app usa
@@ -72,6 +74,4 @@ flutuante e cria o iframe sob demanda na primeira abertura.
   esse fluxo.
 - O site hospedeiro também precisa permitir o script, o CSS do widget e o iframe
   na própria CSP (`script-src`, `style-src` e `frame-src` para a origem do chat).
-- As rotas `/api/*` continuam usando a sessão pseudônima individual. Para uso
-  público multi-tenant, ainda é necessário implementar identidade/tenant e rate
-  limiting.
+- O modo integrado solicita uma credencial v2 por chamada e dispensa cookies de terceiros. O identificador público não autoriza acesso.

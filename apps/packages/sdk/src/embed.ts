@@ -8,6 +8,7 @@ export interface ActionDecision {
   resource?: string;
 }
 export interface EmbedEvents {
+  diagnostic: { step: string; state: 'ok' | 'error' | 'warning' | 'unchecked' };
   ready: Record<string, never>;
   'context.updated': ScreenContext;
   'action.completed': { resource: string };
@@ -15,9 +16,11 @@ export interface EmbedEvents {
 }
 export interface OmniaEmbed {
   init(options: {
+    agentId?: string;
     systemId: string;
     tokenProvider: (context: ScreenContext) => Promise<string>;
   }): void;
+  diagnostics(): Record<string, string>;
   open(): void;
   close(): void;
   toggle(): void;

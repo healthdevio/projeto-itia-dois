@@ -111,7 +111,12 @@ async function loadEmbed(
     addEventListener: () => undefined,
   };
   const window = {
-    location: { href: 'https://host.example.test/pagina' },
+    location: {
+      origin: 'https://host.example.test',
+      protocol: 'https:',
+      pathname: '/pagina',
+      href: 'https://host.example.test/pagina',
+    },
     matchMedia: (query: string) => ({
       matches: query === '(max-width: 767px)' ? mobile : false,
       addEventListener: () => undefined,
@@ -133,6 +138,8 @@ async function loadEmbed(
     URL,
     URLSearchParams,
     console,
+    setTimeout,
+    clearTimeout,
   });
 
   return {
@@ -479,4 +486,49 @@ it('envia o token do tenant somente no fragmento do iframe', async () => {
   const url = new URL(widget.frame()!.src);
   assert.equal(url.hash, '#omniaTenant=loja.user.exp.sig');
   assert.equal(url.search.includes('loja'), false);
+});
+it('rejeita origem, agente e janela incorretos e mantém segredos fora da URL', async () => {
+  const id = 'ea4cfcf3-1242-4517-9167-638965cbd521';
+  const attrs = {
+    'agent-id': id,
+    'system-id': 'portal',
+    auth: 'host',
+    'host-origin': 'https://host.example.test',
+  };
+  await assert.rejects(
+    loadEmbed({ ...attrs, 'host-origin': 'https://wrong.example' }),
+  );
+  await assert.rejects(loadEmbed({ ...attrs, 'tenant-token': 'legacy' }));
+  await assert.rejects(loadEmbed({ ...attrs, src: 'https://other.example' }));
+  const widget = await loadEmbed(attrs);
+  const api = (
+    widget.window as unknown as {
+      Omnia: { init(o: object): void; open(): void; close(): void };
+    }
+  ).Omnia;
+  let calls = 0;
+  const provider = async () => {
+    calls++;
+    return 'sensitive';
+  };
+  assert.throws(() =>
+    api.init({ agentId: 'other', systemId: 'portal', tokenProvider: provider }),
+  );
+  api.init({ agentId: id, systemId: 'portal', tokenProvider: provider });
+  api.open();
+  const frame = widget.frame()!;
+  assert.equal(new URL(frame.src).searchParams.get('agentId'), id);
+  assert.doesNotMatch(frame.src, /sensitive|token|#/);
+  const receive = widget.windowListeners.get('message')![0];
+  const data = { type: 'omnia:request', id };
+  receive({ origin: 'https://chat.example.test', source: {}, data });
+  receive({ origin: 'https://evil.test', source: frame.contentWindow, data });
+  assert.equal(calls, 0);
+  receive({
+    origin: 'https://chat.example.test',
+    source: frame.contentWindow,
+    data,
+  });
+  assert.equal(calls, 1);
+  api.close();
 });

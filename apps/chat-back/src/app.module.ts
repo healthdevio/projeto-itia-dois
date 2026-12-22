@@ -1,3 +1,4 @@
+import { WidgetController } from './controllers/widget.controller.js';
 import {
   MiddlewareConsumer,
   Module,
@@ -17,6 +18,7 @@ import { SuggestionsModule } from './services/suggestions/suggestions.module.js'
 import { KnowledgeModule } from './services/knowledge/knowledge.module.js';
 
 @Module({
+  controllers: [WidgetController],
   imports: [
     HostModule,
     HealthModule,

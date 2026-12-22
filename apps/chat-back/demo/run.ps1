@@ -1,4 +1,4 @@
-param([switch]$Check, [switch]$AgendaLec)
+param([switch]$Check, [switch]$AgendaLec, [switch]$Widget)
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot/.."
 try {
@@ -25,7 +25,26 @@ try {
     $env:KNOWLEDGE_MIGRATIONS_FOLDER='../packages/knowledge/drizzle'
     node --import tsx src/db/migrate-knowledge.ts
     if($LASTEXITCODE){throw 'Knowledge migration failed'}
-    if($AgendaLec){node --import tsx demo/registry.mts --check --agendalec}
+    if($Widget){
+      $openssl=(Get-Command openssl -ErrorAction SilentlyContinue).Source
+      if(!$openssl){$openssl='C:\Program Files\Git\usr\bin\openssl.exe'}
+      $key=New-TemporaryFile
+      $cert=New-TemporaryFile
+      $prior=$env:NODE_EXTRA_CA_CERTS
+      try{
+        & $openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext "subjectAltName=IP:127.0.0.1" -keyout $key.FullName -out $cert.FullName
+        if($LASTEXITCODE){throw 'Local TLS certificate failed'}
+        $env:NODE_EXTRA_CA_CERTS=$cert.FullName
+        $env:OMNIA_DEMO_KEY=$key.FullName
+        if($Check){node --import tsx demo/registry.mts --widget --check}
+        else{node --import tsx demo/registry.mts --widget}
+      }finally{
+        $env:NODE_EXTRA_CA_CERTS=$prior
+        $env:OMNIA_DEMO_KEY=$null
+        Remove-Item -LiteralPath $key.FullName,$cert.FullName
+      }
+    }
+    elseif($AgendaLec){node --import tsx demo/registry.mts --check --agendalec}
     elseif($Check){node --import tsx demo/registry.mts --check}
     else{node --import tsx demo/registry.mts}
     if($LASTEXITCODE){throw 'Demo failed'}
