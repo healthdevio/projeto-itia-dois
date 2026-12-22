@@ -413,7 +413,11 @@ export class IdentityMiddleware implements NestMiddleware {
           req.headers['x-omnia-parent-origin'] !== w.origin ||
           req.headers['x-omnia-system'] !== identity.hostAccount?.hostId
         ) {
-          console.warn('widget.scope_denied');
+          console.warn(
+            w && req.headers['x-omnia-parent-origin'] !== w.origin
+              ? 'widget.origin_denied'
+              : 'widget.scope_denied',
+          );
           throw new UnauthorizedException('Widget scope mismatch');
         }
         if (

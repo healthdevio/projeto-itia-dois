@@ -195,16 +195,10 @@ export function verifyRegistryToken(
     const now = Math.floor(Date.now() / 1000);
     if (
       (installation && !c.agentId) ||
-      (c.agentId &&
-        (!agent ||
-          (!installation && !agent.active) ||
-          !isWidgetOrigin(c.origin) ||
-          !(agent.origins ?? row.origins).includes(c.origin))) ||
-      (env.NODE_ENV === 'production' && !isWidgetOrigin(c.origin)) ||
+      (c.agentId && (!agent || (!installation && !agent.active))) ||
       c.exp <= now ||
       c.iat > now ||
       c.exp - c.iat > 60 ||
-      !row.origins.includes(c.origin) ||
       row.revokedSessions.includes(c.session)
     )
       return;
@@ -216,6 +210,14 @@ export function verifyRegistryToken(
       .update('v2.' + match[1])
       .digest('base64url');
     if (!timingSafeEqual(Buffer.from(mac), Buffer.from(match[2]))) return;
+    if (
+      ((agent || env.NODE_ENV === 'production') && !isWidgetOrigin(c.origin)) ||
+      !row.origins.includes(c.origin) ||
+      (agent?.origins && !agent.origins.includes(c.origin))
+    ) {
+      console.warn('widget.origin_denied');
+      return;
+    }
     return {
       userId:
         'registry:' +
