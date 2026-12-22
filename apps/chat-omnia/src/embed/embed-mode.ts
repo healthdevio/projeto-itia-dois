@@ -20,6 +20,13 @@ export function readEmbedMode(search: string): EmbedMode {
   };
 }
 
+/** Título explícito do embed; ausente ou inválido mantém o configurado. */
+export function readEmbedTitle(search: string): string | null {
+  const title = new URLSearchParams(search).get('title')?.trim();
+  if (!title || title.length > 80 || /\p{Cc}/u.test(title)) return null;
+  return title;
+}
+
 interface MessageTarget {
   postMessage(message: unknown, targetOrigin: string): void;
 }

@@ -24,7 +24,8 @@
 }
 .admin button,
 .admin input,
-.admin select {
+.admin select,
+.admin textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -33,6 +34,23 @@
   margin: 0.25rem 0.25rem 0.25rem 0;
   border: 1px solid var(--border);
   max-width: 100%;
+  cursor: pointer;
+  background: var(--background);
+  color: var(--foreground);
+}
+.admin textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.45;
+}
+.admin input,
+.admin select,
+.admin textarea {
+  cursor: text;
+}
+.admin select {
   cursor: pointer;
 }
 .admin label {
@@ -66,6 +84,193 @@
   border: 0;
   width: 100%;
   font-weight: 500;
+}
+.admin .agent-config-editor {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.admin .agent-config-heading {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+.admin .agent-config-heading p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.admin .agent-config-dirty {
+  color: var(--foreground) !important;
+  font-weight: 600;
+}
+.admin .agent-config-layout {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .admin .agent-config-layout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+  .admin .agent-config-preview {
+    position: sticky;
+    top: 1rem;
+  }
+}
+.admin .agent-config-field {
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+}
+.admin .agent-config-field > span {
+  font-weight: 600;
+}
+.admin .agent-config-field small {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  color: var(--muted-foreground);
+  line-height: 1.35;
+}
+.admin .agent-config-counter {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin .agent-config-error {
+  color: var(--destructive, #b91c1c);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.admin .agent-config-saved {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.admin [aria-invalid='true'] {
+  border-color: var(--destructive, #b91c1c);
+}
+.admin .agent-config-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.admin .agent-config-preview-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.admin .agent-config-preview-label span {
+  font-weight: 600;
+}
+.admin .agent-config-preview-label strong {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+.admin .agent-config-preview-window {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.35);
+  display: grid;
+  min-height: 17rem;
+  grid-template-rows: auto 1fr auto;
+  background: #ffffff;
+  color: #18181b;
+}
+.admin .agent-config-preview-window header {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid #e4e4e7;
+  background: #ffffff;
+}
+.admin .agent-config-preview-window header strong {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.admin .agent-config-preview-window header span {
+  font-size: 0.75rem;
+  color: #71717a;
+  overflow-wrap: anywhere;
+}
+.admin .agent-config-preview-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 1.25rem;
+  text-align: center;
+  background: #fafafa;
+}
+.admin .agent-config-preview-body p {
+  margin: 0;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #18181b;
+}
+.admin .agent-config-preview-body span {
+  font-size: 0.75rem;
+  color: #71717a;
+}
+.admin .agent-config-preview-window footer {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #e4e4e7;
+  font-size: 0.75rem;
+  color: #71717a;
+  background: #ffffff;
+}
+.admin .agent-config-preview-theme-dark {
+  background: #141416;
+  color: #fafafa;
+  border-color: #323237;
+}
+.admin .agent-config-preview-theme-dark header,
+.admin .agent-config-preview-theme-dark footer {
+  background: #141416;
+  border-color: #323237;
+}
+.admin .agent-config-preview-theme-dark header span,
+.admin .agent-config-preview-theme-dark footer,
+.admin .agent-config-preview-theme-dark .agent-config-preview-body span {
+  color: #a1a1aa;
+}
+.admin .agent-config-preview-theme-dark .agent-config-preview-body {
+  background: #1c1c20;
+}
+.admin .agent-config-preview-theme-dark .agent-config-preview-body p {
+  color: #fafafa;
+}
+@media (prefers-color-scheme: dark) {
+  .admin .agent-config-preview-theme-auto {
+    background: #141416;
+    color: #fafafa;
+    border-color: #323237;
+  }
+  .admin .agent-config-preview-theme-auto header,
+  .admin .agent-config-preview-theme-auto footer {
+    background: #141416;
+    border-color: #323237;
+  }
+  .admin .agent-config-preview-theme-auto header span,
+  .admin .agent-config-preview-theme-auto footer,
+  .admin .agent-config-preview-theme-auto .agent-config-preview-body span {
+    color: #a1a1aa;
+  }
+  .admin .agent-config-preview-theme-auto .agent-config-preview-body {
+    background: #1c1c20;
+  }
+  .admin .agent-config-preview-theme-auto .agent-config-preview-body p {
+    color: #fafafa;
+  }
 }
 @media (max-width: 767px) {
   .admin nav {

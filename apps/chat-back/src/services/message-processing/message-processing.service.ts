@@ -45,10 +45,17 @@ import type {
   IAOrchestrator,
   ToolCallPlanner,
 } from '../../../../packages/omnia-ai/orchestration/index.js';
+import type { AIOrchestrationResponse } from '../../../../packages/sdk/contracts/index.js';
 import {
   hasAuthenticatedHostIdentity,
   type RequestIdentity,
 } from '../../middleware/identity.js';
+import {
+  DEFAULT_AGENT_CONFIG,
+  defaultAgentConfig,
+  type AgentConfigValues,
+} from '../../../../packages/sdk/src/agent-config.js';
+import { resolverAgentConfig } from '../knowledge/agent-config.js';
 
 type OnDelta = (delta: string) => void | Promise<void>;
 type OnStarted = (conversationId: string) => void | Promise<void>;
@@ -156,6 +163,53 @@ export interface MessageProcessingDependencies {
   repositories?: MessageProcessingRepositories;
   aiProvider?: AIProvider;
   resolveKnowledgeSnapshot?: typeof resolverSnapshotKnowledge;
+  resolveAgentConfig?: (
+    identity: RequestIdentity,
+  ) => Promise<AgentConfigValues>;
+}
+
+export const KNOWLEDGE_RETRIEVAL_FAILURE_MESSAGE =
+  'Não consegui consultar a base de conhecimento neste momento. Tente novamente em instantes.';
+
+export type DeterministicKnowledgeFallback =
+  | { kind: 'insufficient_evidence'; text: string }
+  | { kind: 'retrieval_failure'; text: string };
+
+/**
+ * Decisão determinística de fallback para a camada de conhecimento.
+ * - Evidência insuficiente (`empty`) usa a mensagem configurada pelo agente;
+ * - Falha/invalidez da recuperação recebe uma mensagem operacional distinta;
+ * - Conversa geral (`direct`) e falha do modelo não passam por aqui.
+ * Nenhum fallback simula transferência humana ou inventa citações.
+ */
+export function resolveKnowledgeFallback(
+  aiResponse: Pick<AIOrchestrationResponse, 'knowledgeRetrieval'>,
+  config: AgentConfigValues,
+  messageId?: string,
+): DeterministicKnowledgeFallback | null {
+  const retrieval = aiResponse.knowledgeRetrieval;
+  if (!retrieval) return null;
+  if (messageId && retrieval.requestId && retrieval.requestId !== messageId) {
+    return {
+      kind: 'retrieval_failure',
+      text: KNOWLEDGE_RETRIEVAL_FAILURE_MESSAGE,
+    };
+  }
+  if (retrieval.status === 'empty') {
+    return {
+      kind: 'insufficient_evidence',
+      text:
+        config.insufficientEvidenceMessage ||
+        DEFAULT_AGENT_CONFIG.insufficientEvidenceMessage,
+    };
+  }
+  if (retrieval.status === 'failed' || retrieval.status === 'invalid') {
+    return {
+      kind: 'retrieval_failure',
+      text: KNOWLEDGE_RETRIEVAL_FAILURE_MESSAGE,
+    };
+  }
+  return null;
 }
 
 /**
@@ -179,6 +233,9 @@ export class MessageProcessingService {
   private readonly repositories?: MessageProcessingRepositories;
   private readonly aiProvider?: AIProvider;
   private readonly resolveSnapshot: typeof resolverSnapshotKnowledge;
+  private readonly resolveAgentConfig: (
+    identity: RequestIdentity,
+  ) => Promise<AgentConfigValues>;
 
   constructor(
     @Inject(HostContextService)
@@ -197,6 +254,7 @@ export class MessageProcessingService {
     this.aiProvider = deps?.aiProvider;
     this.resolveSnapshot =
       deps?.resolveKnowledgeSnapshot ?? resolverSnapshotKnowledge;
+    this.resolveAgentConfig = deps?.resolveAgentConfig ?? resolverAgentConfig;
   }
 
   private async getOrchestrator(): Promise<IAOrchestrator> {
@@ -355,6 +413,16 @@ export class MessageProcessingService {
       memórias,
     );
 
+    // Configuração editorial do agente/Host da identidade verificada deste
+    // turno. A resolução é feita a cada mensagem para que alterações do painel
+    // valham imediatamente, sem cache entre agentes ou tenants.
+    let agentConfig: AgentConfigValues;
+    try {
+      agentConfig = await this.resolveAgentConfig(hostIdentity);
+    } catch {
+      agentConfig = defaultAgentConfig();
+    }
+
     await saveMessage(message, 'user', conversation.id);
     if (!stateStarted) {
       await setConvState(userId, 'streaming');
@@ -371,7 +439,7 @@ export class MessageProcessingService {
     );
 
     const orchestrator = await this.getOrchestrator();
-    let aiResponse;
+    let aiResponse: AIOrchestrationResponse;
 
     let verifiedNotice: string | undefined;
     let toolResultsForProvider: ToolResult[] | undefined;
@@ -510,16 +578,23 @@ export class MessageProcessingService {
         signal?.aborted ||
         (error instanceof Error && error.name === 'AbortError') ||
         error instanceof AIError ||
-        hostCatalog !== undefined ||
-        hasPrivateKnowledge
+        hostCatalog !== undefined
       ) {
         throw error;
       }
+      if (hasPrivateKnowledge) {
+        throw new AIError(
+          'Não foi possível recuperar a base de conhecimento privada deste sistema.',
+          undefined,
+          { code: 'knowledge_retrieval_failed', retryable: true, cause: error },
+        );
+      }
 
-      // Knowledge indisponível ou erro na recuperação: não bloqueia a IA.
+      // Falha na recuperação sem publicação privada: não chama o modelo com
+      // contexto vazio; o fallback operacional é distinto de "sem evidência".
       console.warn(
-        '[Knowledge] Recuperação ignorada devido a erro: %s',
-        error instanceof Error ? error.message : String(error),
+        '[Knowledge] Recuperação falhou; aplicando fallback operacional sem contexto.',
+        error instanceof Error ? error.name : 'UnknownError',
       );
       aiResponse = {
         response: '',
@@ -527,7 +602,28 @@ export class MessageProcessingService {
         knowledgeContext: undefined,
         knowledgeSources: undefined,
         knowledgeStats: undefined,
+        knowledgeRetrieval: {
+          requestId: message.message_id,
+          status: 'failed',
+          error: 'A camada de conhecimento não concluiu a recuperação.',
+        },
       };
+    }
+
+    // Fallback determinístico da camada de conhecimento. Publicação privada
+    // selecionada nunca é descartada silenciosamente: a falha bloqueia o turno.
+    const deterministicFallback = verifiedNotice
+      ? null
+      : resolveKnowledgeFallback(aiResponse, agentConfig, message.message_id);
+    if (
+      deterministicFallback?.kind === 'retrieval_failure' &&
+      hasPrivateKnowledge
+    ) {
+      throw new AIError(
+        'Não foi possível recuperar a base de conhecimento privada deste sistema.',
+        undefined,
+        { code: 'knowledge_retrieval_failed', retryable: true },
+      );
     }
 
     // O Knowledge já devolve o contexto montado (cabeçalho, numeração,
@@ -538,12 +634,14 @@ export class MessageProcessingService {
       knowledge_context: aiResponse.knowledgeContext ?? '',
       mandatory_guidance: mandatoryGuidance,
       tool_results: toolResultsForProvider,
+      agent_config: agentConfig,
     };
 
     this.throwIfAborted(signal);
-    if (verifiedNotice) await onDelta?.(verifiedNotice);
-    const provedorResposta = verifiedNotice
-      ? { response: verifiedNotice, suggestions: null }
+    const notice = verifiedNotice ?? deterministicFallback?.text;
+    if (notice) await onDelta?.(notice);
+    const provedorResposta = notice
+      ? { response: notice, suggestions: null }
       : await sendToAI(
           {
             message,

@@ -205,6 +205,20 @@ describe('mensagem de fechamento do embed', () => {
 });
 
 describe('loader embed.js', () => {
+  it('encaminha somente data-title explícito e válido para o widget', async () => {
+    const withTitle = await loadEmbed({ title: '  Comercial  ' });
+    withTitle.button?.dispatch('click');
+    assert.match(withTitle.frame()?.src ?? '', /[?&]title=Comercial(?:&|$)/);
+
+    const withoutTitle = await loadEmbed();
+    withoutTitle.button?.dispatch('click');
+    assert.doesNotMatch(withoutTitle.frame()?.src ?? '', /[?&]title=/);
+
+    const invalidTitle = await loadEmbed({ title: 'x'.repeat(81) });
+    invalidTitle.button?.dispatch('click');
+    assert.doesNotMatch(invalidTitle.frame()?.src ?? '', /[?&]title=/);
+  });
+
   it('injeta o CSS compartilhado, o botão e o iframe configurado', async () => {
     const { button, frame, styles } = await loadEmbed({
       theme: 'dark',

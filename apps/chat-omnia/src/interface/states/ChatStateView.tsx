@@ -10,6 +10,7 @@ interface ChatStateViewProps {
   onRetry?: () => void;
   retryWarning?: string;
   showLoadingIndicator?: boolean;
+  welcomeMessage?: string;
 }
 
 function ChatStateView({
@@ -19,6 +20,7 @@ function ChatStateView({
   onRetry,
   retryWarning,
   showLoadingIndicator = true,
+  welcomeMessage = 'Olá, como posso ajudar hoje?',
 }: ChatStateViewProps) {
   const comHistorico = mensagensCount > 0;
 
@@ -36,7 +38,7 @@ function ChatStateView({
       <div className={`${classes} flex-col gap-1 text-center`}>
         <StatusBadge />
         <p className="text-sm font-semibold text-foreground">
-          Olá, como posso ajudar hoje?
+          {welcomeMessage}
         </p>
         <p className="text-xs text-muted-foreground">
           Faça uma pergunta ou descreva uma tarefa.

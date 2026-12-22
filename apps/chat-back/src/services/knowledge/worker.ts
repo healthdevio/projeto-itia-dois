@@ -87,8 +87,13 @@ export async function nextJob() {
       return true;
     const model = embeddingModel();
     const mismatch = await pool.query(
-      `select 1 from knowledge_documents where release_id is not null and metadata->'__omnia_knowledge_ingestion'->>'embeddingModel' is distinct from $1 limit 1`,
-      [model],
+      `select 1 from knowledge_documents d
+       join knowledge_base_releases r on r.id = d.release_id
+       where d.release_id is not null and r.knowledge_base_id = $2
+         and r.status <> 'superseded'
+         and d.metadata->'__omnia_knowledge_ingestion'->>'embeddingModel' is distinct from $1
+       limit 1`,
+      [model, job.knowledge_base_id],
     );
     if (mismatch.rowCount) throw new Error('Modelo incompatível');
     const { processReleaseDocuments } =

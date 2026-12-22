@@ -257,7 +257,10 @@ export const knowledgeHosts = pgTable(
       .unique()
       .references(() => knowledgeBases.id),
   },
-  (t) => [unique().on(t.tenantId, t.hostId, t.baseId)],
+  (t) => [
+    unique().on(t.tenantId, t.hostId, t.baseId),
+    unique('knowledge_hosts_tenant_host_uq').on(t.tenantId, t.hostId),
+  ],
 );
 export const knowledgeAgents = pgTable(
   'knowledge_agents',
@@ -268,7 +271,98 @@ export const knowledgeAgents = pgTable(
       .references(() => knowledgeHosts.hostId),
     name: text('name').notNull(),
   },
-  (t) => [unique().on(t.hostId, t.name)],
+  (t) => [
+    unique().on(t.hostId, t.name),
+    unique('knowledge_agents_id_host_uq').on(t.id, t.hostId),
+  ],
+);
+/**
+ * Configuração editorial de um agente, uma linha por agente e vinculada ao
+ * tenant/host proprietários. As FKs compostas impedem que a configuração seja
+ * associada a um agente ou tenant diferente do dono do host.
+ */
+export const knowledgeAgentConfigs = pgTable(
+  'knowledge_agent_configs',
+  {
+    agentId: uuid('agent_id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    hostId: text('host_id').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    welcomeMessage: text('welcome_message').notNull(),
+    widgetTitle: text('widget_title').notNull(),
+    theme: text('theme')
+      .$type<'auto' | 'light' | 'dark'>()
+      .notNull()
+      .default('auto'),
+    customInstructions: text('custom_instructions').notNull().default(''),
+    scope: text('scope').notNull().default(''),
+    boundaries: text('boundaries').notNull().default(''),
+    insufficientEvidenceMessage: text(
+      'insufficient_evidence_message',
+    ).notNull(),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'knowledge_agent_configs_agent_host_fk',
+      columns: [table.agentId, table.hostId],
+      foreignColumns: [knowledgeAgents.id, knowledgeAgents.hostId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'knowledge_agent_configs_tenant_host_fk',
+      columns: [table.tenantId, table.hostId],
+      foreignColumns: [knowledgeHosts.tenantId, knowledgeHosts.hostId],
+    }).onDelete('restrict'),
+    index('knowledge_agent_configs_tenant_host_idx').on(
+      table.tenantId,
+      table.hostId,
+    ),
+    check(
+      'knowledge_agent_configs_theme_check',
+      sql`${table.theme} in ('auto', 'light', 'dark')`,
+    ),
+    check(
+      'knowledge_agent_configs_name_check',
+      sql`length(btrim(${table.name})) between 1 and 80`,
+    ),
+    check(
+      'knowledge_agent_configs_description_check',
+      sql`length(${table.description}) <= 240`,
+    ),
+    check(
+      'knowledge_agent_configs_welcome_check',
+      sql`length(btrim(${table.welcomeMessage})) between 1 and 500`,
+    ),
+    check(
+      'knowledge_agent_configs_widget_title_check',
+      sql`length(btrim(${table.widgetTitle})) between 1 and 80`,
+    ),
+    check(
+      'knowledge_agent_configs_custom_instructions_check',
+      sql`length(${table.customInstructions}) <= 4000`,
+    ),
+    check(
+      'knowledge_agent_configs_scope_check',
+      sql`length(${table.scope}) <= 1200`,
+    ),
+    check(
+      'knowledge_agent_configs_boundaries_check',
+      sql`length(${table.boundaries}) <= 2000`,
+    ),
+    check(
+      'knowledge_agent_configs_insufficient_evidence_check',
+      sql`length(btrim(${table.insufficientEvidenceMessage})) between 1 and 1000`,
+    ),
+    check('knowledge_agent_configs_version_check', sql`${table.version} >= 1`),
+  ],
 );
 export const knowledgeDrafts = pgTable(
   'knowledge_drafts',

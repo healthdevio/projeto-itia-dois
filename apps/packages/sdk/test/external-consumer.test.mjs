@@ -14,7 +14,7 @@ const npmCli = process.env.npm_execpath;
 test('packed SDK installs for an external consumer with runtime and TypeScript entry points', async () => {
   const temp = mkdtempSync(join(tmpdir(), 'chat-omnia-sdk-consumer-'));
   try {
-    const packed = JSON.parse(
+    const packedOutput = JSON.parse(
       execFileSync(
         process.execPath,
         [
@@ -29,7 +29,13 @@ test('packed SDK installs for an external consumer with runtime and TypeScript e
         { cwd: sdkRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
       ),
     );
-    const tarball = join(temp, packed[0].filename);
+    // `npm pack --json` devolve array em versões antigas e objeto indexado pelo
+    // nome do pacote em versões recentes.
+    const packed = Array.isArray(packedOutput)
+      ? packedOutput[0]
+      : Object.values(packedOutput)[0];
+    assert.ok(packed?.filename, 'npm pack deve informar o tarball gerado');
+    const tarball = join(temp, packed.filename);
     execFileSync(
       process.execPath,
       [

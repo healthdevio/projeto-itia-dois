@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Header,
+  Inject,
+  Optional,
   Req,
   UnauthorizedException,
   ForbiddenException,
@@ -10,15 +12,31 @@ import {
   getVerifiedRequestIdentity,
   type RequestWithVerifiedIdentity,
 } from '../middleware/identity.js';
+import { AgentConfigService } from '../services/knowledge/agent-config.js';
+import { readPublicAgentConfig } from '../../../packages/sdk/src/agent-config.js';
 
 @Controller('api/widget')
 export class WidgetController {
+  constructor(
+    @Optional()
+    @Inject(AgentConfigService)
+    private readonly configs?: AgentConfigService,
+  ) {}
+
+  private async publicConfig(
+    identity: NonNullable<ReturnType<typeof getVerifiedRequestIdentity>>,
+  ) {
+    if (!this.configs)
+      return readPublicAgentConfig(null, identity.widget?.name);
+    return this.configs.getPublic(identity);
+  }
+
   @Get('session')
   @Header('Cache-Control', 'no-store')
-  session(@Req() req: RequestWithVerifiedIdentity) {
+  async session(@Req() req: RequestWithVerifiedIdentity) {
     const i = getVerifiedRequestIdentity(req);
     if (!i?.widget || i.widget.installation) throw new UnauthorizedException();
-    return { agentId: i.widget.agentId };
+    return { agentId: i.widget.agentId, config: await this.publicConfig(i) };
   }
 
   @Get('installation')
@@ -43,6 +61,7 @@ export class WidgetController {
       origins: [origin],
       requiresPublication: i.knowledgePolicy === 'required',
       published: publications.some((p) => p.scope === 'host'),
+      config: await this.publicConfig(i),
     };
   }
 }

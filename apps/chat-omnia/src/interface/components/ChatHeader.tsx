@@ -15,6 +15,8 @@ interface ChatHeaderProps {
   newConversation: NewConversationControl;
   theme?: ThemeMode;
   onToggleTheme?: () => void;
+  title?: string;
+  description?: string;
 }
 
 function ChatHeader({
@@ -25,6 +27,8 @@ function ChatHeader({
   newConversation,
   theme,
   onToggleTheme,
+  title = 'Chat Omnia',
+  description = 'Seu assistente de IA',
 }: ChatHeaderProps) {
   const isDark = theme === 'dark';
 
@@ -37,10 +41,10 @@ function ChatHeader({
               id="chat-title"
               className="truncate text-xs font-bold tracking-wider uppercase md:text-sm"
             >
-              CHAT OMNIA
+              {title}
             </h1>
             <p className="truncate text-[11px] text-muted-foreground">
-              Seu assistente de IA
+              {description}
             </p>
           </div>
           <button

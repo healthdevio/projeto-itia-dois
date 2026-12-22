@@ -8,7 +8,8 @@ não usa `tenant` nem `tenantId`.
 ## Modelo de dados e migrations
 
 O schema Drizzle está em `apps/packages/knowledge/src/db/schema.ts`; a migration
-`0009_knowledge_base_releases.sql` introduz os releases e metadados de escopo.
+`0009_knowledge_base_releases.sql` introduz os releases e metadados de escopo, e
+`0012_agent_configs.sql` adiciona a configuração editorial por agente.
 
 | Entidade                  | Função e integridade                                                                                                                                                                                                 |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,6 +17,7 @@ O schema Drizzle está em `apps/packages/knowledge/src/db/schema.ts`; a migratio
 | `knowledge_base_releases` | Snapshot imutável por base e versão; `manifest_hash`; estados `building`, `validated`, `published`, `superseded`, `failed`; no máximo um `published` por base.                                                       |
 | `knowledge_documents`     | Vínculo composto `(release_id, knowledge_base_id)`, `source_key` estável, papel, versão da fonte e SHA-256 original. O mesmo `source_key` pode aparecer em releases diferentes, mas não duas vezes na mesma release. |
 | `knowledge_chunks`        | Chunks e embeddings de 2048 dimensões, índice único por documento/posição e índice HNSW halfvec existente preservado.                                                                                                |
+| `knowledge_agent_configs` | Configuração um-para-um por agente (`agent_id` como PK), vinculada por FKs compostas ao agente+host e ao tenant+host; checks de tema, limites e versão; índice por `(tenant_id, host_id)`.                           |
 
 Bases legadas sem classificação e documentos sem release permanecem no banco.
 Os triggers impedem novos inserts de bases sem escopo; consultas RAG exigem
@@ -70,12 +72,51 @@ A busca filtra sempre pelas publicações exatas, `host_id` autorizado e estado
 `published`. Falhas de recuperação com publicação privada selecionada bloqueiam
 o turno em vez de descartar silenciosamente o privado.
 
+### Configuração editorial do agente
+
+Cada agente do Registry pode ter uma configuração persistida por agente e Host,
+exposta pelo painel administrativo em `GET/PUT /api/knowledge/agents/:agentId/config`.
+Os campos aceitos são nome, descrição, mensagem de boas-vindas, título do widget,
+tema suportado (`auto`, `light` ou `dark`), instruções personalizadas, escopo,
+limites e mensagem de resposta sem evidência. A validação é compartilhada pelo
+SDK (`apps/packages/sdk/src/agent-config.ts`), aplica trim e limites e rejeita
+campos desconhecidos ou protegidos, como modelo, temperatura, permissões de
+ferramentas, chave de API e handoff humano.
+
+A API exige token de tenant e membro do Host com papel `admin` ou `editor` para
+escrita; `viewer` pode ler. A autorização valida o vínculo do Registry e as
+consultas filtram sempre `tenant_id` e `host_id` exatos. Agente ausente ou de
+outro tenant/Host retorna 404, sem distinguir existência; nome duplicado no
+mesmo Host retorna 409. Padrões são usados enquanto não há linha persistida,
+mantendo compatibilidade. Cada gravação incrementa `version`, registra
+`updated_by`, sincroniza o nome em `knowledge_agents` e grava auditoria em
+`knowledge_actions` com a ação `agent_config.update:vN`, sem registrar conteúdo
+privado.
+
+No runtime, `MessageProcessingService` resolve a configuração uma vez por turno
+a partir da identidade verificada (tenant e Host confiáveis), nunca de campos
+enviados pelo cliente. A configuração privada entra no prompt somente como
+conteúdo subordinado; a orientação canônica obrigatória continua sendo a
+primeira mensagem de sistema isolada, e instruções do cliente não substituem
+políticas de segurança, autorização, grounding, privacidade ou ferramentas.
+Atualizações passam a valer no turno seguinte sem reiniciar o serviço. O widget
+recebe apenas a allowlist pública (`name`, `description`, `welcomeMessage`,
+`widgetTitle`, `theme`), nunca instruções, escopo, limites ou fallback privado.
+
+Para a resposta sem evidência, o orquestrador continua distinguindo o resultado
+do RAG: `empty` (busca concluída sem evidência útil) usa a mensagem configurada
+do agente; falha ou invalidação da recuperação usa a mensagem segura de falha de
+recuperação e não simula citações nem handoff humano; falhas de modelo/provider
+permanecem erros; conversa geral, esclarecimentos e ferramentas não disparam
+esse fallback. O aviso é enviado pelo mesmo caminho de streaming (`onDelta`) e
+persistido como resposta, mantendo paridade entre REST e SSE.
+
 ### Migrations e operações no runtime Docker
 
 `Dockerfile.core` copia migrations e JavaScript compilado para a imagem. O
 entrypoint já executa, nesta ordem, `node dist/apps/chat-back/src/db/migrate.js`
 e `node dist/apps/chat-back/src/db/migrate-knowledge.js`; o segundo cria a
-extensão `vector` e aplica `0000`–`0009` do Knowledge. Não rode migrations em
+extensão `vector` e aplica `0000`–`0012` do Knowledge. Não rode migrations em
 paralelo manualmente com o startup. Para a Base Global inicial, o artefato
 compilado existente é `node dist/apps/chat-back/src/db/init-global.js`; ele
 confere o hash canônico e chama NVIDIA Embeddings, portanto requer `DATABASE_URL`,
@@ -301,8 +342,9 @@ container em `finally`. O teste consulta o banco para confirmar host, nome e
 comentário. `KNOWLEDGE_TEST_DATABASE=1` sozinho nunca autoriza conexão; destino
 remoto, banco com outro nome ou sem atestado é recusado antes de escrita.
 Comandos disponíveis: `test:security`, `test:ingestion`, `test:release`,
-`test:rag`, `test:similarity` e `test:message-flow`. O harness não usa
-`Amostras Omnia` e não deixa dados após remover o container.
+`test:rag`, `test:similarity`, `test:message-flow`, `conversation-concurrency` e
+`agent-config` (persistência, autorização, isolamento e allowlist pública). O
+harness não usa `Amostras Omnia` e não deixa dados após remover o container.
 
 A ingestão separa hash da fonte, chunks/vetores e metadados. O perfil persistente
 `__omnia_knowledge_ingestion` contém versão do chunker, limite de chunk e modelo

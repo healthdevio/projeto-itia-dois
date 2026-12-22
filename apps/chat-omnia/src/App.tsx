@@ -18,12 +18,14 @@ import {
 import { useChatData } from './hooks/useChatData';
 import { useMessageFeedback } from './hooks/useMessageFeedback';
 import { useNewConversation } from './hooks/useNewConversation';
+import { usePublicAgentConfig } from './hooks/usePublicAgentConfig';
 import { useTheme } from './hooks/useTheme';
 import { createChatDataSource } from './transport/createChatDataSource';
 import {
   EMBED_EXPANDED_MESSAGE,
   notifyHostClose,
   readEmbedMode,
+  readEmbedTitle,
 } from './embed/embed-mode';
 import type {
   ChatRequest,
@@ -33,6 +35,7 @@ import type {
   ConversationState,
   Suggestion,
 } from './types/chat-contracts';
+import type { PublicAgentConfig } from '../../packages/sdk/src/agent-config';
 
 const chatDataSource = createChatDataSource();
 
@@ -68,7 +71,11 @@ function createClientId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function App() {
+interface AppProps {
+  initialAgentConfig?: PublicAgentConfig;
+}
+
+function App({ initialAgentConfig }: AppProps = {}) {
   const [embedMode] = useState(() =>
     typeof window === 'undefined'
       ? { enabled: false, theme: null, desktopLayout: false }
@@ -92,10 +99,16 @@ function App() {
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const wasOpenRef = useRef(false);
 
-  const { theme, toggleTheme } = useTheme();
+  const publicConfig = usePublicAgentConfig(initialAgentConfig);
+  const { theme, toggleTheme } = useTheme(publicConfig.theme);
   const chatData = useChatData(chatDataSource);
   const newConversation = useNewConversation(chatDataSource);
   const messageFeedback = useMessageFeedback();
+  const explicitTitle =
+    embedMode.enabled && typeof window !== 'undefined'
+      ? readEmbedTitle(window.location.search)
+      : null;
+  const headerTitle = explicitTitle ?? publicConfig.widgetTitle;
 
   const currentConversation = activeConversation ?? chatData.activeConversation;
   const currentMessages =
@@ -409,6 +422,9 @@ function App() {
               onSelectConversation={handleSelectConversation}
               theme={theme}
               onToggleTheme={toggleTheme}
+              title={headerTitle}
+              description={publicConfig.description}
+              welcomeMessage={publicConfig.welcomeMessage}
             />
           ) : (
             <MiniChat
@@ -441,6 +457,9 @@ function App() {
               onSelectConversation={handleSelectConversation}
               theme={theme}
               onToggleTheme={toggleTheme}
+              title={headerTitle}
+              description={publicConfig.description}
+              welcomeMessage={publicConfig.welcomeMessage}
             />
           )
         ) : null}

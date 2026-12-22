@@ -61,6 +61,19 @@
     renderUrl.searchParams.set('theme', theme);
   }
 
+  // Só envia o título explícito; sem ele o widget usa o título persistido.
+  var explicitTitle = script.getAttribute('data-title');
+  if (explicitTitle !== null) {
+    var normalizedTitle = explicitTitle.trim();
+    if (
+      normalizedTitle &&
+      normalizedTitle.length <= 80 &&
+      !/[\u0000-\u001f\u007f]/.test(normalizedTitle)
+    ) {
+      renderUrl.searchParams.set('title', normalizedTitle);
+    }
+  }
+
   var position =
     option('position', 'bottom-right') === 'bottom-left'
       ? 'bottom-left'

@@ -1,4 +1,12 @@
 import { documentChanges, type Doc } from './adminDocuments';
+import {
+  agentConfigCounter,
+  agentConfigThemeLabel,
+  agentConfigValuesFromRecord,
+  agentConfigsEqual,
+  validateAgentConfigDraft,
+  type AgentConfigFormErrors,
+} from './adminAgentConfig';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Files,
@@ -8,9 +16,16 @@ import {
   LayoutDashboard,
   RefreshCw,
   Upload,
+  Settings,
 } from 'lucide-react';
 import { parentOrigin, requestCredential } from './embed/credential';
 import { useTheme } from './hooks/useTheme';
+import {
+  AGENT_CONFIG_LIMITS,
+  type AgentConfigField,
+  type AgentConfigRecord,
+  type AgentConfigValues,
+} from '../../packages/sdk/src/agent-config';
 import './admin.css';
 
 type Account = {
@@ -73,17 +88,20 @@ const sections = [
   'Agentes',
   'Documentos',
   'Publicações',
+  'Configuração do agente',
 ];
-const icons = [LayoutDashboard, Server, Users, Files, Layers];
+const icons = [LayoutDashboard, Server, Users, Files, Layers, Settings];
+const CONFIG_ROOT = '/api/knowledge/agents';
 class SessionError extends Error {}
 async function call<T>(
   host: string,
   actor?: string,
   path = '',
   method = 'GET',
-  data?: File | string,
+  data?: File | string | AgentConfigValues,
   progress?: (n: number) => void,
   replace?: string,
+  root = '/api/knowledge/documents',
 ): Promise<T> {
   const origin = parentOrigin();
   if (!origin) throw Error('Abra o painel pelo sistema em que você entrou.');
@@ -94,7 +112,7 @@ async function call<T>(
   });
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
-    x.open(method, '/api/knowledge/documents' + path);
+    x.open(method, root + path);
     x.setRequestHeader('X-Omnia-Tenant-Token', token);
     if (actor) x.setRequestHeader('X-Knowledge-Actor', actor);
     x.timeout = 120000;
@@ -125,8 +143,8 @@ async function call<T>(
               413: 'Arquivo acima de 20 MiB.',
             } as Record<number, string>
           )[x.status] ||
-            x.response?.message ||
             x.response?.error ||
+            x.response?.message ||
             'Operação indisponível. Tente novamente.',
         ),
       );
@@ -142,11 +160,75 @@ async function call<T>(
           progress?.(Math.round((100 * e.loaded) / e.total));
       };
       x.send(form);
-    } else if (data) {
+    } else if (typeof data === 'string') {
       x.setRequestHeader('Content-Type', 'application/json');
       x.send(JSON.stringify({ name: data }));
+    } else if (data !== undefined) {
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.send(JSON.stringify(data));
     } else x.send();
   });
+}
+
+interface ConfigFieldProps {
+  field: AgentConfigField;
+  label: string;
+  value: string;
+  error?: string;
+  multiline?: boolean;
+  rows?: number;
+  hint?: string;
+  onChange: (value: string) => void;
+}
+
+function ConfigField({
+  field,
+  label,
+  value,
+  error,
+  multiline,
+  rows,
+  hint,
+  onChange,
+}: ConfigFieldProps) {
+  const limit = AGENT_CONFIG_LIMITS[field as keyof typeof AGENT_CONFIG_LIMITS];
+  const id = `agent-config-${field}`;
+  return (
+    <label htmlFor={id} className="agent-config-field">
+      <span>{label}</span>
+      {multiline ? (
+        <textarea
+          id={id}
+          value={value}
+          rows={rows ?? 3}
+          maxLength={limit}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          id={id}
+          value={value}
+          maxLength={limit}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+      <small>
+        {hint}
+        <span className="agent-config-counter">
+          {agentConfigCounter(value, field as keyof typeof AGENT_CONFIG_LIMITS)}
+        </span>
+      </small>
+      {error && (
+        <span id={`${id}-error`} role="alert" className="agent-config-error">
+          {error}
+        </span>
+      )}
+    </label>
+  );
 }
 export default function Admin() {
   useTheme();
@@ -185,6 +267,12 @@ function Panel({ close }: { close: (reason: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [percent, setPercent] = useState(0);
   const [replace, setReplace] = useState('');
+  const [configReload, setConfigReload] = useState(0);
+  const [configRecord, setConfigRecord] = useState<AgentConfigRecord>();
+  const [configDraft, setConfigDraft] = useState<AgentConfigValues>();
+  const [configSaving, setConfigSaving] = useState(false);
+  const [configError, setConfigError] = useState('');
+  const [configSaved, setConfigSaved] = useState('');
   const actor = account?.actor;
   const load = useCallback(async () => {
     const a = await call<Account>('', actor, '/account');
@@ -237,6 +325,112 @@ function Panel({ close }: { close: (reason: string) => void }) {
       clearInterval(timer);
     };
   }, [load, pending, busy, close]);
+  useEffect(() => {
+    if (!agent || tab !== 5) return;
+    let active = true;
+    void call<AgentConfigRecord>(
+      host,
+      actor,
+      `/agents/${agent}/config`,
+      'GET',
+      undefined,
+      undefined,
+      undefined,
+      CONFIG_ROOT,
+    )
+      .then((record) => {
+        if (!active) return;
+        setConfigRecord(record);
+        setConfigDraft(agentConfigValuesFromRecord(record));
+        setConfigError('');
+      })
+      .catch((e) => {
+        if (!active) return;
+        if (e instanceof SessionError) return close(e.message);
+        setConfigError(
+          e instanceof Error ? e.message : 'Não foi possível carregar.',
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [host, agent, actor, tab, configReload, close]);
+  const configDirty = Boolean(
+    configRecord &&
+    configDraft &&
+    !agentConfigsEqual(configRecord, configDraft),
+  );
+  const configValidation = configDraft
+    ? validateAgentConfigDraft(configDraft)
+    : undefined;
+  const configFieldErrors: AgentConfigFormErrors =
+    configValidation && !configValidation.ok ? configValidation.errors : {};
+  const configValid = !configValidation || configValidation.ok;
+  useEffect(() => {
+    if (!configDirty || typeof window === 'undefined') return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [configDirty]);
+  const clearConfigState = () => {
+    setConfigRecord(undefined);
+    setConfigDraft(undefined);
+    setConfigError('');
+    setConfigSaved('');
+  };
+  const canLeaveConfig = () => {
+    if (!configDirty) return true;
+    if (
+      !window.confirm(
+        'Há alterações não salvas na configuração do agente. Descartar e continuar?',
+      )
+    )
+      return false;
+    clearConfigState();
+    return true;
+  };
+  const updateConfigField = (field: AgentConfigField, value: string) => {
+    setConfigSaved('');
+    setConfigError('');
+    setConfigDraft((previous) =>
+      previous ? { ...previous, [field]: value } : previous,
+    );
+  };
+  async function saveConfig() {
+    if (!configDraft || !configValidation?.ok || configSaving || !agent) return;
+    setConfigSaving(true);
+    setConfigError('');
+    setConfigSaved('');
+    try {
+      const saved = await call<AgentConfigRecord>(
+        host,
+        actor,
+        `/agents/${agent}/config`,
+        'PUT',
+        configValidation.value,
+        undefined,
+        undefined,
+        CONFIG_ROOT,
+      );
+      setConfigRecord(saved);
+      setConfigDraft(agentConfigValuesFromRecord(saved));
+      setConfigSaved('Configuração salva.');
+      const updatedAccount = await call<Account>('', actor, '/account').catch(
+        () => undefined,
+      );
+      if (updatedAccount) setAccount(updatedAccount);
+    } catch (e) {
+      if (e instanceof SessionError) return close(e.message);
+      setConfigError(
+        e instanceof Error ? e.message : 'Não foi possível salvar.',
+      );
+    } finally {
+      setConfigSaving(false);
+    }
+  }
   async function act(path: string, data?: string | File, download?: string) {
     if (busy) return;
     setBusy(true);
@@ -305,11 +499,15 @@ function Panel({ close }: { close: (reason: string) => void }) {
   const stale = !!draft && draft.parent !== (current?.id ?? null);
   const mutable = edit && !stale && draft?.status !== 'validated';
   const change = (id: string) => {
-    if (host !== id) setBoard(undefined);
+    if (id === host) return true;
+    if (!canLeaveConfig()) return false;
+    setBoard(undefined);
     setHost(id);
     setAgent('');
     setReplace('');
     setMessage('');
+    clearConfigState();
+    return true;
   };
   return (
     <div className="admin min-h-screen bg-background text-foreground md:grid md:grid-cols-[14rem_1fr]">
@@ -325,6 +523,8 @@ function Panel({ close }: { close: (reason: string) => void }) {
                 disabled={busy}
                 aria-current={tab === i ? 'page' : undefined}
                 onClick={() => {
+                  if (i !== tab && !canLeaveConfig()) return;
+                  if (i !== tab) clearConfigState();
                   setTab(i);
                   setMessage('');
                 }}
@@ -363,7 +563,12 @@ function Panel({ close }: { close: (reason: string) => void }) {
             <div className="flex gap-3 flex-wrap">
               <label>
                 Sistema
-                <select value={host} onChange={(e) => change(e.target.value)}>
+                <select
+                  value={host}
+                  onChange={(e) => {
+                    if (!change(e.target.value)) e.currentTarget.value = host;
+                  }}
+                >
                   {hosts.map((h) => (
                     <option key={h.id} value={h.id}>
                       {h.name}
@@ -375,7 +580,17 @@ function Panel({ close }: { close: (reason: string) => void }) {
                 Agente
                 <select
                   value={agent}
-                  onChange={(e) => setAgent(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (next !== agent && !canLeaveConfig()) {
+                      e.currentTarget.value = agent;
+                      return;
+                    }
+                    clearConfigState();
+                    setAgent(next);
+                    setConfigSaved('');
+                    setConfigError('');
+                  }}
                 >
                   <option value="">Todos do sistema</option>
                   {agents.map((a) => (
@@ -473,11 +688,22 @@ function Panel({ close }: { close: (reason: string) => void }) {
                     <p>Base compartilhada do sistema {host}</p>
                     <button
                       onClick={() => {
+                        if (!canLeaveConfig()) return;
                         setAgent(a.id);
                         setTab(3);
                       }}
                     >
                       Gerenciar documentos
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (!canLeaveConfig()) return;
+                        clearConfigState();
+                        setAgent(a.id);
+                        setTab(5);
+                      }}
+                    >
+                      Configurar agente
                     </button>
                   </article>
                 )))}
@@ -707,6 +933,270 @@ function Panel({ close }: { close: (reason: string) => void }) {
                 </>
               )}
             </>
+          )}
+          {tab === 5 && (
+            <section
+              className="agent-config"
+              aria-label="Configuração do agente"
+            >
+              {!agent ? (
+                <article>
+                  <p>Selecione um agente para editar sua configuração.</p>
+                </article>
+              ) : configError && !configDraft ? (
+                <article>
+                  <p role="alert" className="agent-config-error">
+                    {configError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfigError('');
+                      setConfigReload((value) => value + 1);
+                    }}
+                  >
+                    Tentar novamente
+                  </button>
+                </article>
+              ) : configDraft ? (
+                <fieldset
+                  disabled={!edit || configSaving}
+                  className="agent-config-editor"
+                >
+                  <div className="agent-config-heading">
+                    <p>
+                      Configuração editorial do agente selecionado. Regras de
+                      segurança, autorização e uso da base de conhecimento do
+                      Omnia continuam obrigatórias e não podem ser alteradas
+                      aqui.
+                    </p>
+                    {!edit && (
+                      <p role="status">
+                        Seu perfil tem acesso somente leitura a esta
+                        configuração.
+                      </p>
+                    )}
+                    {configDirty && (
+                      <p role="status" className="agent-config-dirty">
+                        Há alterações não salvas.
+                      </p>
+                    )}
+                  </div>
+                  <div className="agent-config-layout">
+                    <div className="agent-config-form">
+                      <article>
+                        <h2>Identidade e aparência</h2>
+                        <ConfigField
+                          field="name"
+                          label="Nome do agente"
+                          value={configDraft.name}
+                          error={configFieldErrors.name}
+                          hint="Nome de exibição do agente no painel e no widget."
+                          onChange={(value) => updateConfigField('name', value)}
+                        />
+                        <ConfigField
+                          field="description"
+                          label="Descrição"
+                          value={configDraft.description}
+                          error={configFieldErrors.description}
+                          hint="Resumo curto exibido abaixo do título do widget."
+                          onChange={(value) =>
+                            updateConfigField('description', value)
+                          }
+                        />
+                        <ConfigField
+                          field="widgetTitle"
+                          label="Título do widget"
+                          value={configDraft.widgetTitle}
+                          error={configFieldErrors.widgetTitle}
+                          hint="Título exibido no cabeçalho do widget incorporado."
+                          onChange={(value) =>
+                            updateConfigField('widgetTitle', value)
+                          }
+                        />
+                        <ConfigField
+                          field="welcomeMessage"
+                          label="Mensagem de boas-vindas"
+                          value={configDraft.welcomeMessage}
+                          error={configFieldErrors.welcomeMessage}
+                          multiline
+                          rows={2}
+                          hint="Saudação exibida uma vez no início de cada nova conversa."
+                          onChange={(value) =>
+                            updateConfigField('welcomeMessage', value)
+                          }
+                        />
+                        <label
+                          htmlFor="agent-config-theme"
+                          className="agent-config-field"
+                        >
+                          <span>Tema do widget</span>
+                          <select
+                            id="agent-config-theme"
+                            value={configDraft.theme}
+                            aria-invalid={Boolean(configFieldErrors.theme)}
+                            aria-describedby={
+                              configFieldErrors.theme
+                                ? 'agent-config-theme-error'
+                                : undefined
+                            }
+                            onChange={(event) =>
+                              updateConfigField(
+                                'theme' as AgentConfigField,
+                                event.target.value,
+                              )
+                            }
+                          >
+                            <option value="auto">Automático</option>
+                            <option value="light">Claro</option>
+                            <option value="dark">Escuro</option>
+                          </select>
+                          <small>
+                            Preferência inicial do widget. Opções explícitas de
+                            incorporação podem sobrescrever o tema.
+                          </small>
+                          {configFieldErrors.theme && (
+                            <span
+                              id="agent-config-theme-error"
+                              role="alert"
+                              className="agent-config-error"
+                            >
+                              {configFieldErrors.theme}
+                            </span>
+                          )}
+                        </label>
+                      </article>
+                      <article>
+                        <h2>Comportamento</h2>
+                        <ConfigField
+                          field="customInstructions"
+                          label="Instruções personalizadas"
+                          value={configDraft.customInstructions}
+                          error={configFieldErrors.customInstructions}
+                          multiline
+                          rows={5}
+                          hint="Orientações de tom e conduta subordinadas às políticas obrigatórias do Omnia."
+                          onChange={(value) =>
+                            updateConfigField('customInstructions', value)
+                          }
+                        />
+                        <ConfigField
+                          field="scope"
+                          label="Escopo de atuação"
+                          value={configDraft.scope}
+                          error={configFieldErrors.scope}
+                          multiline
+                          rows={3}
+                          hint="Assuntos e tarefas que este agente deve atender."
+                          onChange={(value) =>
+                            updateConfigField('scope', value)
+                          }
+                        />
+                        <ConfigField
+                          field="boundaries"
+                          label="Limites e restrições"
+                          value={configDraft.boundaries}
+                          error={configFieldErrors.boundaries}
+                          multiline
+                          rows={3}
+                          hint="O que o agente não deve fazer ou responder."
+                          onChange={(value) =>
+                            updateConfigField('boundaries', value)
+                          }
+                        />
+                      </article>
+                      <article>
+                        <h2>Resposta sem evidência</h2>
+                        <ConfigField
+                          field="insufficientEvidenceMessage"
+                          label="Mensagem quando não houver evidência suficiente"
+                          value={configDraft.insufficientEvidenceMessage}
+                          error={configFieldErrors.insufficientEvidenceMessage}
+                          multiline
+                          rows={4}
+                          hint="Usada quando a base de conhecimento é consultada e não há evidência suficiente. Falhas de recuperação e do modelo têm tratamento próprio."
+                          onChange={(value) =>
+                            updateConfigField(
+                              'insufficientEvidenceMessage',
+                              value,
+                            )
+                          }
+                        />
+                      </article>
+                    </div>
+                    <aside className="agent-config-preview">
+                      <div className="agent-config-preview-label">
+                        <span>Prévia do widget</span>
+                        <strong>
+                          {agentConfigThemeLabel(configDraft.theme)}
+                        </strong>
+                      </div>
+                      <div
+                        className={`agent-config-preview-window agent-config-preview-theme-${configDraft.theme}`}
+                        aria-label="Prévia visual do widget"
+                      >
+                        <header>
+                          <strong>
+                            {configDraft.widgetTitle ||
+                              configDraft.name ||
+                              'Chat Omnia'}
+                          </strong>
+                          <span>
+                            {configDraft.description || 'Seu assistente de IA'}
+                          </span>
+                        </header>
+                        <div className="agent-config-preview-body">
+                          <p>
+                            {configDraft.welcomeMessage ||
+                              'Olá, como posso ajudar hoje?'}
+                          </p>
+                          <span>Faça uma pergunta ou descreva uma tarefa.</span>
+                        </div>
+                        <footer>Digite sua mensagem…</footer>
+                      </div>
+                    </aside>
+                  </div>
+                  {configError && (
+                    <p role="alert" className="agent-config-error">
+                      {configError}
+                    </p>
+                  )}
+                  {configSaved && (
+                    <p role="status" className="agent-config-saved">
+                      {configSaved}
+                    </p>
+                  )}
+                  {edit && (
+                    <div className="agent-config-actions">
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={() => void saveConfig()}
+                        disabled={!configValid || !configDirty || configSaving}
+                      >
+                        {configSaving ? 'Salvando…' : 'Salvar configuração'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!configRecord) return;
+                          setConfigDraft(
+                            agentConfigValuesFromRecord(configRecord),
+                          );
+                          setConfigError('');
+                          setConfigSaved('');
+                        }}
+                        disabled={!configDirty || configSaving}
+                      >
+                        Descartar alterações
+                      </button>
+                    </div>
+                  )}
+                </fieldset>
+              ) : (
+                <p role="status">Carregando configuração do agente…</p>
+              )}
+            </section>
           )}
         </fieldset>
       </main>

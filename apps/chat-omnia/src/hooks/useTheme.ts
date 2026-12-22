@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { readEmbedMode } from '../embed/embed-mode';
+import type { AgentConfigTheme } from '../../../packages/sdk/src/agent-config';
+import {
+  configuredThemeMode,
+  shouldPersistLocalTheme,
+  type ThemeMode,
+} from '../theme-preference';
 
-export type ThemeMode = 'light' | 'dark';
+export type { ThemeMode };
 
 const THEME_STORAGE_KEY = 'chat-omnia-theme';
 
@@ -42,29 +48,50 @@ function readInitialTheme(embedTheme: ThemeMode | null): ThemeMode {
   return resolved;
 }
 
-export function useTheme() {
+export function useTheme(configuredTheme?: AgentConfigTheme) {
   const embedTheme = readEmbedTheme();
-  const [theme, setThemeState] = useState<ThemeMode>(() =>
-    readInitialTheme(embedTheme),
+  const configTheme = configuredThemeMode(configuredTheme);
+  const [localTheme] = useState<ThemeMode>(() =>
+    readInitialTheme(embedTheme ?? configTheme),
   );
+  const themeKey = embedTheme ?? configTheme ?? 'local';
+  const [override, setOverride] = useState<{
+    key: string;
+    theme: ThemeMode;
+  } | null>(null);
+  const theme =
+    override?.key === themeKey
+      ? override.theme
+      : (embedTheme ?? configTheme ?? localTheme);
 
   useEffect(() => {
     applyThemeToDocument(theme);
-    if (embedTheme) return;
+    // Tema explícito do embed ou persistido para o agente não deve contaminar a
+    // preferência local usada por experiências sem configuração.
+    if (!shouldPersistLocalTheme(embedTheme, configuredTheme)) return;
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       // Ignora falha de escrita no localStorage
     }
-  }, [theme, embedTheme]);
+  }, [theme, embedTheme, configuredTheme]);
 
-  const setTheme = useCallback((nextTheme: ThemeMode) => {
-    setThemeState(nextTheme);
-  }, []);
+  const setTheme = useCallback(
+    (nextTheme: ThemeMode) => {
+      setOverride({ key: themeKey, theme: nextTheme });
+    },
+    [themeKey],
+  );
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+    setOverride((previous) => ({
+      key: themeKey,
+      theme:
+        (previous?.key === themeKey ? previous.theme : theme) === 'dark'
+          ? 'light'
+          : 'dark',
+    }));
+  }, [themeKey, theme]);
 
   return {
     theme,

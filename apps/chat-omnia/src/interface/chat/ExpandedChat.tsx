@@ -45,6 +45,9 @@ interface ExpandedChatProps {
   onSelectConversation?: (conversationId: string) => void;
   theme?: ThemeMode;
   onToggleTheme?: () => void;
+  title?: string;
+  description?: string;
+  welcomeMessage?: string;
 }
 
 function ExpandedChat({
@@ -72,6 +75,9 @@ function ExpandedChat({
   onSelectConversation,
   theme,
   onToggleTheme,
+  title,
+  description,
+  welcomeMessage,
 }: ExpandedChatProps) {
   const handleSendMessage = (content: string) => {
     onSendMessage({ content, author: 'user' });
@@ -102,6 +108,8 @@ function ExpandedChat({
         newConversation={newConversation}
         theme={theme}
         onToggleTheme={onToggleTheme}
+        title={title}
+        description={description}
       />
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* Sidebar estilo Gemini: coluna larga, fundo próprio, sem borda pesada */}
@@ -139,6 +147,7 @@ function ExpandedChat({
                 errorMessage={errorMessage}
                 onRetry={onRetry}
                 retryWarning={retryWarning}
+                welcomeMessage={welcomeMessage}
               />
             </div>
           ) : (
@@ -148,6 +157,7 @@ function ExpandedChat({
               errorMessage={errorMessage}
               onRetry={onRetry}
               retryWarning={retryWarning}
+              welcomeMessage={welcomeMessage}
             />
           )}
           <MessageList
