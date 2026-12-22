@@ -19,18 +19,22 @@ A [referência central](../../docs/ambiente.md) inclui orçamento de contexto, C
 
 ## Endpoints
 
-| Método   | Rota                         | Autenticação | O que faz                                     |
-| -------- | ---------------------------- | ------------ | --------------------------------------------- |
-| `GET`    | `/health`                    | pública      | Status agregado; 200 mesmo com banco fora     |
-| `GET`    | `/health/ready`              | pública      | Readiness do banco e configuração NVIDIA      |
-| `GET`    | `/health/live`               | pública      | Liveness: sempre 200                          |
-| `GET`    | `/api/conversations/current` | pública      | Conversa atual com mensagens e estado         |
-| `GET`    | `/api/conversations/active`  | pública      | Conversa ativa (cria se não existir)          |
-| `POST`   | `/api/conversations/rotate`  | pública      | Encerra a ativa e abre uma nova               |
-| `POST`   | `/api/messages`              | pública      | Envia mensagem, chama a IA e devolve resposta |
-| `GET`    | `/api/suggestions`           | pública      | Sugestões ativas do usuário                   |
-| `POST`   | `/api/suggestions`           | pública      | Adiciona sugestões à conversa ativa           |
-| `DELETE` | `/api/suggestions`           | pública      | Remove as sugestões ativas                    |
+| Método   | Rota                                 | Autenticação      | O que faz                                     |
+| -------- | ------------------------------------ | ----------------- | --------------------------------------------- |
+| `GET`    | `/health`                            | pública           | Status agregado; 200 mesmo com banco fora     |
+| `GET`    | `/health/ready`                      | pública           | Readiness do banco e configuração NVIDIA      |
+| `GET`    | `/health/live`                       | pública           | Liveness: sempre 200                          |
+| `GET`    | `/api/conversations/current`         | pública           | Conversa atual com mensagens e estado         |
+| `GET`    | `/api/conversations/active`          | pública           | Conversa ativa (cria se não existir)          |
+| `POST`   | `/api/conversations/rotate`          | pública           | Encerra a ativa e abre uma nova               |
+| `POST`   | `/api/messages`                      | pública           | Envia mensagem, chama a IA e devolve resposta |
+| `GET`    | `/api/suggestions`                   | pública           | Sugestões ativas do usuário                   |
+| `POST`   | `/api/suggestions`                   | pública           | Adiciona sugestões à conversa ativa           |
+| `DELETE` | `/api/suggestions`                   | pública           | Remove as sugestões ativas                    |
+| `POST`   | `/api/knowledge/documents`           | Registry + membro | Envia PDF, DOCX ou TXT para release candidata |
+| `GET`    | `/api/knowledge/documents`           | Registry + membro | Lista envios, documentos e versões do Host    |
+| `GET`    | `/api/knowledge/documents/:id`       | Registry + membro | Consulta estado do upload                     |
+| `POST`   | `/api/knowledge/documents/:id/retry` | Registry + membro | Reprocessa upload com falha                   |
 
 As respostas usam o envelope `{ success: true, data }` ou
 `{ success: false, error }`. O contrato completo, por modelo, está em
@@ -89,6 +93,7 @@ src/
 
 - [`docs/backend/README.md`](../../docs/backend/README.md) — contrato da API por modelo.
 - [`docs/backend/HostIntegration.md`](../../docs/backend/HostIntegration.md) — integração com o Sistema Host.
+- [`docs/backend/upload-knowledge-documents.md`](../../docs/backend/upload-knowledge-documents.md) — contratos, storage e processamento de documentos.
 - [`docs/backend/refatoracao-hono-para-nest.md`](../../docs/backend/refatoracao-hono-para-nest.md) — migração de Hono para NestJS.
 - [`docs/estrutura/testes.md`](../../docs/estrutura/testes.md) — suíte de testes.
 - [`docs/ci_cd/`](../../docs/ci_cd/README.md) — pipeline de CI/CD.

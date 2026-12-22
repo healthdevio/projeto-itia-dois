@@ -20,7 +20,7 @@ $services = @'
       - source: omnia_registry_credentials_v1
         target: omnia_registry_credentials.json
     configs:
-      - source: omnia_hosts_v1
+      - source: omnia_hosts_v2
         target: /run/omnia/registry.json
 
   web:
@@ -34,7 +34,7 @@ secrets:
     external: true
 
 configs:
-  omnia_hosts_v1:
+  omnia_hosts_v2:
     external: true
   omnia_route_v1:
     external: true

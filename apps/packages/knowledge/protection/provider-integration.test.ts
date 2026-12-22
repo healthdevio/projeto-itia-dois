@@ -28,6 +28,9 @@ const originalEnv: Record<string, string | undefined> = {};
 function captureEnv() {
   for (const key of [
     'NVIDIA_API_KEY',
+    'EMBEDDING_PROVIDER',
+    'OLLAMA_EMBEDDING_BASE_URL',
+    'OLLAMA_EMBEDDING_MODEL',
     'EMBEDDING_EXTERNAL_SEND_ENABLED',
     'EMBEDDING_EXTERNAL_SEND_DEFAULT_ACTION',
     'EMBEDDING_PROTECTION_HMAC_KEY',
@@ -263,4 +266,55 @@ describe('provider: nenhuma requisição HTTP em caso de bloqueio ou falha de pr
       restoreEnv();
     }
   });
+});
+
+it('Ollama usa texto protegido e 2048 dimensoes sem credenciais NVIDIA', async () => {
+  captureEnv();
+  const originalFetch = globalThis.fetch;
+  try {
+    setEnv({
+      EMBEDDING_PROVIDER: 'ollama',
+      OLLAMA_EMBEDDING_BASE_URL: 'https://ollama.example/',
+      OLLAMA_EMBEDDING_MODEL: 'qwen3-embedding:4b',
+      NVIDIA_API_KEY: undefined,
+      EMBEDDING_EXTERNAL_SEND_ENABLED: 'true',
+      EMBEDDING_PROTECTION_AUDIT_ENABLED: 'false',
+      EMBEDDING_EXTERNAL_SEND_DEFAULT_ACTION: 'mask',
+      EMBEDDING_PROTECTION_HMAC_KEY: 'chave-secreta-de-teste',
+      EMBEDDING_PROTECTION_BLOCK_ON_SENSITIVE: 'false',
+    });
+    let dimensions = 2048;
+    globalThis.fetch = async (url, init) => {
+      assertStrict.equal(url, 'https://ollama.example/api/embed');
+      assertStrict.equal(
+        new Headers(init?.headers).has('authorization'),
+        false,
+      );
+      const body = JSON.parse(String(init?.body));
+      assertStrict.equal(body.model, 'qwen3-embedding:4b');
+      assertStrict.equal(body.dimensions, 2048);
+      assertStrict.equal(body.truncate, false);
+      assertStrict.match(body.input, /CPF_REDACTED:/);
+      assertStrict.ok(!body.input.includes('123.456.789-00'));
+      return Response.json({ embeddings: [Array(dimensions).fill(1)] });
+    };
+    for (const type of ['passage', 'query'] as const)
+      assertStrict.equal(
+        (await generateEmbedding('CPF 123.456.789-00', type)).length,
+        2048,
+      );
+    dimensions = 2560;
+    await assertStrict.rejects(
+      generateEmbedding('CPF 123.456.789-00', 'query'),
+      /2048/,
+    );
+    globalThis.fetch = async () => new Response(null, { status: 503 });
+    await assertStrict.rejects(
+      generateEmbedding('teste', 'query'),
+      /Ollama.*503/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv();
+  }
 });

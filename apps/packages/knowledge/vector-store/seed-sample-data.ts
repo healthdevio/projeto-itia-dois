@@ -3,7 +3,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
-import { generateEmbedding } from '../embeddings/nvidia-embeddings.js';
+import {
+  generateEmbedding,
+  embeddingProvider,
+} from '../embeddings/nvidia-embeddings.js';
 import { closeDb, db } from '../src/db/index.js';
 import {
   knowledgeBases,
@@ -69,7 +72,7 @@ function buildChunks(title: string, content: string): string[] {
 }
 
 async function main() {
-  if (!process.env.NVIDIA_API_KEY) {
+  if (embeddingProvider() === 'nvidia' && !process.env.NVIDIA_API_KEY) {
     throw new Error(
       'NVIDIA_API_KEY não configurada. Crie apps/packages/knowledge/.env com a chave.',
     );
