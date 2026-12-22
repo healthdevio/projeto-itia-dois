@@ -11,6 +11,7 @@ const migrationRunner = resolve(chatBackRoot, 'src/db/migrate-knowledge.ts');
 const migrationFolder = resolve(knowledgeRoot, 'drizzle');
 
 const testFiles: Record<string, string> = {
+  uploads: resolve(chatBackRoot, 'test/services/knowledge/isolated-uploads.ts'),
   security: resolve(knowledgeRoot, 'vector-store/test-secure-retrieval.ts'),
   ingestion: resolve(knowledgeRoot, 'ingestion/test-ingest.ts'),
   release: resolve(knowledgeRoot, 'rag/test-release-concurrency.ts'),
@@ -65,19 +66,7 @@ async function waitUntilPostgresReady(
   while (Date.now() < deadline) {
     const probe = spawnSync(
       'docker',
-      [
-        'exec',
-        container,
-        'psql',
-        '-U',
-        'postgres',
-        '-d',
-        'postgres',
-        '-v',
-        'ON_ERROR_STOP=1',
-        '-tAc',
-        'SELECT 1',
-      ],
+      ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'],
       {
         cwd: repoRoot,
         env: process.env,
@@ -189,6 +178,7 @@ async function main(): Promise<void> {
     delete cleanEnv.ANTHROPIC_API_KEY;
 
     if (
+      testName === 'uploads' ||
       testName === 'message-flow' ||
       testName === 'conversation-concurrency'
     ) {
@@ -217,7 +207,9 @@ async function main(): Promise<void> {
 
     run(process.execPath, [tsxCli, '--test', testFile], {
       cwd:
-        testName === 'message-flow' || testName === 'conversation-concurrency'
+        testName === 'uploads' ||
+        testName === 'message-flow' ||
+        testName === 'conversation-concurrency'
           ? chatBackRoot
           : knowledgeRoot,
       env: {

@@ -7,7 +7,7 @@ import { verifyKnowledgeReleaseWith } from './release-integrity.js';
 export async function publishKnowledgeRelease(
   knowledgeBaseId: string,
   releaseId: string,
-  options: { initialOnly?: boolean } = {},
+  options: { initialOnly?: boolean; draftHost?: string } = {},
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [base] = await tx
@@ -42,7 +42,22 @@ export async function publishKnowledgeRelease(
       );
     }
 
+    if (options.draftHost && target.status !== 'validated')
+      throw new Error('Candidata inválida');
     if (target.status === 'published') return;
+    if (target.status === 'validated' && base.scope === 'host') {
+      const draft = await tx.execute(sql`
+        select b.host_id, d.parent_id is not distinct from a.id as current
+        from knowledge_drafts d join knowledge_bases b on b.id=d.base_id
+        left join knowledge_base_releases a on a.knowledge_base_id=d.base_id and a.status='published'
+        where d.release_id=${releaseId} and d.base_id=${knowledgeBaseId}`);
+      const row = draft.rows[0];
+      if (
+        (row && !row.current) ||
+        (options.draftHost && row?.host_id !== options.draftHost)
+      )
+        throw new Error('Candidata desatualizada');
+    }
 
     await verifyKnowledgeReleaseWith(tx, releaseId, knowledgeBaseId);
 

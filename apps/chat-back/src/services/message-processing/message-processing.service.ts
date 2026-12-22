@@ -106,6 +106,14 @@ export async function resolverSnapshotKnowledge(
   const { resolveKnowledgeSnapshot } =
     await import('../../../../packages/knowledge/rag/publication-resolver.js');
   try {
+    if (authorizedHostId && identity.integrationId) {
+      const { getPool } = await import('../../db/client.js');
+      const mismatch = await getPool().query(
+        'select 1 from knowledge_hosts where host_id=$1 and tenant_id is distinct from $2',
+        [authorizedHostId, identity.tenantId],
+      );
+      if (mismatch.rowCount) throw new Error('Host fora do tenant.');
+    }
     return await resolveKnowledgeSnapshot({
       authorizedHostId,
       privatePolicy: identity.knowledgePolicy,
