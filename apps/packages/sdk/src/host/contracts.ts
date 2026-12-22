@@ -1,6 +1,5 @@
 import type { ChatConfig } from '../contracts.js';
 
-
 export interface HostPrincipal {
   user_id: string;
 

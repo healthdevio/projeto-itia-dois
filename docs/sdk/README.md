@@ -8,13 +8,13 @@ Node fora do bundle do navegador.
 
 ## Entry points
 
-| Import | Ambiente | Uso |
-| --- | --- | --- |
-| `@projeto-chat-omnia/sdk/client` | navegador ou Node | Cliente REST e streaming SSE do Core |
-| `@projeto-chat-omnia/sdk/embed` | navegador | Tipos de `window.Omnia`, contexto de tela, eventos e decisões |
-| `@projeto-chat-omnia/sdk/server` | Node | Emissão de token v2, handler do Host e armazenamento opcional de ações PostgreSQL |
-| `@projeto-chat-omnia/sdk/host` | TypeScript | Contratos e `defineHostAdapter` para a fronteira Core–Host |
-| `@projeto-chat-omnia/sdk` | Node/TypeScript | Reexporta Client e Host; prefira imports específicos em apps browser/server |
+| Import                           | Ambiente          | Uso                                                                               |
+| -------------------------------- | ----------------- | --------------------------------------------------------------------------------- |
+| `@projeto-chat-omnia/sdk/client` | navegador ou Node | Cliente REST e streaming SSE do Core                                              |
+| `@projeto-chat-omnia/sdk/embed`  | navegador         | Tipos de `window.Omnia`, contexto de tela, eventos e decisões                     |
+| `@projeto-chat-omnia/sdk/server` | Node              | Emissão de token v2, handler do Host e armazenamento opcional de ações PostgreSQL |
+| `@projeto-chat-omnia/sdk/host`   | TypeScript        | Contratos e `defineHostAdapter` para a fronteira Core–Host                        |
+| `@projeto-chat-omnia/sdk`        | Node/TypeScript   | Reexporta Client e Host; prefira imports específicos em apps browser/server       |
 
 O pacote é ESM, requer Node.js 18 ou superior e não tem dependências de
 runtime. A versão atual é `0.0.1`, independente do contrato Host do backend,

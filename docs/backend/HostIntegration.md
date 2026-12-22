@@ -16,11 +16,11 @@ o contrato de contexto e execução permanece o mesmo.
 
 ## Modos de integração disponíveis
 
-| Modo | Identidade do chat | Como o Core alcança o Host | Quando usar |
-| --- | --- | --- | --- |
-| `none` | Sessão standalone `omnia_sid` | Nenhum callback de Host | Chat sem contexto privado ou ferramentas hospedeiras |
-| `http` | Gateway autenticado por emissor | `HOST_HTTP_BASE_URL` e chave de serviço; endpoints de contexto e execução | Uma implantação privada por Host ou uma integração controlada |
-| `registry` | Credencial v2 assinada por requisição; standalone continua permitido sem credencial | Registro seleciona sistema, tenant, integração, origem, chaves, ferramentas e Knowledge | Vários Hosts/tenants numa implantação compartilhada |
+| Modo       | Identidade do chat                                                                  | Como o Core alcança o Host                                                              | Quando usar                                                   |
+| ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `none`     | Sessão standalone `omnia_sid`                                                       | Nenhum callback de Host                                                                 | Chat sem contexto privado ou ferramentas hospedeiras          |
+| `http`     | Gateway autenticado por emissor                                                     | `HOST_HTTP_BASE_URL` e chave de serviço; endpoints de contexto e execução               | Uma implantação privada por Host ou uma integração controlada |
+| `registry` | Credencial v2 assinada por requisição; standalone continua permitido sem credencial | Registro seleciona sistema, tenant, integração, origem, chaves, ferramentas e Knowledge | Vários Hosts/tenants numa implantação compartilhada           |
 
 `HOST_CONTEXT_ENABLED=1` habilita contexto Host para os modos compatíveis. Em
 Registry, a credencial inválida sempre falha; não vira sessão standalone. Em
