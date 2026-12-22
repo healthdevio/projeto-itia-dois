@@ -1,0 +1,79 @@
+.admin {
+  font-family: var(--font-sans);
+  overflow-wrap: anywhere;
+  font-size: 0.925rem;
+}
+.admin article {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 12px);
+  margin: 0.8rem 0;
+  padding: 1rem;
+}
+.admin h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}
+.admin article h2 {
+  margin-top: 0;
+}
+.admin article p:not([role]) {
+  color: var(--muted-foreground);
+  margin: 0.5rem 0;
+}
+.admin button,
+.admin input,
+.admin select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  margin: 0.25rem 0.25rem 0.25rem 0;
+  border: 1px solid var(--border);
+  max-width: 100%;
+  cursor: pointer;
+}
+.admin label {
+  display: grid;
+  min-width: 0;
+}
+.admin form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.admin button:enabled:hover,
+.admin [aria-current] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.admin .primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.admin :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.admin :disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.admin nav button {
+  border: 0;
+  width: 100%;
+  font-weight: 500;
+}
+@media (max-width: 767px) {
+  .admin nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .admin nav button {
+    width: auto;
+    padding: 0.45rem;
+  }
+}

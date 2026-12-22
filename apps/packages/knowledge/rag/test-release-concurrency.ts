@@ -74,7 +74,7 @@ async function main(): Promise<void> {
       if (!doc) throw new Error(`Falha ao criar documento ${version}.`);
       await db.insert(knowledgeChunks).values({
         documentId: doc.id,
-        content: version,
+        content: `content ${version}`,
         chunkIndex: 0,
         embedding: vector,
       });

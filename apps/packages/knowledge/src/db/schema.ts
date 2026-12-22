@@ -6,6 +6,8 @@ import {
   timestamp,
   jsonb,
   integer,
+  bigint,
+  unique,
   primaryKey,
   foreignKey,
   vector,
@@ -244,6 +246,139 @@ export const knowledgeChunks = pgTable(
   ],
 );
 
+export const knowledgeHosts = pgTable(
+  'knowledge_hosts',
+  {
+    hostId: text('host_id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    name: text('name').notNull(),
+    baseId: uuid('base_id')
+      .notNull()
+      .unique()
+      .references(() => knowledgeBases.id),
+  },
+  (t) => [unique().on(t.tenantId, t.hostId, t.baseId)],
+);
+export const knowledgeAgents = pgTable(
+  'knowledge_agents',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    hostId: text('host_id')
+      .notNull()
+      .references(() => knowledgeHosts.hostId),
+    name: text('name').notNull(),
+  },
+  (t) => [unique().on(t.hostId, t.name)],
+);
+export const knowledgeDrafts = pgTable(
+  'knowledge_drafts',
+  {
+    baseId: uuid('base_id')
+      .primaryKey()
+      .references(() => knowledgeHosts.baseId),
+    releaseId: uuid('release_id').notNull().unique(),
+    parentId: uuid('parent_id'),
+  },
+  (t) =>
+    [t.releaseId, t.parentId].map((col) =>
+      foreignKey({
+        columns: [col, t.baseId],
+        foreignColumns: [
+          knowledgeBaseReleases.id,
+          knowledgeBaseReleases.knowledgeBaseId,
+        ],
+      }),
+    ),
+);
+export const knowledgeActions = pgTable('knowledge_actions', {
+  id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
+  actor: text('actor').notNull(),
+  tenant: text('tenant_id').notNull(),
+  host: text('host_id').notNull(),
+  action: text('action').notNull(),
+  resource: text('resource'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+});
+export const knowledgeUploads = pgTable(
+  'knowledge_uploads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    hostId: text('host_id').notNull(),
+    knowledgeBaseId: uuid('knowledge_base_id')
+      .notNull()
+      .references(() => knowledgeBases.id, { onDelete: 'restrict' }),
+    releaseId: uuid('release_id').references(() => knowledgeBaseReleases.id, {
+      onDelete: 'restrict',
+    }),
+    documentId: uuid('document_id').references(() => knowledgeDocuments.id, {
+      onDelete: 'restrict',
+    }),
+    storageKey: text('storage_key').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    sha256: text('sha256').notNull(),
+    filename: text('filename').notNull(),
+    mimeType: text('mime_type').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    status: text('status')
+      .$type<'received' | 'processing' | 'ready' | 'failed'>()
+      .notNull()
+      .default('received'),
+    failureMessage: text('failure_message'),
+    extractedPages: integer('extracted_pages'),
+    chunkCount: integer('chunk_count'),
+    metadata: jsonb('metadata'),
+    attempts: integer('attempts').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'upload_owner',
+      columns: [table.tenantId, table.hostId, table.knowledgeBaseId],
+      foreignColumns: [
+        knowledgeHosts.tenantId,
+        knowledgeHosts.hostId,
+        knowledgeHosts.baseId,
+      ],
+    }),
+    foreignKey({
+      name: 'upload_release',
+      columns: [table.releaseId, table.knowledgeBaseId],
+      foreignColumns: [
+        knowledgeBaseReleases.id,
+        knowledgeBaseReleases.knowledgeBaseId,
+      ],
+    }),
+    index('upload_queue')
+      .on(table.status, table.updatedAt)
+      .where(sql`${table.status} in ('received','processing')`),
+    uniqueIndex('knowledge_uploads_host_idempotency_uq').on(
+      table.hostId,
+      table.idempotencyKey,
+    ),
+    index('knowledge_uploads_host_hash_idx').on(table.hostId, table.sha256),
+    index('knowledge_uploads_tenant_host_created_idx').on(
+      table.tenantId,
+      table.hostId,
+      table.createdAt,
+    ),
+    check(
+      'knowledge_uploads_status_check',
+      sql`${table.status} in ('received', 'processing', 'ready', 'failed')`,
+    ),
+    check('knowledge_uploads_size_check', sql`${table.byteSize} >= 0`),
+    check(
+      'knowledge_uploads_hash_check',
+      sql`${table.sha256} ~ '^[0-9a-f]{64}$'`,
+    ),
+  ],
+);
+
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   externalId: text('external_id').notNull().unique(),
@@ -362,3 +497,17 @@ export const apiIntegrations = pgTable('api_integrations', {
     .defaultNow()
     .notNull(),
 });
+export const knowledgeRequests = pgTable(
+  'knowledge_requests',
+  {
+    baseId: uuid('base_id')
+      .notNull()
+      .references(() => knowledgeHosts.baseId),
+    key: text('request_key').notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    upload: uuid('upload_id')
+      .notNull()
+      .references(() => knowledgeUploads.id),
+  },
+  (t) => [primaryKey({ columns: [t.baseId, t.key] })],
+);

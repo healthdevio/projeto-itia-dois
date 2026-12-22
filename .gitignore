@@ -4,3 +4,4 @@ apps/chat-omnia/storybook-static/
 apps/chat-omnia/storybook*.log
 node_modules/
 dist/
+knowledge-uploads/
