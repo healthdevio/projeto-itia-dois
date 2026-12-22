@@ -17,6 +17,28 @@
     return value === null || value === '' ? fallback : value;
   }
 
+  if (document.getElementById('omnia-embed-button'))
+    throw Error('Já existe um widget Omnia nesta página.');
+  var agent = option('agent-id', '');
+  var expectedOrigin = option('host-origin', '');
+  var automatic = option('auth', '') === 'host';
+  var diagnostic = {
+    script: 'ok',
+    css: 'unchecked',
+    iframe: 'unchecked',
+    origin: 'unchecked',
+    token: 'unchecked',
+    agent: 'unchecked',
+    api: 'unchecked',
+    rest: 'unchecked',
+    sse: 'unchecked',
+  };
+  var frameTimer;
+  function report(step, state) {
+    if (!Object.hasOwn(diagnostic, step)) return;
+    diagnostic[step] = state;
+    emit('diagnostic', { step, state });
+  }
   var source = option('src', '');
   var renderUrl;
   try {
@@ -111,11 +133,21 @@
   }
 
   function injectWidgetStyles() {
-    if (document.getElementById(STYLE_LINK_ID)) return;
+    var previousStyles = document.getElementById(STYLE_LINK_ID);
+    if (previousStyles) {
+      if (previousStyles.sheet) report('css', 'ok');
+      return;
+    }
     var link = document.createElement('link');
     link.id = STYLE_LINK_ID;
     link.rel = 'stylesheet';
     link.href = new URL('./embed-widget.css', scriptUrl).toString();
+    link.addEventListener('load', function () {
+      report('css', 'ok');
+    });
+    link.addEventListener('error', function () {
+      report('css', 'error');
+    });
     (document.head || document.body).appendChild(link);
   }
 
@@ -177,6 +209,13 @@
     });
 
     document.body.appendChild(frame);
+    if (agent) {
+      for (var key of ['iframe', 'agent', 'token', 'api', 'rest', 'sse'])
+        report(key, 'unchecked');
+      frameTimer = setTimeout(function () {
+        if (frame) report('iframe', 'warning');
+      }, 8000);
+    }
   }
 
   function focusFrame() {
@@ -189,7 +228,8 @@
   }
 
   function openWidget() {
-    if (system && !provider) throw new Error('Call Omnia.init first');
+    if ((agent || system) && !provider)
+      throw new Error('Call Omnia.init first');
     if (!frame) createFrame();
     setButtonState(true);
     focusFrame();
@@ -197,6 +237,7 @@
 
   function closeWidget() {
     if (!frame) return;
+    if (frameTimer) clearTimeout(frameTimer);
     frame.remove();
     frame = null;
     expanded = false;
@@ -243,6 +284,9 @@
     if (button) button.remove();
     button = null;
     provider = null;
+    diagnostic.token = 'unchecked';
+    diagnostic.agent = 'unchecked';
+    diagnostic.iframe = 'unchecked';
     context = {};
     listeners.clear();
     window.removeEventListener('message', handleMessage);
@@ -256,6 +300,25 @@
         !/^[a-zA-Z0-9_-]{1,64}$/.test(options.systemId || '')
       )
         throw new Error('Invalid integration');
+      if (options.agentId && agent && agent !== options.agentId)
+        throw Error('Agente incompatível.');
+      var selected = options.agentId || agent;
+      if (selected) {
+        if (
+          !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(selected) ||
+          tenantToken ||
+          source ||
+          scriptUrl.protocol !== 'https:' ||
+          window.location.protocol !== 'https:' ||
+          (expectedOrigin && expectedOrigin !== window.location.origin)
+        ) {
+          report('origin', 'error');
+          throw Error('Confira o agente, HTTPS e a origem autorizada.');
+        }
+        agent = selected;
+        renderUrl.searchParams.set('agentId', agent);
+        report('origin', 'ok');
+      }
       closeWidget();
       if (system && system !== options.systemId)
         throw new Error('System mismatch');
@@ -267,6 +330,9 @@
       init();
       routeChanged();
       window.addEventListener('popstate', routeChanged);
+    },
+    diagnostics: function () {
+      return { ...diagnostic };
     },
     open: openWidget,
     close: closeWidget,
@@ -305,13 +371,14 @@
     },
   };
   async function sendToken(target, id) {
+    var start = Date.now();
     var token = null;
     try {
       token = await provider({ ...context });
     } catch {
       token = null;
     }
-    if (frame && frame.contentWindow === target)
+    if (frame && frame.contentWindow === target && Date.now() - start < 5000)
       target.postMessage(
         {
           type: 'omnia:credential',
@@ -342,7 +409,18 @@
       void sendToken(event.source, data.id);
       return;
     }
+    if (
+      agent &&
+      data.type === 'omnia:diagnostic' &&
+      ['ok', 'error', 'warning'].includes(data.state) &&
+      ['agent', 'token', 'api', 'rest', 'sse'].includes(data.step)
+    ) {
+      report(data.step, data.state);
+      return;
+    }
     if (data.type === 'omnia:ready') {
+      if (frameTimer) clearTimeout(frameTimer);
+      report('iframe', 'ok');
       emit('ready', {});
       return;
     }
@@ -360,13 +438,37 @@
   }
 
   function init() {
-    if (!document.body) return;
+    if (!document.body || ((agent || system) && !provider)) return;
     if (document.getElementById(BUTTON_ID)) return;
     injectWidgetStyles();
     createButton();
     window.addEventListener('message', handleMessage);
   }
 
+  if (automatic) {
+    if (!agent || !system || !expectedOrigin)
+      throw Error('Configuração do widget incompleta.');
+    window.Omnia.init({
+      systemId: system,
+      agentId: agent,
+      tokenProvider: async function (ctx) {
+        var response = await fetch('/api/omnia/widget-token/' + agent, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page: ctx.page }),
+          credentials: 'same-origin',
+          mode: 'same-origin',
+          redirect: 'error',
+          cache: 'no-store',
+        });
+        if (!response.ok) {
+          report('token', 'error');
+          throw Error('Sessão do sistema indisponível.');
+        }
+        return (await response.json()).token;
+      },
+    });
+  }
   if (document.body) {
     init();
   } else {
