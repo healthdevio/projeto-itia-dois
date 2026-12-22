@@ -107,7 +107,9 @@ export function isAgentConfigTheme(value: unknown): value is AgentConfigTheme {
  * Devolve configuração padrão preservando o nome já cadastrado para o agente
  * quando ele existir. O restante mantém o comportamento anterior do widget.
  */
-export function defaultAgentConfig(agentName?: string | null): AgentConfigValues {
+export function defaultAgentConfig(
+  agentName?: string | null,
+): AgentConfigValues {
   const name =
     typeof agentName === 'string' && agentName.trim()
       ? agentName.trim().slice(0, AGENT_CONFIG_LIMITS.name)
@@ -117,7 +119,10 @@ export function defaultAgentConfig(agentName?: string | null): AgentConfigValues
 
 export type AgentConfigValidationResult =
   | { ok: true; value: AgentConfigValues }
-  | { ok: false; errors: Partial<Record<AgentConfigField | 'general', string>> };
+  | {
+      ok: false;
+      errors: Partial<Record<AgentConfigField | 'general', string>>;
+    };
 
 const INVALID_CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
 const REQUIRED_FIELDS: readonly AgentConfigField[] = [
@@ -135,7 +140,10 @@ export function validateAgentConfigInput(
   input: unknown,
 ): AgentConfigValidationResult {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { ok: false, errors: { general: 'Envie um objeto de configuração.' } };
+    return {
+      ok: false,
+      errors: { general: 'Envie um objeto de configuração.' },
+    };
   }
   const raw = input as Record<string, unknown>;
   const errors: Partial<Record<AgentConfigField | 'general', string>> = {};
@@ -164,7 +172,8 @@ export function validateAgentConfigInput(
       continue;
     }
     const trimmed = value.trim();
-    const limit = AGENT_CONFIG_LIMITS[field as keyof typeof AGENT_CONFIG_LIMITS];
+    const limit =
+      AGENT_CONFIG_LIMITS[field as keyof typeof AGENT_CONFIG_LIMITS];
     if (REQUIRED_FIELDS.includes(field) && !trimmed) {
       errors[field] = 'Este campo é obrigatório.';
       continue;
@@ -206,7 +215,11 @@ export function pickPublicAgentConfig(
   config: Partial<AgentConfigValues> | null | undefined,
 ): PublicAgentConfig {
   const source = config ?? DEFAULT_AGENT_CONFIG;
-  const required = (value: unknown, fallback: string, limit: number): string => {
+  const required = (
+    value: unknown,
+    fallback: string,
+    limit: number,
+  ): string => {
     if (typeof value !== 'string') return fallback;
     const trimmed = value.trim().slice(0, limit);
     return trimmed || fallback;
@@ -261,10 +274,7 @@ export function readPublicAgentConfig(
       typeof raw.description === 'string'
         ? raw.description
         : defaults.description,
-    welcomeMessage: requiredText(
-      raw.welcomeMessage,
-      defaults.welcomeMessage,
-    ),
+    welcomeMessage: requiredText(raw.welcomeMessage, defaults.welcomeMessage),
     widgetTitle: requiredText(raw.widgetTitle, defaults.widgetTitle),
     theme: isAgentConfigTheme(raw.theme) ? raw.theme : defaults.theme,
   });

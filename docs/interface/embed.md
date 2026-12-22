@@ -17,12 +17,12 @@ Para instalar um agente autenticado, siga o [guia de instalação HTTPS](widget-
 ></script>
 ```
 
-| Atributo        | Padrão              | Descrição                                                               |
-| --------------- | ------------------- | ----------------------------------------------------------------------- |
-| `data-src`      | diretório do script | URL da interface; o loader adiciona `embed=1` e, se informado, `theme`. |
-| `data-position` | `bottom-right`      | `bottom-right` ou `bottom-left`.                                        |
-| `data-theme`    | —                   | `light` ou `dark`; define o tema inicial sem gravar no `localStorage`.  |
-| `data-label`    | `Abrir chat Omnia`  | `aria-label` do botão flutuante.                                        |
+| Atributo        | Padrão              | Descrição                                                                                  |
+| --------------- | ------------------- | ------------------------------------------------------------------------------------------ |
+| `data-src`      | diretório do script | URL da interface; o loader adiciona `embed=1` e, se informado, `theme`.                    |
+| `data-position` | `bottom-right`      | `bottom-right` ou `bottom-left`.                                                           |
+| `data-theme`    | —                   | `light` ou `dark`; define o tema inicial sem gravar no `localStorage`.                     |
+| `data-label`    | `Abrir chat Omnia`  | `aria-label` do botão flutuante.                                                           |
 | `data-title`    | `Chat Omnia`        | `title` do iframe; título explícito válido prevalece sobre o título configurado do agente. |
 
 ## Iframe direto

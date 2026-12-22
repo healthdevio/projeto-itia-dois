@@ -181,8 +181,14 @@ describe('agent config SDK', () => {
       'Agente do Registry',
     );
     assert.equal(defaultsFromRegistry.name, 'Agente do Registry');
-    assert.equal(defaultsFromRegistry.widgetTitle, DEFAULT_AGENT_CONFIG.widgetTitle);
-    assert.equal(defaultsFromRegistry.welcomeMessage, DEFAULT_AGENT_CONFIG.welcomeMessage);
+    assert.equal(
+      defaultsFromRegistry.widgetTitle,
+      DEFAULT_AGENT_CONFIG.widgetTitle,
+    );
+    assert.equal(
+      defaultsFromRegistry.welcomeMessage,
+      DEFAULT_AGENT_CONFIG.welcomeMessage,
+    );
     assert.equal(defaultsFromRegistry.theme, 'auto');
   });
 });

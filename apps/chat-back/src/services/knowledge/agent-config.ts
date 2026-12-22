@@ -50,7 +50,9 @@ const AGENT_CONFIG_SELECT = `
 
 function timestampToString(value: Date | string | null): string | null {
   if (value === null) return null;
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+  return value instanceof Date
+    ? value.toISOString()
+    : new Date(value).toISOString();
 }
 
 function valuesFromRow(row: ConfigRow): AgentConfigValues {
@@ -250,7 +252,9 @@ export class AgentConfigService {
         [agentId, identity.tenantId, identity.knowledgeHostId],
       );
       const row = result.rows[0];
-      return row ? valuesFromRow(row) : defaultAgentConfig(identity.widget?.name);
+      return row
+        ? valuesFromRow(row)
+        : defaultAgentConfig(identity.widget?.name);
     } catch {
       // A configuração editorial é opcional; uma indisponibilidade não pode
       // revelar dados de outro tenant nem impedir o turno com os padrões.

@@ -124,11 +124,7 @@ test(
         );
       }
 
-      async function createAgent(
-        id: string,
-        hostId: string,
-        name: string,
-      ) {
+      async function createAgent(id: string, hostId: string, name: string) {
         await pool.query(
           'insert into knowledge_agents(id,host_id,name) values($1,$2,$3)',
           [id, hostId, name],
@@ -300,27 +296,22 @@ test(
         'X-Omnia-Agent-Id': agentId,
         'X-Omnia-Parent-Origin': origin,
         'X-Omnia-System':
-          options.system ?? ((options.tenant ?? 'a') === 'b' ? 'outro' : 'portal'),
+          options.system ??
+          ((options.tenant ?? 'a') === 'b' ? 'outro' : 'portal'),
       });
 
       const configPath = (id: string) => `/api/knowledge/agents/${id}/config`;
 
       // Autenticação e autorização antes de qualquer escrita.
       await api.get(configPath(agentA)).expect(401);
-      await api
-        .put(configPath(agentA))
-        .send(comercialConfig)
-        .expect(401);
+      await api.put(configPath(agentA)).send(comercialConfig).expect(401);
       await api
         .put(configPath(agentA))
         .set(admin('bob'))
         .send(comercialConfig)
         .expect(403);
       await api.get(configPath('not-a-uuid')).set(admin('alice')).expect(400);
-      await api
-        .get(configPath(randomUUID()))
-        .set(admin('alice'))
-        .expect(404);
+      await api.get(configPath(randomUUID())).set(admin('alice')).expect(404);
       await api.get(configPath(agentBb)).set(admin('alice')).expect(404);
       await api
         .get(configPath(agentBb))
@@ -424,10 +415,7 @@ test(
         .set(admin('alice'))
         .expect(200);
       assert.equal(stillVersion1.body.data.version, 1);
-      assert.equal(
-        stillVersion1.body.data.name,
-        'Assistente Comercial',
-      );
+      assert.equal(stillVersion1.body.data.name, 'Assistente Comercial');
 
       // Mesmo nome em outro tenant/host é permitido.
       const suporte = await api
@@ -527,7 +515,9 @@ test(
       };
       await assert.rejects(insertConfig({ ...base, tenantId: 'b' }));
       await assert.rejects(insertConfig({ ...base, hostId: 'host_b' }));
-      await assert.rejects(insertConfig({ ...base, agentId: agentOtherTenant }));
+      await assert.rejects(
+        insertConfig({ ...base, agentId: agentOtherTenant }),
+      );
       await assert.rejects(insertConfig({ ...base, theme: 'sepia' }));
       await assert.rejects(insertConfig({ ...base, name: '   ' }));
       await assert.rejects(insertConfig({ ...base, agentId: agentA }));
@@ -646,10 +636,7 @@ test(
       assert.equal(publicCross.body.config.name, 'Suporte Técnico');
       assert.equal(publicCross.body.config.widgetTitle, 'Suporte');
 
-      await api
-        .get('/api/widget/session')
-        .set(admin('alice'))
-        .expect(401);
+      await api.get('/api/widget/session').set(admin('alice')).expect(401);
       await api
         .get('/api/widget/session')
         .set({
@@ -680,10 +667,7 @@ test(
       assert.equal(publicService.name, 'Suporte Técnico');
       assert.equal(publicService.widgetTitle, DEFAULT_AGENT_CONFIG.widgetTitle);
       assert.equal(publicService.theme, 'auto');
-      assert.equal(
-        'customInstructions' in publicService,
-        false,
-      );
+      assert.equal('customInstructions' in publicService, false);
     } finally {
       globalThis.fetch = previousFetch;
       if (app) await app.close();

@@ -57,7 +57,11 @@ describe('validação da configuração do agente no backend', () => {
       /obrigatório/,
     );
     assert.throws(
-      () => parseAgentConfigInput({ ...valid, customInstructions: 'x'.repeat(4001) }),
+      () =>
+        parseAgentConfigInput({
+          ...valid,
+          customInstructions: 'x'.repeat(4001),
+        }),
       /no máximo 4000/,
     );
   });
@@ -95,9 +99,7 @@ describe('validação da configuração do agente no backend', () => {
 });
 
 describe('endpoint público do widget', () => {
-  const identity = (
-    installation = false,
-  ): RequestIdentity => ({
+  const identity = (installation = false): RequestIdentity => ({
     userId: 'registry:user',
     tenantId: 'tenant-a',
     knowledgeHostId: 'host_a',

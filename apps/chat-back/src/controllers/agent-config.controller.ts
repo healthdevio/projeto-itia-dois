@@ -33,7 +33,10 @@ export class AgentConfigController {
     @Req() request: AdminRequest,
     @Param('agentId', ParseUUIDPipe) agentId: string,
   ) {
-    return { success: true, data: await this.configs.getForAdmin(request.scope, agentId) };
+    return {
+      success: true,
+      data: await this.configs.getForAdmin(request.scope, agentId),
+    };
   }
 
   @Put(':agentId/config')

@@ -163,7 +163,9 @@ export interface MessageProcessingDependencies {
   repositories?: MessageProcessingRepositories;
   aiProvider?: AIProvider;
   resolveKnowledgeSnapshot?: typeof resolverSnapshotKnowledge;
-  resolveAgentConfig?: (identity: RequestIdentity) => Promise<AgentConfigValues>;
+  resolveAgentConfig?: (
+    identity: RequestIdentity,
+  ) => Promise<AgentConfigValues>;
 }
 
 export const KNOWLEDGE_RETRIEVAL_FAILURE_MESSAGE =
@@ -613,7 +615,10 @@ export class MessageProcessingService {
     const deterministicFallback = verifiedNotice
       ? null
       : resolveKnowledgeFallback(aiResponse, agentConfig, message.message_id);
-    if (deterministicFallback?.kind === 'retrieval_failure' && hasPrivateKnowledge) {
+    if (
+      deterministicFallback?.kind === 'retrieval_failure' &&
+      hasPrivateKnowledge
+    ) {
       throw new AIError(
         'Não foi possível recuperar a base de conhecimento privada deste sistema.',
         undefined,

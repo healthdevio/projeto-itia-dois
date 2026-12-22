@@ -17,7 +17,7 @@ O schema Drizzle está em `apps/packages/knowledge/src/db/schema.ts`; a migratio
 | `knowledge_base_releases` | Snapshot imutável por base e versão; `manifest_hash`; estados `building`, `validated`, `published`, `superseded`, `failed`; no máximo um `published` por base.                                                       |
 | `knowledge_documents`     | Vínculo composto `(release_id, knowledge_base_id)`, `source_key` estável, papel, versão da fonte e SHA-256 original. O mesmo `source_key` pode aparecer em releases diferentes, mas não duas vezes na mesma release. |
 | `knowledge_chunks`        | Chunks e embeddings de 2048 dimensões, índice único por documento/posição e índice HNSW halfvec existente preservado.                                                                                                |
-| `knowledge_agent_configs` | Configuração um-para-um por agente (`agent_id` como PK), vinculada por FKs compostas ao agente+host e ao tenant+host; checks de tema, limites e versão; índice por `(tenant_id, host_id)`.                          |
+| `knowledge_agent_configs` | Configuração um-para-um por agente (`agent_id` como PK), vinculada por FKs compostas ao agente+host e ao tenant+host; checks de tema, limites e versão; índice por `(tenant_id, host_id)`.                           |
 
 Bases legadas sem classificação e documentos sem release permanecem no banco.
 Os triggers impedem novos inserts de bases sem escopo; consultas RAG exigem

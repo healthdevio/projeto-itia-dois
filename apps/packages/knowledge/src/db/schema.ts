@@ -291,15 +291,24 @@ export const knowledgeAgentConfigs = pgTable(
     description: text('description').notNull().default(''),
     welcomeMessage: text('welcome_message').notNull(),
     widgetTitle: text('widget_title').notNull(),
-    theme: text('theme').$type<'auto' | 'light' | 'dark'>().notNull().default('auto'),
+    theme: text('theme')
+      .$type<'auto' | 'light' | 'dark'>()
+      .notNull()
+      .default('auto'),
     customInstructions: text('custom_instructions').notNull().default(''),
     scope: text('scope').notNull().default(''),
     boundaries: text('boundaries').notNull().default(''),
-    insufficientEvidenceMessage: text('insufficient_evidence_message').notNull(),
+    insufficientEvidenceMessage: text(
+      'insufficient_evidence_message',
+    ).notNull(),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     foreignKey({
@@ -352,10 +361,7 @@ export const knowledgeAgentConfigs = pgTable(
       'knowledge_agent_configs_insufficient_evidence_check',
       sql`length(btrim(${table.insufficientEvidenceMessage})) between 1 and 1000`,
     ),
-    check(
-      'knowledge_agent_configs_version_check',
-      sql`${table.version} >= 1`,
-    ),
+    check('knowledge_agent_configs_version_check', sql`${table.version} >= 1`),
   ],
 );
 export const knowledgeDrafts = pgTable(

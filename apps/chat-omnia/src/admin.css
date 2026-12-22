@@ -262,10 +262,7 @@
   }
   .admin .agent-config-preview-theme-auto header span,
   .admin .agent-config-preview-theme-auto footer,
-  .admin
-    .agent-config-preview-theme-auto
-    .agent-config-preview-body
-    span {
+  .admin .agent-config-preview-theme-auto .agent-config-preview-body span {
     color: #a1a1aa;
   }
   .admin .agent-config-preview-theme-auto .agent-config-preview-body {

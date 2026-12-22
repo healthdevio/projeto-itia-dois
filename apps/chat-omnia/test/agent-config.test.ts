@@ -80,14 +80,8 @@ describe('helpers do formulário de configuração do agente', () => {
   });
 
   it('exibe contador e rótulo do tema suportado', () => {
-    assert.equal(
-      agentConfigCounter('Comercial', 'widgetTitle'),
-      '9/80',
-    );
-    assert.equal(
-      agentConfigThemeLabel('auto'),
-      'Automático',
-    );
+    assert.equal(agentConfigCounter('Comercial', 'widgetTitle'), '9/80');
+    assert.equal(agentConfigThemeLabel('auto'), 'Automático');
     assert.equal(agentConfigThemeLabel('light'), 'Claro');
     assert.equal(agentConfigThemeLabel('dark'), 'Escuro');
   });
@@ -106,10 +100,7 @@ describe('configuração pública recebida pelo widget', () => {
       readWidgetSessionConfig(null),
       DEFAULT_PUBLIC_AGENT_CONFIG,
     );
-    assert.deepEqual(
-      readWidgetSessionConfig([]),
-      DEFAULT_PUBLIC_AGENT_CONFIG,
-    );
+    assert.deepEqual(readWidgetSessionConfig([]), DEFAULT_PUBLIC_AGENT_CONFIG);
     assert.deepEqual(
       readWidgetSessionConfig({ config: null }),
       DEFAULT_PUBLIC_AGENT_CONFIG,
@@ -181,10 +172,7 @@ describe('precedência de tema e título do embed', () => {
   });
 
   it('aceita apenas título explícito válido no embed', () => {
-    assert.equal(
-      readEmbedTitle('?embed=1&title=%20Comercial%20'),
-      'Comercial',
-    );
+    assert.equal(readEmbedTitle('?embed=1&title=%20Comercial%20'), 'Comercial');
     assert.equal(readEmbedTitle('?embed=1&title='), null);
     assert.equal(readEmbedTitle('?embed=1&title=%20%20'), null);
     assert.equal(readEmbedTitle('?embed=1&title=' + 'x'.repeat(81)), null);
@@ -216,10 +204,16 @@ describe('painel administrativo da configuração do agente', () => {
     assert.match(admin, /window\.confirm/);
     assert.match(admin, /clearConfigState\(\)/);
     assert.match(admin, /disabled=\{!edit \|\| configSaving\}/);
-    assert.match(admin, /disabled=\{\s*!configValid \|\| !configDirty \|\| configSaving\s*\}/);
+    assert.match(
+      admin,
+      /disabled=\{\s*!configValid \|\| !configDirty \|\| configSaving\s*\}/,
+    );
     assert.match(admin, /aria-invalid=\{Boolean\(error\)\}/);
     assert.match(admin, /Configuração editorial do agente selecionado/);
-    assert.match(admin, /Regras de\s+segurança, autorização e uso da base de conhecimento/);
+    assert.match(
+      admin,
+      /Regras de\s+segurança, autorização e uso da base de conhecimento/,
+    );
     assert.match(css, /\.agent-config-preview-theme-dark/);
     assert.match(css, /\.agent-config-counter/);
     assert.match(css, /\.agent-config-error/);

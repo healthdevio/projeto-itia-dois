@@ -26,7 +26,8 @@ export class WidgetController {
   private async publicConfig(
     identity: NonNullable<ReturnType<typeof getVerifiedRequestIdentity>>,
   ) {
-    if (!this.configs) return readPublicAgentConfig(null, identity.widget?.name);
+    if (!this.configs)
+      return readPublicAgentConfig(null, identity.widget?.name);
     return this.configs.getPublic(identity);
   }
 

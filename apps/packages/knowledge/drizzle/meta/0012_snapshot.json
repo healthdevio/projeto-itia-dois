@@ -105,12 +105,8 @@
           "name": "chat_history_user_id_users_id_fk",
           "tableFrom": "chat_history",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -325,14 +321,8 @@
           "name": "knowledge_agent_configs_agent_host_fk",
           "tableFrom": "knowledge_agent_configs",
           "tableTo": "knowledge_agents",
-          "columnsFrom": [
-            "agent_id",
-            "host_id"
-          ],
-          "columnsTo": [
-            "id",
-            "host_id"
-          ],
+          "columnsFrom": ["agent_id", "host_id"],
+          "columnsTo": ["id", "host_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -340,14 +330,8 @@
           "name": "knowledge_agent_configs_tenant_host_fk",
           "tableFrom": "knowledge_agent_configs",
           "tableTo": "knowledge_hosts",
-          "columnsFrom": [
-            "tenant_id",
-            "host_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "host_id"
-          ],
+          "columnsFrom": ["tenant_id", "host_id"],
+          "columnsTo": ["tenant_id", "host_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -429,12 +413,8 @@
           "name": "knowledge_agents_host_id_knowledge_hosts_host_id_fk",
           "tableFrom": "knowledge_agents",
           "tableTo": "knowledge_hosts",
-          "columnsFrom": [
-            "host_id"
-          ],
-          "columnsTo": [
-            "host_id"
-          ],
+          "columnsFrom": ["host_id"],
+          "columnsTo": ["host_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -444,18 +424,12 @@
         "knowledge_agents_host_id_name_unique": {
           "name": "knowledge_agents_host_id_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "host_id",
-            "name"
-          ]
+          "columns": ["host_id", "name"]
         },
         "knowledge_agents_id_host_uq": {
           "name": "knowledge_agents_id_host_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "host_id"
-          ]
+          "columns": ["id", "host_id"]
         }
       },
       "policies": {},
@@ -577,12 +551,8 @@
           "name": "knowledge_base_releases_knowledge_base_id_knowledge_bases_id_fk",
           "tableFrom": "knowledge_base_releases",
           "tableTo": "knowledge_bases",
-          "columnsFrom": [
-            "knowledge_base_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["knowledge_base_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -801,12 +771,8 @@
           "name": "knowledge_chunks_document_id_knowledge_documents_id_fk",
           "tableFrom": "knowledge_chunks",
           "tableTo": "knowledge_documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -953,12 +919,8 @@
           "name": "knowledge_documents_knowledge_base_id_knowledge_bases_id_fk",
           "tableFrom": "knowledge_documents",
           "tableTo": "knowledge_bases",
-          "columnsFrom": [
-            "knowledge_base_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["knowledge_base_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -966,14 +928,8 @@
           "name": "knowledge_documents_release_base_fk",
           "tableFrom": "knowledge_documents",
           "tableTo": "knowledge_base_releases",
-          "columnsFrom": [
-            "release_id",
-            "knowledge_base_id"
-          ],
-          "columnsTo": [
-            "id",
-            "knowledge_base_id"
-          ],
+          "columnsFrom": ["release_id", "knowledge_base_id"],
+          "columnsTo": ["id", "knowledge_base_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1022,12 +978,8 @@
           "name": "knowledge_drafts_base_id_knowledge_hosts_base_id_fk",
           "tableFrom": "knowledge_drafts",
           "tableTo": "knowledge_hosts",
-          "columnsFrom": [
-            "base_id"
-          ],
-          "columnsTo": [
-            "base_id"
-          ],
+          "columnsFrom": ["base_id"],
+          "columnsTo": ["base_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1035,14 +987,8 @@
           "name": "knowledge_drafts_release_id_base_id_knowledge_base_releases_id_knowledge_base_id_fk",
           "tableFrom": "knowledge_drafts",
           "tableTo": "knowledge_base_releases",
-          "columnsFrom": [
-            "release_id",
-            "base_id"
-          ],
-          "columnsTo": [
-            "id",
-            "knowledge_base_id"
-          ],
+          "columnsFrom": ["release_id", "base_id"],
+          "columnsTo": ["id", "knowledge_base_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1050,14 +996,8 @@
           "name": "knowledge_drafts_parent_id_base_id_knowledge_base_releases_id_knowledge_base_id_fk",
           "tableFrom": "knowledge_drafts",
           "tableTo": "knowledge_base_releases",
-          "columnsFrom": [
-            "parent_id",
-            "base_id"
-          ],
-          "columnsTo": [
-            "id",
-            "knowledge_base_id"
-          ],
+          "columnsFrom": ["parent_id", "base_id"],
+          "columnsTo": ["id", "knowledge_base_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1067,9 +1007,7 @@
         "knowledge_drafts_release_id_unique": {
           "name": "knowledge_drafts_release_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "release_id"
-          ]
+          "columns": ["release_id"]
         }
       },
       "policies": {},
@@ -1111,12 +1049,8 @@
           "name": "knowledge_hosts_base_id_knowledge_bases_id_fk",
           "tableFrom": "knowledge_hosts",
           "tableTo": "knowledge_bases",
-          "columnsFrom": [
-            "base_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["base_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1126,26 +1060,17 @@
         "knowledge_hosts_base_id_unique": {
           "name": "knowledge_hosts_base_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "base_id"
-          ]
+          "columns": ["base_id"]
         },
         "knowledge_hosts_tenant_id_host_id_base_id_unique": {
           "name": "knowledge_hosts_tenant_id_host_id_base_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "host_id",
-            "base_id"
-          ]
+          "columns": ["tenant_id", "host_id", "base_id"]
         },
         "knowledge_hosts_tenant_host_uq": {
           "name": "knowledge_hosts_tenant_host_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "host_id"
-          ]
+          "columns": ["tenant_id", "host_id"]
         }
       },
       "policies": {},
@@ -1187,12 +1112,8 @@
           "name": "knowledge_requests_base_id_knowledge_hosts_base_id_fk",
           "tableFrom": "knowledge_requests",
           "tableTo": "knowledge_hosts",
-          "columnsFrom": [
-            "base_id"
-          ],
-          "columnsTo": [
-            "base_id"
-          ],
+          "columnsFrom": ["base_id"],
+          "columnsTo": ["base_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1200,12 +1121,8 @@
           "name": "knowledge_requests_upload_id_knowledge_uploads_id_fk",
           "tableFrom": "knowledge_requests",
           "tableTo": "knowledge_uploads",
-          "columnsFrom": [
-            "upload_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["upload_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1213,10 +1130,7 @@
       "compositePrimaryKeys": {
         "knowledge_requests_base_id_request_key_pk": {
           "name": "knowledge_requests_base_id_request_key_pk",
-          "columns": [
-            "base_id",
-            "request_key"
-          ]
+          "columns": ["base_id", "request_key"]
         }
       },
       "uniqueConstraints": {},
@@ -1452,12 +1366,8 @@
           "name": "knowledge_uploads_knowledge_base_id_knowledge_bases_id_fk",
           "tableFrom": "knowledge_uploads",
           "tableTo": "knowledge_bases",
-          "columnsFrom": [
-            "knowledge_base_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["knowledge_base_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1465,12 +1375,8 @@
           "name": "knowledge_uploads_release_id_knowledge_base_releases_id_fk",
           "tableFrom": "knowledge_uploads",
           "tableTo": "knowledge_base_releases",
-          "columnsFrom": [
-            "release_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["release_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1478,12 +1384,8 @@
           "name": "knowledge_uploads_document_id_knowledge_documents_id_fk",
           "tableFrom": "knowledge_uploads",
           "tableTo": "knowledge_documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["document_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1491,16 +1393,8 @@
           "name": "upload_owner",
           "tableFrom": "knowledge_uploads",
           "tableTo": "knowledge_hosts",
-          "columnsFrom": [
-            "tenant_id",
-            "host_id",
-            "knowledge_base_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "host_id",
-            "base_id"
-          ],
+          "columnsFrom": ["tenant_id", "host_id", "knowledge_base_id"],
+          "columnsTo": ["tenant_id", "host_id", "base_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1508,14 +1402,8 @@
           "name": "upload_release",
           "tableFrom": "knowledge_uploads",
           "tableTo": "knowledge_base_releases",
-          "columnsFrom": [
-            "release_id",
-            "knowledge_base_id"
-          ],
-          "columnsTo": [
-            "id",
-            "knowledge_base_id"
-          ],
+          "columnsFrom": ["release_id", "knowledge_base_id"],
+          "columnsTo": ["id", "knowledge_base_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1584,9 +1472,7 @@
         "permissions_name_unique": {
           "name": "permissions_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
+          "columns": ["name"]
         }
       },
       "policies": {},
@@ -1616,12 +1502,8 @@
           "name": "user_permissions_user_id_users_id_fk",
           "tableFrom": "user_permissions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1629,12 +1511,8 @@
           "name": "user_permissions_permission_id_permissions_id_fk",
           "tableFrom": "user_permissions",
           "tableTo": "permissions",
-          "columnsFrom": [
-            "permission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["permission_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1642,10 +1520,7 @@
       "compositePrimaryKeys": {
         "user_permissions_user_id_permission_id_pk": {
           "name": "user_permissions_user_id_permission_id_pk",
-          "columns": [
-            "user_id",
-            "permission_id"
-          ]
+          "columns": ["user_id", "permission_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1697,12 +1572,8 @@
           "name": "user_tokens_user_id_users_id_fk",
           "tableFrom": "user_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1712,9 +1583,7 @@
         "user_tokens_token_unique": {
           "name": "user_tokens_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -1772,16 +1641,12 @@
         "users_external_id_unique": {
           "name": "users_external_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "external_id"
-          ]
+          "columns": ["external_id"]
         },
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},

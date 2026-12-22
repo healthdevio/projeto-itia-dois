@@ -243,9 +243,7 @@ test('mensagem de boas-vindas aparece uma vez no início da conversa', async () 
 });
 
 test('tema inicial respeita embed explícito > configuração persistida > preferência local', async () => {
-  const { useTheme } = await viteServer.ssrLoadModule(
-    '/src/hooks/useTheme.ts',
-  );
+  const { useTheme } = await viteServer.ssrLoadModule('/src/hooks/useTheme.ts');
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
   const renderTheme = (
@@ -284,18 +282,12 @@ test('tema inicial respeita embed explícito > configuração persistida > prefe
       renderTheme('?embed=1&theme=light', 'dark', 'dark'),
       /data-theme="light"/,
     );
-    assert.match(
-      renderTheme('?embed=1', 'dark', 'light'),
-      /data-theme="dark"/,
-    );
+    assert.match(renderTheme('?embed=1', 'dark', 'light'), /data-theme="dark"/);
     assert.match(
       renderTheme('?embed=1', 'light', 'dark'),
       /data-theme="light"/,
     );
-    assert.match(
-      renderTheme('?embed=1', 'auto', 'dark'),
-      /data-theme="dark"/,
-    );
+    assert.match(renderTheme('?embed=1', 'auto', 'dark'), /data-theme="dark"/);
     assert.match(
       renderTheme('?embed=1', 'auto', null, true),
       /data-theme="dark"/,

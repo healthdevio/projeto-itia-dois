@@ -12,7 +12,10 @@ import type { Suggestion } from '../../../src/models/suggestion.js';
 import type { RequestIdentity } from '../../../src/middleware/identity.js';
 import { AIError } from '../../../src/services/ai/error.js';
 import type { AIContext } from '../../../src/services/ai/context.js';
-import type { AIProvider, AIProviderRequest } from '../../../src/services/ai/provider.js';
+import type {
+  AIProvider,
+  AIProviderRequest,
+} from '../../../src/services/ai/provider.js';
 import type { HostContextService } from '../../../src/services/host/host-context.service.js';
 import type { IAOrchestrator } from '../../../../packages/omnia-ai/orchestration/index.js';
 import type { AIOrchestrationResponse } from '../../../../packages/sdk/contracts/index.js';
@@ -26,7 +29,10 @@ import {
   resolveKnowledgeFallback,
   type MessageProcessingRepositories,
 } from '../../../src/services/message-processing/message-processing.service.js';
-import { SseBroadcaster, type SseChannel } from '../../../src/services/sse/broadcaster.js';
+import {
+  SseBroadcaster,
+  type SseChannel,
+} from '../../../src/services/sse/broadcaster.js';
 import { SseService } from '../../../src/services/sse/sse.service.js';
 import { SseEventValidatorService } from '../../../src/services/sse-event-validator.service.js';
 import { validateChatRequest } from '../../../src/models/chat-request.js';
@@ -139,7 +145,9 @@ const mockHostContext = {
 function makeService(options: {
   orchestrator: () => Promise<AIOrchestrationResponse>;
   provider?: AIProvider;
-  resolveAgentConfig?: (identity: RequestIdentity) => Promise<AgentConfigValues>;
+  resolveAgentConfig?: (
+    identity: RequestIdentity,
+  ) => Promise<AgentConfigValues>;
   publications?: Array<{
     knowledgeBaseId: string;
     releaseId: string;
@@ -161,8 +169,7 @@ function makeService(options: {
       publications: (options.publications ?? []) as never,
       mandatoryGuidance: TEST_MANDATORY_GUIDANCE,
     }),
-    resolveAgentConfig:
-      options.resolveAgentConfig ?? (async () => comercial),
+    resolveAgentConfig: options.resolveAgentConfig ?? (async () => comercial),
   });
   return { service, conversation, appended, provider };
 }
@@ -300,10 +307,7 @@ describe('fallback determinístico da base de conhecimento', () => {
       makeIdentity(),
     );
     assert.equal(rest.ai_response, KNOWLEDGE_RETRIEVAL_FAILURE_MESSAGE);
-    assert.notEqual(
-      rest.ai_response,
-      comercial.insufficientEvidenceMessage,
-    );
+    assert.notEqual(rest.ai_response, comercial.insufficientEvidenceMessage);
     assert.doesNotMatch(rest.ai_response, /atendente|humano|\[\d+\]/i);
 
     const events: Array<{ type: string; data: unknown }> = [];
@@ -354,7 +358,10 @@ describe('fallback determinístico da base de conhecimento', () => {
     );
     assert.ok(completed);
     assert.equal(conversation.state, 'success');
-    assert.equal(appended.filter((entry) => entry.role === 'assistant').length, 2);
+    assert.equal(
+      appended.filter((entry) => entry.role === 'assistant').length,
+      2,
+    );
     sse.closeConnection(connectionId);
   });
 
@@ -380,7 +387,10 @@ describe('fallback determinístico da base de conhecimento', () => {
       makeIdentity(),
     );
     assert.equal(result.ai_response, KNOWLEDGE_RETRIEVAL_FAILURE_MESSAGE);
-    assert.equal((provider as AIProvider & { calls: unknown[] }).calls.length, 0);
+    assert.equal(
+      (provider as AIProvider & { calls: unknown[] }).calls.length,
+      0,
+    );
   });
 
   it('bloqueia o turno com erro explícito quando a recuperação privada falha', async () => {
@@ -422,7 +432,10 @@ describe('fallback determinístico da base de conhecimento', () => {
           error instanceof AIError &&
           error.code === 'knowledge_retrieval_failed',
       );
-      assert.equal((provider as AIProvider & { calls: unknown[] }).calls.length, 0);
+      assert.equal(
+        (provider as AIProvider & { calls: unknown[] }).calls.length,
+        0,
+      );
     }
   });
 
@@ -547,7 +560,10 @@ describe('fallback determinístico da base de conhecimento', () => {
       providerCalls[0]?.context.agent_config?.customInstructions ?? '',
       /catálogo comercial/,
     );
-    assert.equal(providerCalls[0]?.context.agent_config?.name, 'Suporte Técnico');
+    assert.equal(
+      providerCalls[0]?.context.agent_config?.name,
+      'Suporte Técnico',
+    );
 
     // Atualização de configuração passa a valer no turno seguinte, sem cache.
     configs.set('agent-suporte', {
@@ -587,7 +603,10 @@ describe('fallback determinístico da base de conhecimento', () => {
     );
     const request = (provider as AIProvider & { calls: AIProviderRequest[] })
       .calls[0];
-    assert.equal(request?.context.agent_config?.name, DEFAULT_AGENT_CONFIG.name);
+    assert.equal(
+      request?.context.agent_config?.name,
+      DEFAULT_AGENT_CONFIG.name,
+    );
     assert.equal(
       request?.context.agent_config?.insufficientEvidenceMessage,
       DEFAULT_AGENT_CONFIG.insufficientEvidenceMessage,

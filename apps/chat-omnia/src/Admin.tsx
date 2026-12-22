@@ -509,10 +509,7 @@ export default function Admin() {
                   value={agent}
                   onChange={(e) => {
                     const next = e.target.value;
-                    if (
-                      next !== agent &&
-                      !canLeaveConfig()
-                    ) {
+                    if (next !== agent && !canLeaveConfig()) {
                       e.currentTarget.value = agent;
                       return;
                     }
@@ -916,9 +913,7 @@ export default function Admin() {
                           value={configDraft.name}
                           error={configFieldErrors.name}
                           hint="Nome de exibição do agente no painel e no widget."
-                          onChange={(value) =>
-                            updateConfigField('name', value)
-                          }
+                          onChange={(value) => updateConfigField('name', value)}
                         />
                         <ConfigField
                           field="description"
@@ -978,8 +973,8 @@ export default function Admin() {
                             <option value="dark">Escuro</option>
                           </select>
                           <small>
-                            Preferência inicial do widget. Opções explícitas
-                            de incorporação podem sobrescrever o tema.
+                            Preferência inicial do widget. Opções explícitas de
+                            incorporação podem sobrescrever o tema.
                           </small>
                           {configFieldErrors.theme && (
                             <span
@@ -1053,7 +1048,9 @@ export default function Admin() {
                     <aside className="agent-config-preview">
                       <div className="agent-config-preview-label">
                         <span>Prévia do widget</span>
-                        <strong>{agentConfigThemeLabel(configDraft.theme)}</strong>
+                        <strong>
+                          {agentConfigThemeLabel(configDraft.theme)}
+                        </strong>
                       </div>
                       <div
                         className={`agent-config-preview-window agent-config-preview-theme-${configDraft.theme}`}
@@ -1096,9 +1093,7 @@ export default function Admin() {
                         type="button"
                         className="primary"
                         onClick={() => void saveConfig()}
-                        disabled={
-                          !configValid || !configDirty || configSaving
-                        }
+                        disabled={!configValid || !configDirty || configSaving}
                       >
                         {configSaving ? 'Salvando…' : 'Salvar configuração'}
                       </button>
