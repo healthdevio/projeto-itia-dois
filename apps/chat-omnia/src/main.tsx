@@ -8,6 +8,7 @@ import {
   reportWidget,
 } from './embed/credential';
 import WidgetInstallation from './WidgetInstallation';
+import Admin from './Admin';
 import App from './App';
 
 import './index.css';
@@ -16,6 +17,14 @@ const root = createRoot(document.getElementById('root')!);
 async function start() {
   const origin = parentOrigin();
   if (origin) window.parent.postMessage({ type: 'omnia:ready' }, origin);
+  if (location.pathname === '/admin') {
+    root.render(
+      <StrictMode>
+        <Admin />
+      </StrictMode>,
+    );
+    return;
+  }
   const scope = widgetScope();
   if (location.pathname === '/instalar') {
     if (!scope) throw Error('Abra o gerador pelo sistema autorizado.');

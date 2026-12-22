@@ -15,6 +15,7 @@ import { HostModule } from './services/host/host.module.js';
 import { MessagesModule } from './services/message-processing/messages.module.js';
 import { SseModule } from './services/sse/sse.module.js';
 import { SuggestionsModule } from './services/suggestions/suggestions.module.js';
+import { KnowledgeModule } from './services/knowledge/knowledge.module.js';
 
 @Module({
   controllers: [WidgetController],
@@ -25,6 +26,7 @@ import { SuggestionsModule } from './services/suggestions/suggestions.module.js'
     SuggestionsModule,
     MessagesModule,
     SseModule,
+    KnowledgeModule,
   ],
   providers: [
     CoreLifecycleService,

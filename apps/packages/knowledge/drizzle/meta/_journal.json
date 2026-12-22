@@ -71,6 +71,20 @@
       "when": 1797338352279,
       "tag": "0009_knowledge_base_releases",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797906870121,
+      "tag": "0010_knowledge_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0011_admin_drafts",
+      "breakpoints": true
     }
   ]
 }

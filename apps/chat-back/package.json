@@ -31,6 +31,8 @@
     "ajv": "^8.20.0",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.3",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

@@ -13,6 +13,7 @@
     "test:embedding": "tsx embeddings/test-nvidia.ts",
     "test:embedding:storage": "tsx embeddings/test-embedding-storage.ts",
     "test:similarity": "node ../../chat-back/node_modules/tsx/dist/cli.mjs test-utils/run-isolated-postgres-test.ts similarity",
+    "test:uploads": "node ../../chat-back/node_modules/tsx/dist/cli.mjs test-utils/run-isolated-postgres-test.ts uploads",
     "test:security": "node ../../chat-back/node_modules/tsx/dist/cli.mjs test-utils/run-isolated-postgres-test.ts security",
     "test:release": "node ../../chat-back/node_modules/tsx/dist/cli.mjs test-utils/run-isolated-postgres-test.ts release",
     "test:canonical": "node ../../chat-back/node_modules/tsx/dist/cli.mjs --test canonical/source.test.ts",

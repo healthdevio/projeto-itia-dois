@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { generateEmbedding } from '../embeddings/nvidia-embeddings.js';
 import { db } from '../src/db/index.js';
 import {
@@ -27,6 +27,9 @@ export interface IngestKnowledgeDocumentInput {
   source?: string | null;
   sourceBytes: Buffer;
   metadata?: Record<string, unknown>;
+  /** UTF-16 offsets of the first character on each source page, when available. */
+  attempt?: { id: string; number: number };
+  sourcePageStarts?: number[];
   maxChunkChars?: number;
   /** Model/profile identity recorded so a model change invalidates old vectors. */
   embeddingModel?: string;
@@ -157,6 +160,7 @@ export async function ingestKnowledgeDocument(
         })
         .from(knowledgeChunks)
         .where(eq(knowledgeChunks.documentId, existing.id))
+        .orderBy(knowledgeChunks.chunkIndex)
     : [];
 
   const contentUnchanged = existing?.contentHash === contentHash;
@@ -177,6 +181,7 @@ export async function ingestKnowledgeDocument(
   const needsEmbeddings =
     !existing || !contentUnchanged || !profileUnchanged || !chunksUnchanged;
   if (
+    !input.attempt &&
     existing &&
     contentUnchanged &&
     profileUnchanged &&
@@ -214,111 +219,157 @@ export async function ingestKnowledgeDocument(
     if (lockedRelease?.status !== 'building')
       throw new Error('A release deixou de estar building durante a ingestão.');
 
-    const [current] = await tx
-      .select({
-        id: knowledgeDocuments.id,
-        contentHash: knowledgeDocuments.contentHash,
-        role: knowledgeDocuments.role,
-        sourceVersion: knowledgeDocuments.sourceVersion,
-        title: knowledgeDocuments.title,
-        source: knowledgeDocuments.source,
-        metadata: knowledgeDocuments.metadata,
-      })
-      .from(knowledgeDocuments)
-      .where(
-        and(
-          eq(knowledgeDocuments.releaseId, input.releaseId),
-          eq(knowledgeDocuments.sourceKey, input.sourceKey),
-        ),
-      )
-      .limit(1);
-
-    if (current) {
-      const currentChunks: StoredChunk[] = await tx
+    if (input.attempt) {
+      const lock =
+        await tx.execute(sql`select id from knowledge_uploads where id=${input.attempt.id} and attempts=${input.attempt.number}
+      and status='processing' and release_id=${input.releaseId} and knowledge_base_id=${input.knowledgeBaseId} for update`);
+      if (!lock.rows.length) throw new Error('Tentativa expirada');
+    }
+    const persist = async () => {
+      const [current] = await tx
         .select({
-          id: knowledgeChunks.id,
-          content: knowledgeChunks.content,
-          chunkIndex: knowledgeChunks.chunkIndex,
-          embedding: knowledgeChunks.embedding,
+          id: knowledgeDocuments.id,
+          contentHash: knowledgeDocuments.contentHash,
+          role: knowledgeDocuments.role,
+          sourceVersion: knowledgeDocuments.sourceVersion,
+          title: knowledgeDocuments.title,
+          source: knowledgeDocuments.source,
+          metadata: knowledgeDocuments.metadata,
         })
-        .from(knowledgeChunks)
-        .where(eq(knowledgeChunks.documentId, current.id));
-      const currentContentUnchanged = current.contentHash === contentHash;
-      const currentProfileUnchanged =
-        stableJson(profileFrom(current.metadata)) === stableJson(profile);
-      const currentChunksUnchanged =
-        currentChunks.length === plannedChunks.length &&
-        currentChunks.every(
-          (chunk, index) =>
-            chunk.chunkIndex === plannedChunks[index]?.index &&
-            chunk.content === plannedChunks[index]?.content &&
-            chunk.embedding !== null,
-        );
-      const currentMetadataUpdated = !documentMetadataMatches(
-        current,
-        input,
-        documentMetadata,
-      );
+        .from(knowledgeDocuments)
+        .where(
+          and(
+            eq(knowledgeDocuments.releaseId, input.releaseId),
+            eq(knowledgeDocuments.sourceKey, input.sourceKey),
+          ),
+        )
+        .limit(1);
 
-      if (
-        currentContentUnchanged &&
-        currentProfileUnchanged &&
-        currentChunksUnchanged &&
-        !currentMetadataUpdated
-      ) {
-        return result(
-          current.id,
-          input.sourceKey,
-          contentHash,
-          currentChunks.length,
-          true,
-          true,
-          false,
-          0,
+      if (current) {
+        const currentChunks: StoredChunk[] = await tx
+          .select({
+            id: knowledgeChunks.id,
+            content: knowledgeChunks.content,
+            chunkIndex: knowledgeChunks.chunkIndex,
+            embedding: knowledgeChunks.embedding,
+          })
+          .from(knowledgeChunks)
+          .where(eq(knowledgeChunks.documentId, current.id))
+          .orderBy(knowledgeChunks.chunkIndex);
+        const currentContentUnchanged = current.contentHash === contentHash;
+        const currentProfileUnchanged =
+          stableJson(profileFrom(current.metadata)) === stableJson(profile);
+        const currentChunksUnchanged =
+          currentChunks.length === plannedChunks.length &&
+          currentChunks.every(
+            (chunk, index) =>
+              chunk.chunkIndex === plannedChunks[index]?.index &&
+              chunk.content === plannedChunks[index]?.content &&
+              chunk.embedding !== null,
+          );
+        const currentMetadataUpdated = !documentMetadataMatches(
+          current,
+          input,
+          documentMetadata,
         );
-      }
 
-      if (
-        currentContentUnchanged &&
-        currentProfileUnchanged &&
-        currentChunksUnchanged &&
-        currentMetadataUpdated
-      ) {
+        if (
+          currentContentUnchanged &&
+          currentProfileUnchanged &&
+          currentChunksUnchanged &&
+          !currentMetadataUpdated
+        ) {
+          return result(
+            current.id,
+            input.sourceKey,
+            contentHash,
+            currentChunks.length,
+            true,
+            true,
+            false,
+            0,
+          );
+        }
+
+        if (
+          currentContentUnchanged &&
+          currentProfileUnchanged &&
+          currentChunksUnchanged &&
+          currentMetadataUpdated
+        ) {
+          await tx
+            .update(knowledgeDocuments)
+            .set({
+              role: input.role,
+              sourceVersion: input.sourceVersion,
+              title: input.title,
+              source: input.source ?? null,
+              metadata: documentMetadata,
+            })
+            .where(eq(knowledgeDocuments.id, current.id));
+          await updateChunkMetadata(
+            tx,
+            currentChunks,
+            input,
+            plannedChunks,
+            contentHash,
+          );
+          return result(
+            current.id,
+            input.sourceKey,
+            contentHash,
+            currentChunks.length,
+            false,
+            true,
+            true,
+            0,
+          );
+        }
+
+        await tx
+          .delete(knowledgeChunks)
+          .where(eq(knowledgeChunks.documentId, current.id));
         await tx
           .update(knowledgeDocuments)
           .set({
             role: input.role,
             sourceVersion: input.sourceVersion,
+            contentHash,
             title: input.title,
             source: input.source ?? null,
+            content,
             metadata: documentMetadata,
           })
           .where(eq(knowledgeDocuments.id, current.id));
-        await updateChunkMetadata(
-          tx,
-          currentChunks,
-          input,
-          plannedChunks,
-          contentHash,
-        );
+        await tx
+          .insert(knowledgeChunks)
+          .values(
+            chunkRows(
+              current.id,
+              input,
+              plannedChunks,
+              embeddings,
+              contentHash,
+            ),
+          );
         return result(
           current.id,
           input.sourceKey,
           contentHash,
-          currentChunks.length,
+          plannedChunks.length,
           false,
-          true,
-          true,
-          0,
+          currentContentUnchanged,
+          currentMetadataUpdated,
+          embeddings.length,
         );
       }
 
-      await tx
-        .delete(knowledgeChunks)
-        .where(eq(knowledgeChunks.documentId, current.id));
-      await tx
-        .update(knowledgeDocuments)
-        .set({
+      const [created] = await tx
+        .insert(knowledgeDocuments)
+        .values({
+          knowledgeBaseId: input.knowledgeBaseId,
+          releaseId: input.releaseId,
+          sourceKey: input.sourceKey,
           role: input.role,
           sourceVersion: input.sourceVersion,
           contentHash,
@@ -327,55 +378,31 @@ export async function ingestKnowledgeDocument(
           content,
           metadata: documentMetadata,
         })
-        .where(eq(knowledgeDocuments.id, current.id));
+        .returning({ id: knowledgeDocuments.id });
+      if (!created) throw new Error('O documento não pôde ser criado.');
       await tx
         .insert(knowledgeChunks)
         .values(
-          chunkRows(current.id, input, plannedChunks, embeddings, contentHash),
+          chunkRows(created.id, input, plannedChunks, embeddings, contentHash),
         );
       return result(
-        current.id,
+        created.id,
         input.sourceKey,
         contentHash,
         plannedChunks.length,
         false,
-        currentContentUnchanged,
-        currentMetadataUpdated,
+        false,
+        false,
         embeddings.length,
       );
-    }
-
-    const [created] = await tx
-      .insert(knowledgeDocuments)
-      .values({
-        knowledgeBaseId: input.knowledgeBaseId,
-        releaseId: input.releaseId,
-        sourceKey: input.sourceKey,
-        role: input.role,
-        sourceVersion: input.sourceVersion,
-        contentHash,
-        title: input.title,
-        source: input.source ?? null,
-        content,
-        metadata: documentMetadata,
-      })
-      .returning({ id: knowledgeDocuments.id });
-    if (!created) throw new Error('O documento não pôde ser criado.');
-    await tx
-      .insert(knowledgeChunks)
-      .values(
-        chunkRows(created.id, input, plannedChunks, embeddings, contentHash),
+    };
+    const saved = await persist();
+    if (input.attempt) {
+      await tx.execute(
+        sql`update knowledge_uploads set status='ready',document_id=${saved.documentId},chunk_count=${saved.chunks},extracted_pages=${input.sourcePageStarts?.length || null},updated_at=now(),metadata=metadata||'{"stage":"ready","retry":false}'::jsonb where id=${input.attempt.id}`,
       );
-    return result(
-      created.id,
-      input.sourceKey,
-      contentHash,
-      plannedChunks.length,
-      false,
-      false,
-      false,
-      embeddings.length,
-    );
+    }
+    return saved;
   });
 }
 
@@ -467,6 +494,15 @@ function chunkMetadata(
     category: chunk.category,
     source_start: chunk.startOffset,
     source_end: chunk.endOffset,
+    ...(input.sourcePageStarts?.length
+      ? {
+          page: input.sourcePageStarts.reduce(
+            (page, start, index) =>
+              start <= chunk.startOffset ? index + 1 : page,
+            1,
+          ),
+        }
+      : {}),
   };
 }
 

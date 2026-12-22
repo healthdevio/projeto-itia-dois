@@ -1,0 +1,15 @@
+version: '3.8'
+# Aplicar depois de knowledge-storage.yml, somente em homologação.
+services:
+  core:
+    environment:
+      DATABASE_URL: 'postgresql://${POSTGRES_USER:-omnia_user}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-omnia}'
+    networks:
+      omnia_net:
+        # O nginx inclui esse destino fixo na imagem. O alias só existe na rede de homologação.
+        aliases:
+          - projeto-itia-2_core
+networks:
+  omnia_net:
+    external: true
+    name: omnia-knowledge-hml
