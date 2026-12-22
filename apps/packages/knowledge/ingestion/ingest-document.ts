@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { generateEmbedding } from '../embeddings/nvidia-embeddings.js';
+import {
+  generateEmbedding,
+  embeddingModel as configuredEmbeddingModel,
+} from '../embeddings/nvidia-embeddings.js';
 import { db } from '../src/db/index.js';
 import {
   knowledgeBaseReleases,
@@ -13,7 +16,6 @@ import {
   parseCanonicalGuidance,
 } from '../canonical/source.js';
 
-const DEFAULT_EMBEDDING_MODEL = 'nvidia/nemotron-3.5-embed-1b';
 const INGESTION_PROFILE_KEY = '__omnia_knowledge_ingestion';
 const CHUNKER_VERSION = 'lossless-v1';
 
@@ -100,9 +102,7 @@ export async function ingestKnowledgeDocument(
 
   const maxChunkChars = input.maxChunkChars ?? 4000;
   const embeddingModel = (
-    input.embeddingModel ??
-    process.env.NVIDIA_EMBEDDING_MODEL ??
-    DEFAULT_EMBEDDING_MODEL
+    input.embeddingModel ?? configuredEmbeddingModel()
   ).trim();
   if (!embeddingModel)
     throw new Error('O perfil/modelo de embedding não pode ser vazio.');
