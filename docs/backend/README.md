@@ -47,6 +47,7 @@ adaptador Host com os contratos públicos do pacote, consulte o
 
 ## Análises e histórico
 
+- [Estudo de viabilidade de SDKs e frameworks públicos](../estudo-viabilidade-sdk-frameworks-publicos.md)
 - [Problemas encontrados e correções aplicadas](problemas-encontrados.md)
 - [Task 01 — Integração com Host: o que foi resolvido](HostIntegration-task-01-resolvido.md)
 
