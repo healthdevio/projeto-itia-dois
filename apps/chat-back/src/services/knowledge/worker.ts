@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { getPool } from '../../db/client.js';
+import { embeddingModel } from '../../../../packages/knowledge/embeddings/nvidia-embeddings.js';
 import {
   extractDocumentText,
   validateDocumentFile,
@@ -84,8 +85,7 @@ export async function nextJob() {
         .rowCount
     )
       return true;
-    const model =
-      process.env.NVIDIA_EMBEDDING_MODEL || 'nvidia/nemotron-3.5-embed-1b';
+    const model = embeddingModel();
     const mismatch = await pool.query(
       `select 1 from knowledge_documents where release_id is not null and metadata->'__omnia_knowledge_ingestion'->>'embeddingModel' is distinct from $1 limit 1`,
       [model],
