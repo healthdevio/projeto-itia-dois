@@ -151,7 +151,9 @@ export class KnowledgeUploadService {
         [b],
       );
       const docs = await c.query(
-        `select id,title,source_key as key,source_version as version,release_id as release,metadata->>'uploadId' as original from knowledge_documents where knowledge_base_id=$1 and release_id=any($2::uuid[]) order by title`,
+        `select id,title,source_key as key,source_version as version,release_id as release,case when exists(select from knowledge_uploads u where u.knowledge_base_id=$1
+          and u.id::text=d.metadata->>'uploadId' and not (u.metadata ? 'originalRemoved'))
+          then metadata->>'uploadId' end as original from knowledge_documents d where knowledge_base_id=$1 and release_id=any($2::uuid[]) order by title`,
         [b, releases.rows.map((r) => r.id)],
       );
       return { jobs: jobs.rows, documents: docs.rows, releases: releases.rows };

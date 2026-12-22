@@ -12,6 +12,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:retention": "tsx src/db/run-retention.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "start": "nest start --entryFile apps/chat-back/src/main",

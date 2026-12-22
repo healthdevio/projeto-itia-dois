@@ -1,3 +1,4 @@
+import { checkRetention } from './retention.js';
 import { createServer as httpsServer } from 'node:https';
 import { snippet } from '../../chat-omnia/src/embed/installation.ts';
 // Local fixture. Run via demo/run.ps1, never against an existing database.
@@ -992,6 +993,7 @@ async function check() {
   agenda.row.active = false;
   writeFileSync(file, JSON.stringify(entries));
   await assert.rejects(a.getCurrentConversation());
+  await checkRetention(dir);
   console.log(
     'PASS registry demo · REST, SSE, isolation, permissions, confirmation, concurrency, cancellation, onboarding, suspension',
   );
