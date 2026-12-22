@@ -32,7 +32,7 @@ try {
       $cert=New-TemporaryFile
       $prior=$env:NODE_EXTRA_CA_CERTS
       try{
-        & $openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext "subjectAltName=IP:127.0.0.1" -keyout $key.FullName -out $cert.FullName
+        & $openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext "subjectAltName=IP:127.0.0.1,DNS:localhost" -keyout $key.FullName -out $cert.FullName
         if($LASTEXITCODE){throw 'Local TLS certificate failed'}
         $env:NODE_EXTRA_CA_CERTS=$cert.FullName
         $env:OMNIA_DEMO_KEY=$key.FullName

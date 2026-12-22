@@ -120,7 +120,7 @@ Object.assign(process.env, {
   SESSION_SECRET: secret(),
 });
 const local = '127.0.0.1';
-const core = protocol + '127.0.0.1:43100';
+const core = widget ? 'https://localhost:43100' : protocol + '127.0.0.1:43100';
 const entries: Record<string, unknown>[] = [];
 const servers: ReturnType<typeof createServer>[] = [];
 async function host(
@@ -306,7 +306,7 @@ async function host(
         {
           theme: 'auto',
           position: 'bottom-right',
-          title: system,
+          title: 'Chat Omnia',
           label: 'Abrir chat Omnia',
         },
       )
@@ -320,7 +320,10 @@ async function host(
       if (widget && req.method === 'GET' && req.url === '/instalar') {
         res.setHeader('Set-Cookie', startSession());
         res.setHeader('Content-Type', 'text/html;charset=utf-8');
-        res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+        res.setHeader(
+          'Content-Security-Policy',
+          `frame-ancestors 'none'; frame-src ${core}`,
+        );
         return res.end(`<meta name="viewport" content="width=device-width"><iframe allow="clipboard-write" style="position:fixed;inset:0;width:100%;height:100%;border:0" src="${core}/instalar?embed=1&agentId=${agentId}&system=${system}&parentOrigin=${encodeURIComponent(origin)}"></iframe><script>
         const frame=document.querySelector('iframe')
         onmessage=async e=>{
@@ -332,7 +335,10 @@ async function host(
       if (req.method === 'GET' && req.url === '/') {
         if (widget) res.setHeader('Set-Cookie', startSession());
         res.setHeader('Content-Type', 'text/html;charset=utf-8');
-        res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+        res.setHeader(
+          'Content-Security-Policy',
+          `frame-ancestors 'none'; frame-src ${core}`,
+        );
         return res.end(
           readFileSync('demo/host.html', 'utf8')
             .replace(
@@ -540,6 +546,26 @@ const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
 const app = moduleRef.createNestApplication<NestExpressApplication>(
   tls ? { httpsOptions: tls } : {},
 );
+if (widget) {
+  app.use(
+    (
+      req: import('express').Request,
+      res: import('express').Response,
+      next: () => void,
+    ) => {
+      const host = [agenda, crm].find(
+        (h) =>
+          h.agentId === req.query.agentId &&
+          h.claims.system === req.query.system,
+      );
+      res.setHeader(
+        'Content-Security-Policy',
+        `frame-ancestors ${host?.origin ?? "'none'"}`,
+      );
+      next();
+    },
+  );
+}
 if (widget)
   app.use(
     '/instalar',
@@ -746,9 +772,31 @@ async function check() {
           failures.push([r.request().method(), r.status()]);
       });
       if (widget) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.setCookieControls', {
+          enableThirdPartyCookieRestriction: true,
+          disableThirdPartyCookieMetadata: true,
+          disableThirdPartyCookieHeuristics: true,
+        });
         await page
           .context()
           .grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.goto(agenda.origin);
+        const blocked = page.waitForEvent('console', {
+          predicate: (msg: { text(): string }) =>
+            msg.text().includes('frame-ancestors'),
+          timeout: 8000,
+        });
+        await page.evaluate(
+          (src: string) => {
+            const frame = document.createElement('iframe');
+            frame.src = src;
+            document.body.append(frame);
+          },
+          core + '/?embed=1&system=crm&agentId=' + crm.agentId,
+        );
+        await blocked;
         await page.goto(crm.origin + '/instalar');
         await page.waitForLoadState('networkidle');
         const generator = page.frameLocator('iframe');
@@ -921,14 +969,17 @@ async function check() {
     ),
     undefined,
   );
+  // Use a fresh subject so earlier calls in this minute do not consume its quota.
+  const limitedToken = () =>
+    issueEmbedToken({ ...agenda.claims, subject: 'quota' }, agenda.signing);
   Object.assign(agenda.row, {
-    requestsPerMinute: { system: 30, tenant: 20, user: 1 },
+    requestsPerMinute: { system: 1200, tenant: 600, user: 1 },
   });
   writeFileSync(file, JSON.stringify(entries));
   const limited = await Promise.all(
     Array.from({ length: 4 }, () =>
       fetch(core + '/api/conversations/current', {
-        headers: { 'X-Omnia-Tenant-Token': agenda.token() },
+        headers: { 'X-Omnia-Tenant-Token': limitedToken() },
       }),
     ),
   );
@@ -936,6 +987,8 @@ async function check() {
     limited.some((r) => r.status === 200) &&
       limited.filter((r) => r.status === 429).length >= 2,
   );
+  for (const response of limited.filter((r) => r.status === 429))
+    assert.equal(response.headers.get('retry-after'), '60');
   agenda.row.active = false;
   writeFileSync(file, JSON.stringify(entries));
   await assert.rejects(a.getCurrentConversation());
