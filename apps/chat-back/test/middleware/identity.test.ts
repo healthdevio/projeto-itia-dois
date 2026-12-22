@@ -105,7 +105,7 @@ void describe('autenticação híbrida com registry ativo', () => {
             'x-omnia-host-id': 'host_agendalec',
             'x-omnia-integration-id': 'agendalec_primary',
           },
-        } as SessionRequest,
+        } as unknown as SessionRequest,
         createMockRes(),
         'test-secret',
       );
@@ -123,7 +123,7 @@ void describe('autenticação híbrida com registry ativo', () => {
                 cookie,
                 'x-omnia-tenant-token': 'not-a-v2-token',
               },
-            } as SessionRequest,
+            } as unknown as SessionRequest,
             createMockRes(),
             'test-secret',
           ),

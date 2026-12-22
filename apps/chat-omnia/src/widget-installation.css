@@ -1,0 +1,85 @@
+.widget-install {
+  font-family: var(--font-sans);
+  max-width: 48rem;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  background: var(--background);
+}
+.widget-install h2 {
+  font-weight: 600;
+  font-size: 1.4rem;
+  margin-bottom: 1rem;
+}
+.widget-install h3 {
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+.widget-install p {
+  color: var(--muted-foreground);
+  margin: 0.6rem 0;
+  font-size: 0.94rem;
+}
+.widget-install label {
+  display: grid;
+  min-width: 0;
+  font-weight: 500;
+  gap: 0.25rem;
+}
+.widget-install :is(input, select, textarea, button) {
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.widget-install :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.widget-install button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  margin: 0.5rem 0;
+}
+.widget-install .primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.widget-install textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--muted);
+  font: 0.82rem/1.55 monospace;
+}
+.widget-install summary {
+  cursor: pointer;
+  margin-top: 0.6rem;
+}
+.widget-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1rem;
+  margin: 0.75rem 0;
+  background: var(--muted);
+  border-radius: 0.6rem;
+}
+.widget-preview[data-theme='dark'] {
+  background: #141416;
+  color: #f8faff;
+}
+.widget-preview[data-theme='light'] {
+  background: #f8faff;
+  color: #141416;
+}
+.widget-preview svg {
+  background: #2563eb;
+  color: white;
+  border-radius: 50%;
+  padding: 0.5rem;
+  flex: none;
+}

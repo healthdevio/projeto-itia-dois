@@ -13,20 +13,21 @@ export const planner = new IAOrchestrator({
       id: requestId,
       tool_name: tool.name,
       context: { conversation_id: conversationId },
-      arguments: {
-        list_calendar_events: { day: 'today' },
-        list_pending_tasks: { status: 'pending' },
-        create_task: { title: 'TesteOmniaBravo' },
-        create_event: {
-          title: 'TesteOmniaAlfa',
-          start_at:
-            new Date(Date.now() - 10800000).toISOString().slice(0, 10) +
-            'T13:00:00-03:00',
-          end_at:
-            new Date(Date.now() - 10800000).toISOString().slice(0, 10) +
-            'T14:00:00-03:00',
-        },
-      }[tool.name],
+      arguments:
+        {
+          list_calendar_events: { day: 'today' },
+          list_pending_tasks: { status: 'pending' },
+          create_task: { title: 'TesteOmniaBravo' },
+          create_event: {
+            title: 'TesteOmniaAlfa',
+            start_at:
+              new Date(Date.now() - 10800000).toISOString().slice(0, 10) +
+              'T13:00:00-03:00',
+            end_at:
+              new Date(Date.now() - 10800000).toISOString().slice(0, 10) +
+              'T14:00:00-03:00',
+          },
+        }[tool.name] ?? {},
     };
   },
 });
@@ -109,33 +110,44 @@ export async function checkAgenda(
       });
       page.setDefaultTimeout(17000);
       await page.context().addCookies(
-        a.cookie.split('; ').map((v) => ({
+        a.cookie.split('; ').map((v: string) => ({
           name: v.split('=')[0],
           value: v.substring(v.indexOf('=') + 1),
           url: realOrigin,
           httpOnly: true,
         })),
       );
-      await page.route(realOrigin + '/**', (route) => {
-        const p = new URL(route.request().url()).pathname;
-        if (p.startsWith('/api/')) return route.continue();
-        const f = resolve(
-          cwd,
-          '../dist',
-          p.startsWith('/assets/') || p === '/theme.js'
-            ? p.slice(1)
-            : 'index.html',
-        );
-        if (f.endsWith('index.html'))
-          return route.fulfill({
-            contentType: 'text/html',
-            body: readFileSync(f, 'utf8').replace(
-              'https://projeto-itia-dois.cloud.grupopw2c.com.br',
-              core,
-            ),
-          });
-        return route.fulfill({ path: f });
-      });
+      await page.route(
+        realOrigin + '/**',
+        (route: {
+          request(): { url(): string };
+          continue(): Promise<void>;
+          fulfill(options: {
+            contentType?: string;
+            body?: string;
+            path?: string;
+          }): Promise<void>;
+        }) => {
+          const p = new URL(route.request().url()).pathname;
+          if (p.startsWith('/api/')) return route.continue();
+          const f = resolve(
+            cwd,
+            '../dist',
+            p.startsWith('/assets/') || p === '/theme.js'
+              ? p.slice(1)
+              : 'index.html',
+          );
+          if (f.endsWith('index.html'))
+            return route.fulfill({
+              contentType: 'text/html',
+              body: readFileSync(f, 'utf8').replace(
+                'https://projeto-itia-dois.cloud.grupopw2c.com.br',
+                core,
+              ),
+            });
+          return route.fulfill({ path: f });
+        },
+      );
       const loaded = page.waitForResponse(
         (r: { url(): string; status(): number }) =>
           r.url().endsWith('/api/omnia/config') && r.status() === 200,
@@ -154,7 +166,7 @@ export async function checkAgenda(
       await input.waitFor();
       await page
         .frames()
-        .find((f) => f.url().startsWith(core))
+        .find((f: { url(): string }) => f.url().startsWith(core))
         .waitForLoadState('networkidle');
       await input.fill('Crie um compromisso TesteOmniaAlfa hoje das 13 às 14');
       await frame.locator('form button[aria-disabled=false]').click();

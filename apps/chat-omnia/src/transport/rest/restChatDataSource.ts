@@ -1,4 +1,10 @@
-import { parentOrigin, requestCredential } from '../../embed/credential.ts';
+import {
+  widgetScope,
+  widgetRequest,
+  reportWidget,
+  parentOrigin,
+  requestCredential,
+} from '../../embed/credential.ts';
 import type { ChatDataSource } from '../ChatDataSource';
 import { parseSseStream } from '../sse/sse-parser.ts';
 import type {
@@ -219,6 +225,12 @@ export function createRestChatDataSource(
       ? new URLSearchParams(location.hash.slice(1)).get('omniaTenant')
       : null;
   const fetcher: typeof fetch = async (url, init) => {
+    if (widgetScope()) {
+      const response = await widgetRequest(url, init, send);
+      if (!String(url).includes('/chat/stream'))
+        reportWidget('rest', response.ok ? 'ok' : 'error');
+      return response;
+    }
     const origin = parentOrigin();
     const current = origin
       ? await requestCredential(origin, init?.signal)
@@ -545,6 +557,7 @@ export function createRestChatDataSource(
             throw new SseMessageError(event.data.error);
           }
           if (event.event === 'message.completed') {
+            reportWidget('sse', 'ok');
             // Close before the async iterator cancels the reader and the server removes its channel.
             await closeChannel();
             break;
@@ -566,6 +579,7 @@ export function createRestChatDataSource(
           config: completion.data.config,
         };
       } catch (error) {
+        reportWidget('sse', signal?.aborted ? 'warning' : 'error');
         if (
           !opened &&
           openTimeoutController.signal.aborted &&
