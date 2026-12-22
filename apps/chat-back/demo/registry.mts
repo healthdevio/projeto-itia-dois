@@ -240,8 +240,33 @@ async function host(
     },
   });
   const tools = ['list_' + resource, 'list_' + secondary, 'create_' + resource];
-  const agentId = randomUUID(),
-    cookie = 'demo_' + system + '=' + secret();
+  const agentId = randomUUID();
+  // Only opaque handles leave the demo server. Each Host keeps its own session store.
+  const sessions = new Map<string, number>();
+  const cookiePrefix = '__Host-demo_' + system + '=';
+  const digest = (id: string) => createHash('sha256').update(id).digest('hex');
+  function startSession() {
+    const now = Date.now();
+    for (const [key, until] of sessions) {
+      if (until <= now) sessions.delete(key);
+    }
+    const id = randomUUID();
+    sessions.set(digest(id), now + 900_000);
+    return (
+      cookiePrefix +
+      id +
+      '; HttpOnly; SameSite=Strict; Secure; Path=/; Max-Age=900'
+    );
+  }
+  function hasSession(header: string | undefined) {
+    const value = header
+      ?.split(/;\s*/)
+      .find((part) => part.startsWith(cookiePrefix));
+    if (!value || expired) return false;
+    return (
+      (sessions.get(digest(value.slice(cookiePrefix.length))) ?? 0) > Date.now()
+    );
+  }
   const row = {
     widgetAgents: widget
       ? [{ id: agentId, name: system, active: true, origins: [origin] }]
@@ -293,10 +318,7 @@ async function host(
     try {
       if (req.headers.host !== local + ':' + port) throw Error();
       if (widget && req.method === 'GET' && req.url === '/instalar') {
-        res.setHeader(
-          'Set-Cookie',
-          cookie + '; HttpOnly; SameSite=Strict; Secure; Path=/',
-        );
+        res.setHeader('Set-Cookie', startSession());
         res.setHeader('Content-Type', 'text/html;charset=utf-8');
         res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
         return res.end(`<meta name="viewport" content="width=device-width"><iframe allow="clipboard-write" style="position:fixed;inset:0;width:100%;height:100%;border:0" src="${core}/instalar?embed=1&agentId=${agentId}&system=${system}&parentOrigin=${encodeURIComponent(origin)}"></iframe><script>
@@ -308,11 +330,7 @@ async function host(
         }</script>`);
       }
       if (req.method === 'GET' && req.url === '/') {
-        if (widget)
-          res.setHeader(
-            'Set-Cookie',
-            cookie + '; HttpOnly; SameSite=Strict; Secure; Path=/',
-          );
+        if (widget) res.setHeader('Set-Cookie', startSession());
         res.setHeader('Content-Type', 'text/html;charset=utf-8');
         res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
         return res.end(
@@ -340,8 +358,7 @@ async function host(
           req.url !== '/api/omnia/widget-token/' + agentId ||
           req.headers.origin !== origin ||
           req.headers['content-type'] !== 'application/json' ||
-          expired ||
-          !req.headers.cookie?.split('; ').includes(cookie)
+          !hasSession(req.headers.cookie)
         )
           throw Error();
         return res.end(
@@ -372,11 +389,7 @@ async function host(
         req.headers['content-type'] !== 'application/json'
       )
         throw Error();
-      if (
-        widget &&
-        (!req.headers.cookie?.split('; ').includes(cookie) || expired)
-      )
-        throw Error();
+      if (widget && !hasSession(req.headers.cookie)) throw Error();
       if (req.url === '/token')
         return res.end(
           JSON.stringify(
@@ -614,6 +627,29 @@ async function check() {
     const cookie = (await fetch(agenda.origin)).headers
       .get('set-cookie')!
       .split(';')[0];
+    const other = (await fetch(agenda.origin + '/instalar')).headers
+      .get('set-cookie')!
+      .split(';')[0];
+    assert.notEqual(cookie, other);
+    const checkSession = async (value: string) =>
+      (
+        await fetch(
+          agenda.origin + '/api/omnia/widget-token/' + agenda.agentId,
+          {
+            method: 'POST',
+            headers: {
+              cookie: value,
+              Origin: agenda.origin,
+              'Content-Type': 'application/json',
+            },
+            body: '{}',
+          },
+        )
+      ).status;
+    assert.equal(await checkSession(cookie), 200);
+    assert.equal(await checkSession(other), 200);
+    assert.equal(await checkSession(''), 403);
+    assert.equal(await checkSession(cookie + 'invalid'), 403);
     const refused = await fetch(
       agenda.origin + '/api/omnia/widget-token/' + agenda.agentId,
       {
