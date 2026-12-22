@@ -30,7 +30,13 @@ export function authorize(
   admin = false,
   config = process.env.KNOWLEDGE_MEMBERS,
 ) {
-  if (!i?.integrationId || !i.hostAccount || !i.tenantId)
+  if (
+    !i?.integrationId ||
+    i.widget ||
+    !i.hostAccount?.subject ||
+    !i.hostAccount.sessionId ||
+    !i.tenantId
+  )
     throw new UnauthorizedException('Entre pelo sistema de origem.');
   const registryHost = i.knowledgeHostId;
   const matches = grants
@@ -75,6 +81,9 @@ export class MemberGuard {
       req.method !== 'GET' && req.method !== 'HEAD',
       ['publish', 'createHost', 'abandon'].includes(ctx.getHandler().name),
     );
+    const expectedActor = req.headers['x-knowledge-actor'];
+    if (expectedActor !== undefined && expectedActor !== req.scope.actor)
+      throw new UnauthorizedException('Conta alterada. Reabra o painel.');
     return true;
   }
 }

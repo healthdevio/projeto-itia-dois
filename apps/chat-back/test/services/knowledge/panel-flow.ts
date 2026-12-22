@@ -26,25 +26,42 @@ export async function exerciseApi(dir: string) {
   };
   const token = (subject = 'alice') =>
     issueEmbedToken({ ...claims, subject }, secret);
+  const betaSecret = randomUUID();
+  const betaToken = () =>
+    issueEmbedToken(
+      {
+        ...claims,
+        tenant: 'b',
+        system: 'beta',
+        subject: 'beatriz',
+        session: 'sess-b',
+      },
+      betaSecret,
+    );
   await writeFile(
     file,
-    JSON.stringify([
-      {
-        id: 'portal',
-        name: 'Portal',
+    JSON.stringify(
+      ['portal', 'beta'].map((system, index) => ({
+        id: system,
+        name: index ? 'Empresa Piloto Beta' : 'Empresa Piloto Alpha',
         active: true,
-        system: 'portal',
-        tenant: 'a',
-        knowledge: 'host_a',
+        system,
+        tenant: index ? 'b' : 'a',
+        knowledge: index ? 'host_b' : 'host_a',
         origins: [origin],
         baseUrl: origin,
-        apiKey: 'OMNIA_SECRET_API',
-        keys: [{ kid: 'k', secret: 'OMNIA_SECRET_SIGN' }],
+        apiKey: index ? 'OMNIA_SECRET_API_B' : 'OMNIA_SECRET_API',
+        keys: [
+          {
+            kid: 'k',
+            secret: index ? 'OMNIA_SECRET_SIGN_B' : 'OMNIA_SECRET_SIGN',
+          },
+        ],
         tools: [],
         maxTools: 1,
         version: '1.0.0',
-      },
-    ]),
+      })),
+    ),
   );
   Object.assign(process.env, {
     HOST_ADAPTER: 'registry',
@@ -52,21 +69,30 @@ export async function exerciseApi(dir: string) {
     KNOWLEDGE_HOST_DEPLOYMENT_MODE: 'shared',
     OMNIA_REGISTRY_FILE: file,
     OMNIA_SECRET_SIGN: secret,
+    OMNIA_SECRET_SIGN_B: betaSecret,
+    OMNIA_SECRET_API_B: randomUUID(),
     OMNIA_SECRET_API: randomUUID(),
     KNOWLEDGE_MEMBERS: '',
     AI_PROVIDER: 'echo',
   });
   const app = await createTestApp();
   try {
-    process.env.KNOWLEDGE_MEMBERS = JSON.stringify(
-      ['alice', 'bob'].map((subject, i) => ({
+    process.env.KNOWLEDGE_MEMBERS = JSON.stringify([
+      ...['alice', 'bob'].map((subject, i) => ({
         subject,
         integration: 'portal',
         host: 'host_a',
         tenant: 'a',
         role: i ? 'viewer' : 'admin',
       })),
-    );
+      {
+        subject: 'beatriz',
+        integration: 'beta',
+        host: 'host_b',
+        tenant: 'b',
+        role: 'admin',
+      },
+    ]);
     const api = request(app.getHttpServer());
     const root = '/api/knowledge/documents',
       header = 'X-Omnia-Tenant-Token';
@@ -82,8 +108,80 @@ export async function exerciseApi(dir: string) {
       .get(root + '/account')
       .set(header, token())
       .expect(200);
-    await post('/agents').send({ name: 'Agente' }).expect(201);
-    await post('/hosts').send({ name: 'Novo' }).expect(201);
+    await post('/hosts')
+      .set('X-Knowledge-Actor', 'outra-conta')
+      .send({ name: 'Negado' })
+      .expect(401);
+    const created = await post('/hosts')
+      .send({ name: 'Sistema Alpha' })
+      .expect(201);
+    const hostId = created.body.data.id;
+    const agent = await post('/agents')
+      .set('X-Knowledge-Host', hostId)
+      .send({ name: 'Assistente Alpha' })
+      .expect(201);
+    const betaCreated = await api
+      .post(root + '/agents')
+      .set(header, betaToken())
+      .send({ name: 'Assistente Beta' })
+      .expect(201);
+    const beta = betaCreated.body.data;
+    const betaAccount = await api
+      .get(root + '/account')
+      .set(header, betaToken())
+      .expect(200);
+    assert.deepEqual(betaAccount.body.data.agents, [
+      { id: beta.id, name: 'Assistente Beta', hostId: 'host_b' },
+    ]);
+    assert.deepEqual(
+      betaAccount.body.data.hosts.map((h: { id: string }) => h.id),
+      ['host_b'],
+    );
+    await api
+      .get(root + '/agents/' + agent.body.data.id)
+      .set(header, betaToken())
+      .set('X-Knowledge-Host', hostId)
+      .expect(404);
+    const betaBoard = await api.get(root).set(header, betaToken()).expect(200);
+    assert.ok(betaBoard.body.data.jobs.length);
+    await api
+      .get(root + '/' + betaBoard.body.data.jobs[0].id)
+      .set(header, token())
+      .expect(404);
+    await api
+      .get(root + '/agents/' + beta.id)
+      .set(header, token())
+      .set('X-Knowledge-Host', 'host_b')
+      .expect(404);
+    const detail = await api
+      .get(root + '/agents/' + agent.body.data.id)
+      .set(header, token())
+      .set('X-Knowledge-Host', hostId)
+      .expect(200);
+    assert.equal(detail.body.data.hostId, hostId);
+    const listed = await api
+      .get(root + '/account')
+      .set(header, token())
+      .expect(200);
+    assert.equal(listed.body.data.agents.length, 1);
+    assert.ok(
+      !listed.body.data.hosts.some((h: { id: string }) => h.id === 'host_b'),
+    );
+    assert.deepEqual(
+      listed.body.data.agents.find(
+        (a: { id: string }) => a.id === agent.body.data.id,
+      ),
+      { id: agent.body.data.id, name: 'Assistente Alpha', hostId },
+    );
+    assert.equal(
+      listed.body.data.hosts.find((h: { id: string }) => h.id === hostId)
+        .integrated,
+      false,
+    );
+    await post('/agents')
+      .set('X-Knowledge-Host', 'host_b')
+      .send({ name: 'Negado' })
+      .expect(404);
     for (const [name, buffer] of [
       ['manual.pdf', textPdf('Chave SOLAR-918')],
       ['guia.docx', wordFile()],
@@ -125,6 +223,7 @@ export async function exerciseApi(dir: string) {
           describe: () => 'synthetic',
           respond: async ({ context, message }) => {
             const evidence = context.knowledge_context ?? '';
+            assert.ok(!evidence.includes('BETA-4836'));
             assert.ok(evidence.includes('SOLAR-918'), evidence.slice(0, 600));
             const term = message.split(' ').at(-1);
             const result = evidence
@@ -179,6 +278,10 @@ export async function exerciseApi(dir: string) {
     console.log(
       'HTTP Registry, PDF/DOCX/TXT, contexto e respostas sintéticas confirmados',
     );
+    if (process.env.PANEL_BROWSER === '1') {
+      const { exerciseBrowser } = await import('./panel-browser.mjs');
+      await exerciseBrowser(app, token, nextJob);
+    }
   } finally {
     await app.close();
   }

@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { type Scope, transaction, audit, base } from './draft.js';
 export function nameOf(value: unknown) {
   if (typeof value !== 'string' || !value.trim() || value.length > 100)
@@ -49,6 +53,18 @@ export function account(s: Scope) {
     };
   });
 }
+export function findAgent(s: Scope, id: string) {
+  return transaction(async (c) => {
+    const result = await c.query<{ id: string; hostId: string; name: string }>(
+      `select a.id,a.name,a.host_id as "hostId" from knowledge_agents a
+       join knowledge_hosts h using(host_id)
+       where h.tenant_id=$1 and a.host_id=$2 and a.id=$3`,
+      [s.tenant, s.host, id],
+    );
+    if (!result.rows[0]) throw new NotFoundException('Agente não encontrado.');
+    return result.rows[0];
+  });
+}
 export function register(s: Scope, name: string, agent: boolean) {
   return transaction(async (c) => {
     const id = agent ? s.host : 'host_' + randomUUID();
@@ -60,7 +76,9 @@ export function register(s: Scope, name: string, agent: boolean) {
       );
       if (!result.rowCount)
         throw new ConflictException('Este agente já existe.');
-      await audit(c, s, 'agent', String(result.rows[0].id));
+      const agentId = String(result.rows[0].id);
+      await audit(c, s, 'agent', agentId);
+      return { id: agentId };
     } else {
       await c.query(
         `with b as (insert into knowledge_bases(name,scope,host_id) values($1,'host',$2) returning id) insert into knowledge_hosts select $2,$3,$1,id from b`,

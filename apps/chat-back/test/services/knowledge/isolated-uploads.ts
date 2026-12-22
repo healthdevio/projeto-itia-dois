@@ -148,6 +148,21 @@ try {
   await service.release(b, rb, 'validate');
   await service.release(b, rb, 'publish');
   assert.deepEqual(await contents(b), ['Bravo']);
+  const manual = await send(
+    'BETA-4836 atendimento 10h43 Protocolo Horizonte',
+    b,
+  );
+  await nextJob();
+  const betaDraft = String(
+    (await service.list(b)).releases.find((r) => r.status === 'building')!.id,
+  );
+  await assert.rejects(service.list(a, manual.id));
+  await assert.rejects(service.release(a, betaDraft, 'validate'));
+  await service.release(b, betaDraft, 'validate');
+  await assert.rejects(service.release(a, betaDraft, 'publish'));
+  await service.release(b, betaDraft, 'publish');
+  assert.ok((await contents(b)).some((t) => t.includes('BETA-4836')));
+  assert.deepEqual(await contents(), ['Bravo', 'Charlie', 'Delta']);
   await send('Echo');
   await nextJob();
   const stale = await candidate();

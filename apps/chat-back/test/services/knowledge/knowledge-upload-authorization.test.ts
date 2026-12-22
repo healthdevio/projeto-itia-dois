@@ -21,6 +21,18 @@ it('exige conta individual e vínculo exato', () => {
   for (const identity of [
     undefined,
     { userId: 'anonymous' },
+    { ...i, hostAccount: { ...i.hostAccount, sessionId: '' } },
+    ...[true, false].map((installation) => ({
+      ...i,
+      widget: {
+        installation,
+        agentId: 'agent',
+        origin: 'https://host.test',
+        active: true,
+        name: 'A',
+        hostName: 'H',
+      },
+    })),
     { ...i, tenantId: 'org2' },
     { ...i, knowledgeHostId: 'host_b' },
     { ...i, hostAccount: { ...i.hostAccount, subject: 'outro' } },
