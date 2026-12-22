@@ -7,6 +7,8 @@ export interface Installation {
   active: boolean;
   published: boolean;
   requiresPublication: boolean;
+  /** Configuração pública allowlisted do agente, quando disponível. */
+  config?: unknown;
 }
 export interface Appearance {
   theme: string;

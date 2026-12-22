@@ -45,6 +45,9 @@ interface MiniChatProps {
   onSelectConversation?: (conversationId: string) => void;
   theme?: ThemeMode;
   onToggleTheme?: () => void;
+  title?: string;
+  description?: string;
+  welcomeMessage?: string;
 }
 
 function MiniChat({
@@ -72,6 +75,9 @@ function MiniChat({
   onSelectConversation,
   theme,
   onToggleTheme,
+  title,
+  description,
+  welcomeMessage,
 }: MiniChatProps) {
   const handleSendMessage = (content: string) => {
     onSendMessage({ content, author: 'user' });
@@ -102,6 +108,8 @@ function MiniChat({
         newConversation={newConversation}
         theme={theme}
         onToggleTheme={onToggleTheme}
+        title={title}
+        description={description}
       />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <ChatStateView
@@ -110,6 +118,7 @@ function MiniChat({
           errorMessage={errorMessage}
           onRetry={onRetry}
           retryWarning={retryWarning}
+          welcomeMessage={welcomeMessage}
         />
         <MessageList
           className={

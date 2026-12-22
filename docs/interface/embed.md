@@ -23,7 +23,7 @@ Para instalar um agente autenticado, siga o [guia de instalação HTTPS](widget-
 | `data-position` | `bottom-right`      | `bottom-right` ou `bottom-left`.                                        |
 | `data-theme`    | —                   | `light` ou `dark`; define o tema inicial sem gravar no `localStorage`.  |
 | `data-label`    | `Abrir chat Omnia`  | `aria-label` do botão flutuante.                                        |
-| `data-title`    | `Chat Omnia`        | `title` do iframe.                                                      |
+| `data-title`    | `Chat Omnia`        | `title` do iframe; título explícito válido prevalece sobre o título configurado do agente. |
 
 ## Iframe direto
 
@@ -57,6 +57,28 @@ Para instalar um agente autenticado, siga o [guia de instalação HTTPS](widget-
 - Em viewports de até 767px o iframe ocupa a tela inteira.
 - `?theme=light` ou `?theme=dark` define o tema inicial do app e a paleta do
   botão/painel do loader.
+
+## Identidade e aparência configuradas pelo agente
+
+O agente pode ter uma configuração persistida no painel administrativo com nome,
+descrição, mensagem de boas-vindas, título do widget e tema (`auto`, `light` ou
+`dark`). O endpoint de sessão/instalação do widget retorna somente esses campos
+públicos; instruções, escopo, limites e mensagem de fallback são privados e nunca
+chegam ao navegador.
+
+Precedência visual: padrões do widget → configuração persistida do agente →
+opção explícita do embed (`?theme=` ou `data-theme`). O tema explícito do embed
+vence a configuração; `auto` mantém a preferência local/navegador. Quando embed
+ou configuração controlam o tema, a escolha não é gravada no `localStorage`. O
+título do cabeçalho e do iframe usa `data-title` explícito quando presente, mas
+não é aceito vazio, inválido ou com caracteres de controle; nesse caso vale o
+título público configurado.
+
+A mensagem de boas-vindas configurada aparece uma única vez no início de cada
+nova conversa, quando ainda não há mensagens; não é repetida a cada mensagem nem
+no meio do streaming. Sem configuração persistida, o widget mantém os padrões
+atuais. Em falha de leitura ou payload inválido, aplica os padrões públicos de
+forma segura, sem bloquear a abertura do chat.
 
 ## Segurança e proxy no modo visual
 

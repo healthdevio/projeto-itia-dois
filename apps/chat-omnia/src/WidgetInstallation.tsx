@@ -3,6 +3,7 @@ import { Copy, MessageCircle, Check } from 'lucide-react';
 import { widgetRequest } from './embed/credential';
 import './widget-installation.css';
 import { snippet, type Installation } from './embed/installation';
+import { readPublicAgentConfig } from '../../packages/sdk/src/agent-config';
 
 export default function WidgetInstallation({ id }: { id: string }) {
   const [item, setItem] = useState<Installation>();
@@ -33,7 +34,9 @@ export default function WidgetInstallation({ id }: { id: string }) {
         if (data.id !== id)
           throw Error('O agente não pertence ao sistema selecionado.');
         setItem(data);
-        setTitle(data.name.slice(0, 80));
+        const config = readPublicAgentConfig(data.config, data.name);
+        setTitle(config.widgetTitle);
+        if (config.theme !== 'auto') setTheme(config.theme);
       })
       .catch((e) => {
         if (live)

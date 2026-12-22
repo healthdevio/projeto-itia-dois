@@ -10,6 +10,8 @@ import {
 import WidgetInstallation from './WidgetInstallation';
 import Admin from './Admin';
 import App from './App';
+import { readWidgetSessionConfig } from './agentConfig';
+import type { PublicAgentConfig } from '../../packages/sdk/src/agent-config';
 
 import './index.css';
 
@@ -31,20 +33,23 @@ async function start() {
     root.render(<WidgetInstallation id={scope.agent} />);
     return;
   }
+  let initialAgentConfig: PublicAgentConfig | undefined;
   if (scope) {
     const response = await widgetRequest(
       '/api/widget/session',
       { signal: AbortSignal.timeout(10000) },
       fetch,
     );
-    if (!response.ok || (await response.json()).agentId !== scope.agent)
+    const session = response.ok ? await response.json() : undefined;
+    if (!response.ok || session?.agentId !== scope.agent)
       throw Error('O agente selecionado está indisponível.');
+    initialAgentConfig = readWidgetSessionConfig(session);
     reportWidget('agent', 'ok');
     reportWidget('token', 'ok');
   }
   root.render(
     <StrictMode>
-      <App />
+      <App initialAgentConfig={initialAgentConfig} />
     </StrictMode>,
   );
 }

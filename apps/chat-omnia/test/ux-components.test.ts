@@ -170,6 +170,147 @@ test('user messages stay plain text and assistant HTML is not injected', async (
   assert.match(assistantHtml, /<strong>seguro<\/strong>/);
 });
 
+test('header exibe identidade configurada do agente e mantém padrões', async () => {
+  const ChatHeader = await loadComponent(
+    '/src/interface/components/ChatHeader.tsx',
+  );
+  const configured = renderToStaticMarkup(
+    createElement(ChatHeader, {
+      title: 'Comercial',
+      description: 'Apoia o time em propostas',
+      theme: 'light',
+      onToggleTheme: () => undefined,
+      newConversation: {
+        status: 'idle',
+        startNewConversation: async () => null,
+      },
+      onSelectConversation: () => undefined,
+    } as Record<string, unknown>),
+  );
+  assert.match(configured, /Comercial/);
+  assert.match(configured, /Apoia o time em propostas/);
+
+  const defaults = renderToStaticMarkup(
+    createElement(ChatHeader, {
+      theme: 'light',
+      onToggleTheme: () => undefined,
+      newConversation: {
+        status: 'idle',
+        startNewConversation: async () => null,
+      },
+      onSelectConversation: () => undefined,
+    } as Record<string, unknown>),
+  );
+  assert.match(defaults, /Chat Omnia/);
+  assert.match(defaults, /Seu assistente de IA/);
+});
+
+test('mensagem de boas-vindas aparece uma vez no início da conversa', async () => {
+  const ChatStateView = await loadComponent(
+    '/src/interface/states/ChatStateView.tsx',
+  );
+  const greeting = renderToStaticMarkup(
+    createElement(ChatStateView, {
+      state: 'greeting',
+      mensagensCount: 0,
+      welcomeMessage: 'Olá, quer falar sobre planos?',
+    }),
+  );
+  assert.equal(
+    (greeting.match(/Olá, quer falar sobre planos\?/g) ?? []).length,
+    1,
+  );
+  assert.match(greeting, /Faça uma pergunta ou descreva uma tarefa/);
+
+  const withHistory = renderToStaticMarkup(
+    createElement(ChatStateView, {
+      state: 'greeting',
+      mensagensCount: 2,
+      welcomeMessage: 'Olá, quer falar sobre planos?',
+    }),
+  );
+  assert.equal(withHistory, '');
+
+  const streaming = renderToStaticMarkup(
+    createElement(ChatStateView, {
+      state: 'streaming',
+      mensagensCount: 0,
+      welcomeMessage: 'Olá, quer falar sobre planos?',
+    }),
+  );
+  assert.doesNotMatch(streaming, /Olá, quer falar sobre planos\?/);
+  assert.match(streaming, /animate-bounce/);
+});
+
+test('tema inicial respeita embed explícito > configuração persistida > preferência local', async () => {
+  const { useTheme } = await viteServer.ssrLoadModule(
+    '/src/hooks/useTheme.ts',
+  );
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const renderTheme = (
+    search: string,
+    configured: 'auto' | 'light' | 'dark' | undefined,
+    stored: string | null,
+    systemDark = false,
+  ) => {
+    const storage = new Map<string, string>();
+    if (stored) storage.set('chat-omnia-theme', stored);
+    (globalThis as unknown as { window: unknown }).window = {
+      location: { search },
+      localStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+      },
+      matchMedia: () => ({
+        matches: systemDark,
+        addEventListener: () => undefined,
+      }),
+    };
+    (globalThis as unknown as { document: unknown }).document = {
+      documentElement: {
+        classList: { toggle: () => undefined },
+        dataset: {},
+      },
+    };
+    const Probe = () => {
+      const theme = useTheme(configured);
+      return createElement('span', { 'data-theme': theme.theme });
+    };
+    return renderToStaticMarkup(createElement(Probe));
+  };
+  try {
+    assert.match(
+      renderTheme('?embed=1&theme=light', 'dark', 'dark'),
+      /data-theme="light"/,
+    );
+    assert.match(
+      renderTheme('?embed=1', 'dark', 'light'),
+      /data-theme="dark"/,
+    );
+    assert.match(
+      renderTheme('?embed=1', 'light', 'dark'),
+      /data-theme="light"/,
+    );
+    assert.match(
+      renderTheme('?embed=1', 'auto', 'dark'),
+      /data-theme="dark"/,
+    );
+    assert.match(
+      renderTheme('?embed=1', 'auto', null, true),
+      /data-theme="dark"/,
+    );
+    assert.match(
+      renderTheme('?embed=1', 'auto', null, false),
+      /data-theme="light"/,
+    );
+  } finally {
+    (globalThis as unknown as { window: unknown }).window = previousWindow;
+    (globalThis as unknown as { document: unknown }).document =
+      previousDocument;
+  }
+});
+
 test('input presents stop only for an active streaming state and keeps send otherwise', async () => {
   const ChatInput = await loadComponent(
     '/src/interface/components/ChatInput.tsx',
