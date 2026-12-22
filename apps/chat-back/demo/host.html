@@ -61,76 +61,76 @@
   <ul id="items"></ul>
   <section id="pending" aria-live="polite"></section>
   <p role="status" id="status"></p>
-  <script
-    src="http://127.0.0.1:43100/embed.js"
-    data-system-id="SYSTEM"
-  ></script>
+  <!-- WIDGET_SCRIPT -->
   <script>
-    async function post(path, body = {}) {
-      const result = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!result.ok) throw Error('Operação recusada');
-      return result.json();
-    }
-    const get = (id) => document.getElementById(id);
-    Omnia.init({
-      systemId: 'SYSTEM',
-      tokenProvider: (ctx) => post('/token', ctx),
-    });
-    Omnia.on('context.updated', (ctx) => {
-      get('page').textContent = ctx.page;
-      refresh();
-    });
-    Omnia.on('action.completed', () => {
-      get('status').textContent = 'Registro adicionado.';
-      refresh();
-    });
-    Omnia.on('action.failed', () => {
-      get('status').textContent = 'Não foi possível verificar a operação.';
-    });
-    let shown = '';
-    async function refresh() {
-      const state = await post('/state');
-      const values =
-        get('page').textContent === 'SECONDARY'
-          ? ['SECONDARY de teste']
-          : state.items;
-      get('items').replaceChildren(
-        ...values.map((label) => {
-          const li = document.createElement('li');
-          li.textContent = label;
-          return li;
-        }),
-      );
-      const item = state.pending[0];
-      if (shown === (item?.id || '')) return;
-      shown = item?.id || '';
-      get('pending').replaceChildren();
-      if (!item) return;
-      const summary = document.createElement('p');
-      summary.textContent = item.summary;
-      get('pending').append(summary);
-      for (const confirm of [true, false]) {
-        const button = document.createElement('button');
-        button.textContent = confirm ? 'Confirmar' : 'Cancelar';
-        button.onclick = async () => {
-          try {
-            await Omnia.decide(item.id, confirm, (id, confirm) =>
-              post('/decide', { id, confirm }),
-            );
-            await refresh();
-          } catch {
-            get('status').textContent =
-              'Confira o estado antes de tentar novamente.';
-          }
-        };
-        get('pending').append(button);
+    window.addEventListener('DOMContentLoaded', function () {
+      async function post(path, body = {}) {
+        const result = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!result.ok) throw Error('Operação recusada');
+        return result.json();
       }
-    }
-    refresh();
-    setInterval(refresh, 2000);
+      const get = (id) => document.getElementById(id);
+      if (!document.querySelector('script[data-agent-id]'))
+        Omnia.init({
+          systemId: 'SYSTEM',
+          tokenProvider: (ctx) => post('/token', ctx),
+        });
+      Omnia.on('context.updated', (ctx) => {
+        get('page').textContent = ctx.page;
+        refresh();
+      });
+      Omnia.on('action.completed', () => {
+        get('status').textContent = 'Registro adicionado.';
+        refresh();
+      });
+      Omnia.on('action.failed', () => {
+        get('status').textContent = 'Não foi possível verificar a operação.';
+      });
+      let shown = '';
+      async function refresh() {
+        const state = await post('/state');
+        const values =
+          get('page').textContent === 'SECONDARY'
+            ? ['SECONDARY de teste']
+            : state.items;
+        get('items').replaceChildren(
+          ...values.map((label) => {
+            const li = document.createElement('li');
+            li.textContent = label;
+            return li;
+          }),
+        );
+        const item = state.pending[0];
+        if (shown === (item?.id || '')) return;
+        shown = item?.id || '';
+        get('pending').replaceChildren();
+        if (!item) return;
+        const summary = document.createElement('p');
+        summary.textContent = item.summary;
+        get('pending').append(summary);
+        for (const confirm of [true, false]) {
+          const button = document.createElement('button');
+          button.textContent = confirm ? 'Confirmar' : 'Cancelar';
+          button.onclick = async () => {
+            try {
+              await Omnia.decide(item.id, confirm, (id, confirm) =>
+                post('/decide', { id, confirm }),
+              );
+              await refresh();
+            } catch {
+              get('status').textContent =
+                'Confira o estado antes de tentar novamente.';
+            }
+          };
+          get('pending').append(button);
+        }
+      }
+      refresh();
+      setInterval(refresh, 2000);
+    });
   </script>
 </html>

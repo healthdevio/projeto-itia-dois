@@ -8,6 +8,9 @@ export type EmbedClaims = {
   origin: string;
   kid: string;
   page?: string;
+  /** Approved by the Host server. Never copy a browser-supplied ID into a signed claim. */
+  agentId?: string;
+  purpose?: 'widget-installation';
 };
 
 // Only call after resolving the active session and approving the page on the server.

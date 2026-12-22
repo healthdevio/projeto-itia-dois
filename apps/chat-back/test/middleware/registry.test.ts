@@ -25,7 +25,16 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
     OMNIA_SECRET_ALT: secret(),
   };
   const origin = 'https://host.test';
+  const agentId = 'ea4cfcf3-1242-4517-9167-638965cbd521';
   const row = {
+    widgetAgents: [
+      { id: agentId, name: 'Demo', active: true },
+      {
+        id: 'a60ee791-72b6-4c91-a6ef-04055a219124',
+        name: 'Second',
+        active: true,
+      },
+    ],
     id: 'one',
     name: 'Test',
     active: true,
@@ -43,6 +52,7 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
   const other = {
     ...row,
     id: 'two',
+    widgetAgents: [],
     system: 'system_b',
     tenant: 'b',
     knowledge: 'host_b',
@@ -61,6 +71,31 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
   const issue = (extra = {}, key = env.OMNIA_SECRET_SIGN) =>
     issueEmbedToken({ ...claims, ...extra }, key);
   const verify = (token: string) => verifyEmbedToken(token, env);
+  const scoped = issue({ agentId });
+  assert.equal(verify(scoped)?.widget?.agentId, agentId);
+  assert.equal(
+    verify(issue({ agentId: 'a60ee791-72b6-4c91-a6ef-04055a219125' })),
+    undefined,
+  );
+  assert.equal(verify(issue({ purpose: 'widget-installation' })), undefined);
+  assert.notEqual(
+    verify(scoped)?.userId,
+    verify(issue({ agentId, session: 'other' }))?.userId,
+  );
+  assert.notEqual(
+    verify(scoped)?.userId,
+    verify(issue({ agentId: 'a60ee791-72b6-4c91-a6ef-04055a219124' }))?.userId,
+  );
+  assert.equal(verify(issue({ agentId }, secret())), undefined);
+  writeFileSync(
+    file,
+    JSON.stringify([
+      { ...row, widgetAgents: [{ id: agentId, name: 'Demo', active: false }] },
+      other,
+    ]),
+  );
+  assert.equal(verify(scoped), undefined);
+  writeFileSync(file, JSON.stringify([row, other]));
   const token = issue();
   const identity = verify(token);
   assert.equal(identity?.knowledgeHostId, 'host_a');
@@ -92,10 +127,12 @@ test('registry binds subject, system, tenant, signing key, origin and session', 
     assert.equal(verify(issue(attack)), undefined);
   writeFileSync(file, JSON.stringify([{ ...row, revokedSessions: ['s1'] }]));
   assert.equal(verify(token), undefined);
+  assert.equal(verify(scoped), undefined);
   writeFileSync(file, JSON.stringify([row]));
   const now = Date.now();
   t.mock.method(Date, 'now', () => now + 61000);
   assert.equal(verify(token), undefined);
+  assert.equal(verify(scoped), undefined);
   writeFileSync(file, '[]');
   assert.equal(verify(issue()), undefined);
 });
