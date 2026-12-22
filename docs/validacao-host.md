@@ -128,3 +128,18 @@ Referências são as descrições internas de [Host](tasks-devops/integracao-com
 ## Mudanças e limites
 
 Foram corrigidos o texto do prompt e erros de encoding do provider, a validação de IPv4 de loopback e os testes correspondentes. Um domínio com prefixo numérico já não é aceito como loopback. Não se implementou lista de destinos permitidos. A verificação adicional com tsconfig.test.json encontrou rootDir incompatível com imports do monorepo, tipo de sessão removido e callback SSE retornando número. A raiz foi alinhada ao build e os dois testes foram corrigidos. Typecheck de testes e nova execução da suíte passaram. O restante das alterações cobre documentação e exemplo de ambiente. Não há alteração de workflows, migrations, stack, AgendaLec ou publicação. As verificações pontuais usaram executores temporários, sem nova automação permanente.
+
+## Widget multi-tenant · issue #363 · 22/12/2026
+
+Ensaio local com banco PostgreSQL/pgvector descartável migrado, Node 26.15.1, Hosts HTTPS em 127.0.0.1 e iframe em localhost. Certificado temporário aceito no contexto de teste. Os vetores, ferramentas e respostas são sintéticos. O ensaio usou o mesmo `demo/registry.mts --widget --check` do [roteiro](interface/widget-instalacao.md), com PostgreSQL local em vez do container.
+
+| Verificação                                                             | Resultado local                                                                                                                                                              |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome Headless Shell 161 com restrição de cookies de terceiros via CDP | Passou no bloqueio CSP do agente de outro Host, gerador, cópia, REST, SSE, confirmação, sessão expirada e layout                                                             |
+| Firefox 162 com `network.cookie.cookieBehavior=1`                       | Passou em REST, SSE, confirmação, sessão expirada e layout. O teste de clipboard e o evento de console CSP são exclusivos do Chromium                                        |
+| Registry e middleware                                                   | Testes de assinatura, audiência, emissor, validade, nonce inválido, origem, sessão e grants passaram. Reuso rejeitado via HTTP e concorrência limitada com 429 e Retry-After |
+| Isolamento                                                              | Históricos e respostas de Knowledge separados. Confirmação de ação, download de original e alteração de release por outro tenant recusados                                   |
+| Retenção                                                                | Simulação, exclusão de arquivo descartado, remoção de vínculo de requisição e cascata de mensagens, preservação de registros recentes e standalone e repetição passaram      |
+| Nginx 1.28 local                                                        | `nginx -t` e requisições HEAD com mapa de teste passaram. Chave válida retornou a origem autorizada. Chave ausente, outro sistema e loader retornaram `'none'`               |
+
+O servidor da demonstração reproduz a CSP do iframe. O teste separado do Nginx ajustou porta, caminhos e raiz estática para execução local. Antes do lançamento repita na imagem de produção com certificados confiáveis, CSP, proxy, emissores e domínios reais. Registre o aceite de [retenção e monitoramento](widget-seguranca.md).

@@ -6,6 +6,8 @@ flutuante e cria o iframe sob demanda na primeira abertura.
 
 Para instalar um agente autenticado, siga o [guia de instalação HTTPS](widget-instalacao.md). É necessário um emissor no servidor do Host.
 
+A imagem web bloqueia iframes por padrão. Configure a [lista de origens](../widget-seguranca.md) antes de instalar. Os exemplos visuais sem sistema e agente requerem uma autorização separada para a chave `:` e não dão acesso a dados privados.
+
 ## Script de incorporação visual
 
 ```html
@@ -85,9 +87,7 @@ forma segura, sem bloquear a abertura do chat.
 - A interface e o Core são servidos na mesma origem; o Nginx de
   `apps/docker/nginx.conf` encaminha `/api` para o Core e o app usa
   `VITE_API_BASE_URL=.`, então não é necessário configurar CORS para o embed.
-- O Nginx envia `Content-Security-Policy: frame-ancestors *`, permitindo qualquer
-  domínio. Troque `*` pela lista de domínios autorizados antes de expor o
-  widget.
+- O Nginx usa `frame-ancestors 'none'` por padrão. Monte as origens HTTPS exatas por sistema e agente em `/etc/nginx/frames-*.map`. Mantenha o Registry e o emissor do Host alinhados.
 - Em iframes de outro domínio o cookie de sessão `omnia_sid` é de terceiros. O
   proxy `/api` do Nginx reescreve o cookie para `SameSite=None; Secure`
   (`proxy_cookie_flags`), para que a abertura do SSE, o envio da mensagem e as

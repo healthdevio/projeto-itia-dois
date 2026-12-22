@@ -118,7 +118,7 @@ O modo data-auth="host" chama Omnia.init internamente. Para usar um emissor pers
 ### HTTPS, CSP e proxy
 
 - No site permita a origem do chat em script-src, style-src e frame-src. Permita 'self' em connect-src para o emissor. Proteja a página do gerador com frame-ancestors 'none'.
-- Na origem do Omnia restrinja frame-ancestors às origens HTTPS aprovadas antes de exposição externa. O nginx.conf existente ainda envia frame-ancestors * no HTML. A conferência da origem no protocolo não substitui essa restrição na borda.
+- No Omnia, [configure a lista de origens por agente](../widget-seguranca.md). Sem configuração, o Nginx bloqueia a incorporação.
 - Confira a montagem do mapa apps/docker/pw2c/omnia-registry.map em /etc/nginx/omnia-*.map. O prefixo v2 seleciona o serviço Registry. Preserve cabeçalhos e desative buffering do SSE. A API integrada usa credentials omit e dispensa cookies de terceiros. O modo visual pode depender deles.
 
 ### React e Next.js
@@ -161,3 +161,5 @@ Consulte `Omnia.diagnostics()` ou assine `Omnia.on('diagnostic', callback)`. Os 
 Instale as dependências dos lockfiles em chat-back, chat-omnia, packages/knowledge, packages/omnia-ai e packages/sdk. Com Docker, Node e OpenSSL disponíveis execute `./demo/run.ps1 -Widget` em apps/chat-back. Abra https://127.0.0.1:43102/instalar e https://127.0.0.1:43102/ para CRM ou use 43101 para Agenda. A demonstração concede sessão sintética automaticamente e usa certificado temporário local. Não publique a demonstração.
 
 Para executar com Chromium configure OMNIA_TEST_PLAYWRIGHT com a URL file:/// absoluta do módulo Playwright ou playwright-core e OMNIA_CHROMIUM se necessário. Execute `./demo/run.ps1 -Widget -Check`. Sem o módulo roda apenas o teste de servidor. O navegador aceita o certificado temporário nesse contexto. A demonstração usa PostgreSQL/pgvector descartável e ferramentas, vetores e respostas sintéticos. A homologação externa exige repetir com o emissor, proxy e domínios reais.
+
+Para repetir o fluxo com bloqueio de cookies de terceiros, use Playwright com Chromium e execute o comando de verificação acima. Depois instale o Firefox do Playwright, defina `OMNIA_TEST_BROWSER=firefox` e repita em um novo banco descartável. O teste de clipboard e a verificação de bloqueio pelo console CSP usam Chromium. Consulte [resultados e limites](../validacao-host.md).

@@ -103,8 +103,8 @@ sem alterações visuais nos componentes internos — em um iframe sob demanda:
 ```
 
 `?embed=1` abre o chat e esconde o botão interno; ao fechar, o app envia
-`{ type: 'omnia:close' }` para a página hospedeira. O Nginx já envia
-`frame-ancestors`, encaminha `/api` na mesma origem e ajusta o cookie de sessão
+`{ type: 'omnia:close' }` para a página hospedeira. O Nginx bloqueia a incorporação até configurar
+[`frame-ancestors`](../../docs/widget-seguranca.md), encaminha `/api` na mesma origem e ajusta o cookie de sessão
 para `SameSite=None; Secure`, necessário para o iframe de outra origem. Detalhes,
 atributos e cuidados de segurança em
 [`docs/interface/embed.md`](../../docs/interface/embed.md).
