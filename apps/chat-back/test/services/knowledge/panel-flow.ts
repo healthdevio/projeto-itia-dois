@@ -1,3 +1,4 @@
+import { exerciseDirect } from './direct-panel.js';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -58,6 +59,8 @@ export async function exerciseApi(dir: string) {
           },
         ],
         tools: [],
+        // The synthetic API and browser flows share one user and run back to back.
+        requestsPerMinute: { system: 1200, tenant: 600, user: 180 },
         maxTools: 1,
         version: '1.0.0',
       })),
@@ -278,9 +281,10 @@ export async function exerciseApi(dir: string) {
     console.log(
       'HTTP Registry, PDF/DOCX/TXT, contexto e respostas sintéticas confirmados',
     );
+    const directUser = await exerciseDirect(app);
     if (process.env.PANEL_BROWSER === '1') {
       const { exerciseBrowser } = await import('./panel-browser.mjs');
-      await exerciseBrowser(app, token, nextJob);
+      await exerciseBrowser(app, token, nextJob, directUser);
     }
   } finally {
     await app.close();

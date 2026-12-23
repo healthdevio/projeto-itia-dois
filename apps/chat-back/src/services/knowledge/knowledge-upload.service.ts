@@ -35,7 +35,10 @@ export class KnowledgeUploadService {
   private timer?: NodeJS.Timeout;
   private running = false;
   onModuleInit() {
-    if (process.env.DATABASE_URL && process.env.KNOWLEDGE_MEMBERS)
+    if (
+      process.env.DATABASE_URL &&
+      (process.env.KNOWLEDGE_MEMBERS || process.env.ADMIN_PANEL_ORIGIN)
+    )
       this.timer = setInterval(() => {
         if (this.running) return;
         this.running = true;

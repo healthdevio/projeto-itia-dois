@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const dist = join(import.meta.dirname, '../../../../chat-omnia/dist');
 
-export async function exerciseBrowser(app, issue, nextJob) {
+export async function exerciseBrowser(app, issue, nextJob, directUser) {
   await app.listen(0, '127.0.0.1');
   const core = await app.getUrl();
   const browser = await chromium.launch({
@@ -21,7 +21,8 @@ export async function exerciseBrowser(app, issue, nextJob) {
       if (m.type() === 'error') errors.push(m.text());
     });
     page.on('response', (r) => {
-      if (r.status() >= 400) errors.push(String(r.status()));
+      if (r.status() >= 400)
+        errors.push(`${r.status()} ${new URL(r.url()).pathname}`);
     });
     page.on('dialog', (dialog) => dialog.accept());
     let signedIn = true;
@@ -50,6 +51,9 @@ export async function exerciseBrowser(app, issue, nextJob) {
     );
     await page.route(core + '/admin?*', (route) =>
       route.fulfill({ path: join(dist, 'index.html') }),
+    );
+    await page.route(core + '/favicon.svg', (route) =>
+      route.fulfill({ path: join(dist, 'favicon.svg') }),
     );
     await page.route(core + '/assets/*', (route) =>
       route.fulfill({
@@ -139,6 +143,33 @@ export async function exerciseBrowser(app, issue, nextJob) {
     await page.reload();
     await button('Sistemas').click();
     await frame.locator('article').getByText('Sistema Browser').waitFor();
+    process.env.ADMIN_PANEL_ORIGIN = core;
+    await page.route(core + '/admin', (route) =>
+      route.fulfill({ path: join(dist, 'index.html') }),
+    );
+    await page.goto(core + '/admin');
+    const signIn = page.getByRole('button', { name: 'Entrar', exact: true });
+    await signIn.waitFor();
+    for (const width of [320, 375, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert.equal(
+        await page.locator('html').evaluate((el) => el.scrollWidth),
+        width,
+      );
+    }
+    await page.getByLabel('Usuário').fill(directUser.login);
+    await page.getByLabel('Senha').fill(directUser.password);
+    await signIn.click();
+    await page.getByRole('button', { name: 'Sistemas' }).click();
+    await page.locator('article').getByText('Sistema Piloto').waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: 'Sair do painel' }).click();
+    await signIn.waitFor();
+    await page.reload();
+    await signIn.waitFor();
+    console.log(
+      'Chromium: login direto, 5 larguras, persistência, logout e recarga OK',
+    );
     assert.deepEqual(errors, []);
     console.log(
       'Chromium: cadastro, upload, publicação, recarga, 5 larguras, 2 temas, saída e reentrada',

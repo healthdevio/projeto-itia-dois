@@ -26,6 +26,7 @@ import {
   type AgentConfigRecord,
   type AgentConfigValues,
 } from '../../packages/sdk/src/agent-config';
+import { AdminLogin } from './AdminLogin';
 import './admin.css';
 
 type Account = {
@@ -104,16 +105,20 @@ async function call<T>(
   root = '/api/knowledge/documents',
 ): Promise<T> {
   const origin = parentOrigin();
-  if (!origin) throw Error('Abra o painel pelo sistema em que você entrou.');
-  const token = await requestCredential(origin).catch(() => {
-    throw new SessionError(
-      'Sessão indisponível. Entre novamente pelo sistema de origem.',
-    );
-  });
+  if (!origin && window.parent !== window)
+    throw new SessionError('Abra o painel pelo sistema de origem.');
+  const token = origin
+    ? await requestCredential(origin).catch(() => {
+        throw new SessionError(
+          'Sessão indisponível. Entre novamente pelo sistema de origem.',
+        );
+      })
+    : null;
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open(method, root + path);
-    x.setRequestHeader('X-Omnia-Tenant-Token', token);
+    if (token) x.setRequestHeader('X-Omnia-Tenant-Token', token);
+    else x.setRequestHeader('X-Omnia-Admin', '1');
     if (actor) x.setRequestHeader('X-Knowledge-Actor', actor);
     x.timeout = 120000;
     x.ontimeout = () =>
@@ -233,6 +238,46 @@ function ConfigField({
 export default function Admin() {
   useTheme();
   const [closed, setClosed] = useState('');
+  const direct = window.parent === window;
+  const [ready, setReady] = useState(!direct);
+  useEffect(() => {
+    if (!direct) return;
+    const controller = new AbortController();
+    void fetch('/api/admin/session', {
+      headers: { 'X-Omnia-Admin': '1' },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (!controller.signal.aborted && !data.authenticated)
+          setClosed('login');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setClosed(
+            'Não foi possível verificar o acesso. Consulte o administrador.',
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setReady(true);
+      });
+    return () => controller.abort();
+  }, [direct]);
+  if (!ready)
+    return (
+      <main className="admin p-8" role="status">
+        Verificando sessão…
+      </main>
+    );
+  if (direct && closed)
+    return (
+      <AdminLogin
+        notice={closed === 'login' ? '' : closed}
+        onLogin={() => setClosed('')}
+      />
+    );
   if (closed)
     return (
       <main className="admin p-8" role="status">
@@ -539,6 +584,26 @@ function Panel({ close }: { close: (reason: string) => void }) {
           disabled={busy}
           onClick={() => {
             const origin = parentOrigin();
+            if (!origin) {
+              if (!canLeaveConfig()) return;
+              setBusy(true);
+              void fetch('/api/admin/logout', {
+                method: 'POST',
+                headers: { 'X-Omnia-Admin': '1' },
+                signal: AbortSignal.timeout(15000),
+              })
+                .then((r) => {
+                  if (!r.ok) throw Error();
+                  close('login');
+                })
+                .catch(() => {
+                  setMessage(
+                    'Não foi possível encerrar a sessão. Tente sair novamente.',
+                  );
+                  setBusy(false);
+                });
+              return;
+            }
             if (origin)
               window.parent.postMessage(
                 { type: 'omnia:logout-request' },

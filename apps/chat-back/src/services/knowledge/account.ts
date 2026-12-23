@@ -16,24 +16,26 @@ export function dailyLimit() {
 }
 export function account(s: Scope) {
   return transaction(async (c) => {
-    if (s.role === 'admin')
+    if (s.registryHost) {
+      if (s.role === 'admin')
+        await c.query(
+          "insert into knowledge_bases(name,scope,host_id) values($1,'host',$1) on conflict do nothing",
+          [s.registryHost],
+        );
+      // Only the signed Registry binding may enroll a pre-existing private base.
       await c.query(
-        "insert into knowledge_bases(name,scope,host_id) values($1,'host',$1) on conflict do nothing",
-        [s.registryHost],
+        `insert into knowledge_hosts(host_id,tenant_id,name,base_id) select host_id,$1,name,id from knowledge_bases where scope='host' and host_id=$2 on conflict do nothing`,
+        [s.tenant, s.registryHost],
       );
-    // Only the signed Registry binding may enroll a pre-existing private base.
-    await c.query(
-      `insert into knowledge_hosts(host_id,tenant_id,name,base_id) select host_id,$1,name,id from knowledge_bases where scope='host' and host_id=$2 on conflict do nothing`,
-      [s.tenant, s.registryHost],
-    );
-    const mismatch = await c.query(
-      'select from knowledge_hosts where host_id=$1 and tenant_id<>$2',
-      [s.registryHost, s.tenant],
-    );
-    if (mismatch.rowCount)
-      throw new ConflictException('Vínculo de sistema inconsistente.');
+      const mismatch = await c.query(
+        'select from knowledge_hosts where host_id=$1 and tenant_id<>$2',
+        [s.registryHost, s.tenant],
+      );
+      if (mismatch.rowCount)
+        throw new ConflictException('Vínculo de sistema inconsistente.');
+    }
     const hosts = await c.query(
-      `select h.host_id as id,h.name,h.base_id as "baseId",h.host_id=$2 as integrated,
+      `select h.host_id as id,h.name,h.base_id as "baseId",coalesce(h.host_id=$2,false) as integrated,
  (select count(*)::int from knowledge_documents d join knowledge_base_releases r on r.id=d.release_id where r.knowledge_base_id=h.base_id and r.status='published') as documents,
  (select count(*)::int from knowledge_uploads where knowledge_base_id=h.base_id and tenant_id=$1 and status='failed' and metadata->>'stage' is distinct from 'discarded') as errors,
  exists(select from knowledge_base_releases where knowledge_base_id=h.base_id and status='published') as published

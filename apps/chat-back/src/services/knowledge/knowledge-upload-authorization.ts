@@ -10,6 +10,7 @@ import {
   type RequestWithVerifiedIdentity,
 } from '../../middleware/identity.js';
 import type { Scope } from './draft.js';
+import { directScope } from './admin-session.js';
 import { z } from 'zod';
 
 const grants = z.array(
@@ -73,14 +74,27 @@ export type AdminRequest = RequestWithVerifiedIdentity & {
 };
 @Injectable()
 export class MemberGuard {
-  canActivate(ctx: ExecutionContext) {
+  async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<AdminRequest>();
-    req.scope = authorize(
-      getVerifiedRequestIdentity(req),
-      req.headers['x-knowledge-host'],
-      req.method !== 'GET' && req.method !== 'HEAD',
-      ['publish', 'createHost', 'abandon'].includes(ctx.getHandler().name),
+    const write = !['GET', 'HEAD'].includes(req.method);
+    const admin = ['publish', 'createHost', 'abandon'].includes(
+      ctx.getHandler().name,
     );
+    if (req.headers['x-omnia-admin'] !== undefined) {
+      req.scope = await directScope(req);
+      if (
+        (write && req.scope.role === 'viewer') ||
+        (admin && req.scope.role !== 'admin')
+      )
+        throw new ForbiddenException();
+    } else {
+      req.scope = authorize(
+        getVerifiedRequestIdentity(req),
+        req.headers['x-knowledge-host'],
+        write,
+        admin,
+      );
+    }
     const expectedActor = req.headers['x-knowledge-actor'];
     if (expectedActor !== undefined && expectedActor !== req.scope.actor)
       throw new UnauthorizedException('Conta alterada. Reabra o painel.');

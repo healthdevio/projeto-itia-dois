@@ -8,7 +8,7 @@ export type Scope = {
   host: string;
   actor: string;
   role: 'admin' | 'editor' | 'viewer';
-  registryHost: string;
+  registryHost: string | null;
 };
 export async function transaction<T>(fn: (c: PoolClient) => Promise<T>) {
   const c = await getPool().connect();

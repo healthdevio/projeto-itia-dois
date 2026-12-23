@@ -50,6 +50,13 @@
       "when": 1797588226523,
       "tag": "0006_embed_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797966436251,
+      "tag": "0007_admin_accounts",
+      "breakpoints": true
     }
   ]
 }
